@@ -62,6 +62,12 @@ class Settings(BaseSettings):
     # a second connection with the same id disconnects the first.
     mqtt_client_id: str = Field(default="be-events", min_length=1)
 
+    # Login sessions (SRS §14.1). Proposed values: one shift, and a short
+    # lock after repeated failed logins.
+    session_ttl_seconds: PositiveInt = 8 * 60 * 60
+    login_max_failures: PositiveInt = 5
+    login_lock_seconds: PositiveInt = 15 * 60
+
     # Independent signing secrets (SRS §14.4): long enough for HMAC-SHA256
     # and never the same, so a clip link can't pass as a session token.
     session_signing_key: SecretStr = Field(min_length=32)

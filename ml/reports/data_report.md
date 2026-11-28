@@ -8,8 +8,8 @@
 | fall | test | 43 | 30 | 13 | 30 | 0.05 | urfall |
 | fight | dev | 1600 | 800 | 800 | 800 | 2.22 | rwf2000 |
 | fight | test | 400 | 200 | 200 | 200 | 0.56 | rwf2000 |
-| fire | dev | 62 | 28 | 34 | 28 | 0.47 | dfire |
-| fire | test | 38 | 22 | 16 | 22 | 0.29 | dfire |
+| fire | dev | 89 | 45 | 44 | 46 | 0.92 | dfire, furg, kmu |
+| fire | test | 49 | 27 | 22 | 30 | 0.42 | dfire, furg, kmu |
 
 ## Теги (сцены)
 
@@ -21,11 +21,15 @@
 | fall | side | 70 |
 | fight | cctv | 2000 |
 | fire | cctv | 100 |
-| fire | hard_negative | 50 |
+| fire | flame | 22 |
+| fire | handheld | 5 |
+| fire | hard_negative | 66 |
 
 ## Лицензии
 
 - **dfire** — D-Fire: см. LICENSE репозитория gaiasd/DFireDataset
+- **furg** — FURG Fire Dataset: CC0 1.0
+- **kmu** — KMU CVPR Lab: только академические исследования (copyright KMU CVPR Lab)
 - **rwf2000** — RWF-2000: только исследования, без распространения и изменений (условия авторов)
 - **urfall** — CC BY-NC-SA 4.0 (только некоммерческое)
 

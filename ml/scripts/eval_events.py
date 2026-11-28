@@ -175,6 +175,7 @@ def main() -> None:
     p.add_argument("--tag", default="", help="метка в имени отчёта")
     p.add_argument("--rule", default="", help="какие правила гонять (через запятую); по умолчанию = --task")
     p.add_argument("--label", default="all", choices=["all", "positive", "negative"], help="какие ролики брать")
+    p.add_argument("--videos", help="файл со списком video_id: брать только их (напр. data/splits/fire_rwf_measure_v2.txt)")
     args = p.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     if args.hold_s is None:
@@ -185,6 +186,9 @@ def main() -> None:
         p.error("нет data/manifest.csv — сначала python scripts/make_splits.py")
     rows = [r for r in read_manifest(manifest) if r.task == args.task and r.split == args.split
             and args.label in ("all", r.label)]
+    if args.videos:
+        keep = set((ROOT / args.videos).read_text(encoding="utf-8").split())
+        rows = [r for r in rows if r.video_id in keep]
     if args.limit:
         pos = [r for r in rows if r.label == "positive"][:args.limit]
         neg = [r for r in rows if r.label == "negative"][:args.limit]

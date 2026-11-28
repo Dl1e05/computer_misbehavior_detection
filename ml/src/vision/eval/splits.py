@@ -5,7 +5,9 @@
 - Если split задан авторами (RWF-2000: train -> dev, val -> test) — берём его.
 - Иначе — детерминированно по хэшу (seed, group_id): тот же результат на любой машине.
 - Замороженный test (data/splits/<task>_test_v1.txt) не меняется: ролики из него всегда test,
-  новые группы, которых там нет, идут в dev (новый test — это test_v2, старый остаётся).
+  новые группы, которых там нет, идут в dev — если источник сам не задал split. Источники,
+  добавленные после заморозки, задают его сами (datasets.late_split) -> их test пишется в
+  <task>_test_v2.txt и тоже замораживается; test_v1 остаётся как был, для сравнения.
 """
 from __future__ import annotations
 
@@ -30,7 +32,7 @@ def assign(rows: list[VideoRow], test_ratio: float = 0.4, seed: int = 0,
         key = (r.task, r.group_id)
         frozen = frozen_test.get(r.task)
         if frozen is not None:
-            split = "test" if r.video_id in frozen else "dev"
+            split = "test" if r.video_id in frozen else (r.predefined_split or "dev")
         elif r.predefined_split:
             split = r.predefined_split
         else:
@@ -69,7 +71,14 @@ def write_split_lists(rows: list[VideoRow], splits_dir: Path, version: str = "v1
     for (task, split), ids in sorted(by.items()):
         path = splits_dir / f"{task}_{split}_{version}.txt"
         if split == "test" and path.exists():
-            continue                                   # замороженный test не переписываем
+            # замороженный test не переписываем; новые test-ролики (источники после заморозки) -> test_v2
+            old = {x.strip() for x in path.read_text(encoding="utf-8").splitlines() if x.strip()}
+            new = sorted(set(ids) - old)
+            v2 = splits_dir / f"{task}_test_v2.txt"
+            if new and not v2.exists():
+                v2.write_text("\n".join(new) + "\n", encoding="utf-8")
+                written.append(v2)
+            continue
         path.write_text("\n".join(sorted(ids)) + "\n", encoding="utf-8")
         written.append(path)
     return written

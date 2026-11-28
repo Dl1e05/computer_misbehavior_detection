@@ -16,27 +16,33 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "training" / "fire" / "data.yaml"
+DATA = ROOT / "training" / "fire" / "data.yaml"          # v1: только D-Fire
 EXPERIMENTS = ROOT / "reports" / "experiments.csv"
 FIELDS = ["id", "date", "model", "data", "data_hash", "params", "best_epoch", "val_mAP50", "val_mAP50-95",
           "val_P", "val_R", "per_class", "weights", "note"]
 
 
-def resolved_data() -> str:
+def resolved_data(data: Path) -> str:
     """Ultralytics считает относительный path от своей папки datasets, а не от yaml — даём абсолютный."""
     import yaml
 
-    cfg = yaml.safe_load(DATA.read_text(encoding="utf-8"))
+    cfg = yaml.safe_load(data.read_text(encoding="utf-8"))
     cfg["path"] = str((ROOT / cfg["path"]).resolve())
-    out = ROOT / cfg["path"] / "data.yaml"
+    out = ROOT / cfg["path"] / f"{data.stem}.resolved.yaml"
     out.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
     return str(out)
 
 
-def lists_hash() -> str:
+def lists_hash(data: str) -> str:
+    """Хэш списков train/val, на которых реально учились (в том числе добавленных негативов)."""
+    import yaml
+
+    cfg = yaml.safe_load(Path(data).read_text(encoding="utf-8"))
     h = hashlib.sha256()
     for split in ("train", "val"):
-        h.update((ROOT / "data" / "splits" / f"fire_img_{split}_v1.txt").read_bytes())
+        for f in cfg[split] if isinstance(cfg[split], list) else [cfg[split]]:
+            names = sorted(Path(x).name for x in (Path(cfg["path"]) / f).read_text(encoding="utf-8").split())
+            h.update("\n".join(names).encode())
     return h.hexdigest()[:12]
 
 
@@ -53,6 +59,7 @@ def log_experiment(row: dict) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
+    ap.add_argument("--data", default=str(DATA), help="training/fire/data.yaml (v1) или data_v2.yaml")
     ap.add_argument("--model", default=str(ROOT / "weights" / "yolo26n.pt"))   # старт с весов COCO
     ap.add_argument("--epochs", type=int, default=100)
     ap.add_argument("--imgsz", type=int, default=640)
@@ -66,7 +73,7 @@ def main() -> None:
 
     from ultralytics import YOLO
 
-    data = resolved_data()
+    data = resolved_data(Path(args.data))
     run_dir = ROOT / "runs" / "fire" / args.name
     if args.resume:
         model = YOLO(str(run_dir / "weights" / "last.pt"))
@@ -94,7 +101,7 @@ def main() -> None:
             best_epoch = max(rows, key=lambda r: float(r[key]))["epoch"].strip()
     log_experiment({
         "id": f"fire-{args.name}", "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "model": Path(args.model).name, "data": "d-fire v1 (fire_img_*_v1.txt)", "data_hash": lists_hash(),
+        "model": Path(args.model).name, "data": Path(args.data).name, "data_hash": lists_hash(data),
         "params": json.dumps({k: getattr(args, k) for k in ("epochs", "imgsz", "batch", "patience", "fraction")}),
         "best_epoch": best_epoch, "val_mAP50": round(float(m.box.map50), 4),
         "val_mAP50-95": round(float(m.box.map), 4), "val_P": round(float(m.box.mp), 4),

@@ -89,3 +89,17 @@ def test_frozen_test_is_not_rewritten(tmp_path):
     assert (tmp_path / "fall_test_v1.txt").read_text() == before
     assert {r.video_id for r in rows2 if r.split == "test"} == frozen["fall"]
     assert next(r for r in rows2 if r.video_id == "new").split == "dev"     # новое — не в старый test
+
+
+def test_late_source_gets_test_v2_and_v1_stays(tmp_path):
+    """Источник после заморозки test_v1 сам задаёт split: его test идёт в test_v2, test_v1 не меняется."""
+    rows = assign([row(f"v{i}", f"g{i}") for i in range(10)], 0.5, seed=1)
+    write_split_lists(rows, tmp_path)
+    v1 = (tmp_path / "fall_test_v1.txt").read_text(encoding="utf-8")
+    frozen = read_frozen(tmp_path)
+    late = [row("late-a", "la", predefined="test"), row("late-b", "lb", predefined="dev")]
+    rows2 = assign([row(f"v{i}", f"g{i}") for i in range(10)] + late, 0.5, seed=1, frozen_test=frozen)
+    write_split_lists(rows2, tmp_path)
+    assert (tmp_path / "fall_test_v1.txt").read_text(encoding="utf-8") == v1
+    assert (tmp_path / "fall_test_v2.txt").read_text(encoding="utf-8").split() == ["late-a"]
+    assert {r.video_id: r.split for r in rows2}["late-b"] == "dev"

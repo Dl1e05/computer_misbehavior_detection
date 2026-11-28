@@ -4,7 +4,12 @@
 (интервалы «инцидент был с start_s по end_s»). Сейчас поддержаны:
 - UR Fall: падения (cam0 сбоку, cam1 сверху, покадровая разметка авторов) и ADL — негативы;
 - RWF-2000: драка / не драка на уровне клипа (у авторов свой train/val -> наш dev/test);
-- D-Fire Videos: VP — огонь/дым на уровне клипа, FP — похожее без огня.
+- D-Fire Videos: VP — на уровне клипа; видимого пламени в них нет, только дым лесного пожара вдали
+  (проверено 28.11, reports/eval/FIRE_V1.md) -> инцидент smoke; FP — похожее без огня;
+- FURG Fire (CC0): огонь с покадровой разметкой авторов -> интервалы fire; ролики роботов без огня;
+- KMU Fire & Smoke (только академические исследования): flame1-5 — пламя весь ролик;
+  «smoke or flame like object» — трудные негативы. Длинные CCD-ролики KMU (поджиг не с начала)
+  не берём, пока время поджига не размечено вручную.
 Новые источники (постановочные съёмки, ручная разметка) добавляются функцией того же вида.
 
 Пути — относительно папки ml/ (так манифест одинаков на обеих машинах).
@@ -22,6 +27,9 @@ import cv2
 URFALL_LICENSE = "CC BY-NC-SA 4.0 (только некоммерческое)"
 RWF_LICENSE = "RWF-2000: только исследования, без распространения и изменений (условия авторов)"
 DFIRE_LICENSE = "D-Fire: см. LICENSE репозитория gaiasd/DFireDataset"
+FURG_LICENSE = "FURG Fire Dataset: CC0 1.0"
+KMU_LICENSE = "KMU CVPR Lab: только академические исследования (copyright KMU CVPR Lab)"
+LATE_TEST_RATIO = 0.4             # доля test у источников, добавленных после заморозки test_v1
 
 
 @dataclass
@@ -159,11 +167,87 @@ def dfire_videos(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
         rows.append(VideoRow(vid, rel, "dfire", DFIRE_LICENSE, "fire", "positive" if positive else "negative",
                              vid, dur, fps, tags="cctv" if positive else "cctv;hard_negative"))
         if positive:
+            ivs.append(Interval(vid, "smoke", 0.0, dur, to_end=True))   # пламени нет — только дым
+    return rows, ivs
+
+
+def late_split(group_id: str) -> str:
+    """Split источника, добавленного после заморозки test_v1: детерминированно по группе -> test_v2 / dev."""
+    h = int(hashlib.sha256(f"late:{group_id}".encode()).hexdigest()[:12], 16) / 16 ** 12
+    return "test" if h < LATE_TEST_RATIO else "dev"
+
+
+# ---------------- FURG Fire Dataset ----------------
+
+def _furg_fire_frames(xml: Path) -> list[int]:
+    import re
+
+    t = xml.read_text(errors="ignore")
+    return [int(n) for n, a in re.findall(r"<frameNumber>(\d+)</frameNumber>\s*<annotations>(.*?)</annotations>", t, re.S)
+            if re.search(r"\d+\s+\d+\s+\d+\s+\d+", a)]
+
+
+def _furg_group(stem: str) -> str:
+    s = stem.lower()
+    for prefix in ("house", "car", "case2_", "hand_held_nasa_training"):
+        if s.startswith(prefix):
+            return f"furg-{prefix.rstrip('_')}"
+    return f"furg-{s}"
+
+
+def furg(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    d = root / "furg" / "repo"
+    if not d.exists():
+        return [], []
+    xmls = {x.stem.lower(): x for x in d.glob("*.xml")}
+    rows, ivs = [], []
+    for f in sorted(d.glob("*.mp4")):
+        xml = xmls.get(f.stem.lower())
+        if xml is None:
+            continue
+        rel = f.relative_to(ml).as_posix()
+        vid = f"furg-{f.stem.lower()}"
+        dur, fps = video_meta(f)
+        runs, start, prev = [], None, None                 # кадры с огнём -> интервалы (разрыв > 1 с — новый)
+        for n in _furg_fire_frames(xml):
+            if start is None:
+                start = n
+            elif n - prev > fps:
+                runs.append((start, prev))
+                start = n
+            prev = n
+        if start is not None:
+            runs.append((start, prev))
+        group = _furg_group(f.stem)
+        tags = ["flame" if runs else "hard_negative"] + (["handheld"] if "hand_held" in f.stem else [])
+        rows.append(VideoRow(vid, rel, "furg", FURG_LICENSE, "fire", "positive" if runs else "negative",
+                             group, dur, fps, predefined_split=late_split(group), tags=";".join(tags)))
+        for a, b in runs:
+            ivs.append(Interval(vid, "fire", round(a / fps, 3), round((b + 1) / fps, 3),
+                                to_end=(b + 1) / fps >= dur - 0.5))
+    return rows, ivs
+
+
+# ---------------- KMU Fire & Smoke ----------------
+
+def kmu(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    d = root / "kmu"
+    rows, ivs = [], []
+    picks = [(f, True) for f in sorted((d / "flame").glob("flame*.avi"))] + \
+            [(f, False) for f in sorted((d / "flame_like").glob("*.avi"))]
+    for f, positive in picks:
+        rel = f.relative_to(ml).as_posix()
+        vid = f"kmu-{f.stem.lower()}"
+        dur, fps = video_meta(f)
+        rows.append(VideoRow(vid, rel, "kmu", KMU_LICENSE, "fire", "positive" if positive else "negative",
+                             vid, dur, fps, predefined_split=late_split(vid),
+                             tags="flame" if positive else "hard_negative"))
+        if positive:
             ivs.append(Interval(vid, "fire", 0.0, dur, to_end=True))
     return rows, ivs
 
 
-SOURCES = {"urfall": urfall, "rwf2000": rwf2000, "dfire": dfire_videos}
+SOURCES = {"urfall": urfall, "rwf2000": rwf2000, "dfire": dfire_videos, "furg": furg, "kmu": kmu}
 
 
 def collect(ml: Path, sources: list[str] | None = None) -> tuple[list[VideoRow], list[Interval]]:

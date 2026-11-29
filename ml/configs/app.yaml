@@ -70,7 +70,7 @@ versions:                  # model_version события = ml + модели, �
   detector: yolo26n-det-1.0.0
   pose: yolo26n-pose-1.0.0
   tracker: bytetrack-1.0
-  fire: fire-yolo26n-0.1.0 # кандидат M1 (runs/fire/v1, D-Fire): гейт не пройден, 1.0.0 — после test
+  fire: fire-yolo26n-0.2.0 # кандидат M1 v2 (runs/fire/v2, D-Fire + фон CCTV RWF): 1.0.0 — после test
   rules:
     zone_intrusion: zone-0.1.0
     fall: fall-rule-0.1.0

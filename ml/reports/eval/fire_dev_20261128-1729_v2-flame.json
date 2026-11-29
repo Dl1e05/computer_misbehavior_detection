@@ -1,0 +1,508 @@
+{
+ "created": "2026-11-28 17:29",
+ "videos": 89,
+ "wall_s": 178.9,
+ "config": {
+  "task": "fire",
+  "split": "dev",
+  "fps": 8.0,
+  "hold_s": 0.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "fire": {
+    "window_runs": 5,
+    "min_hits": 4,
+    "clear_s": 10,
+    "classes": [
+     "fire"
+    ],
+    "min_conf": 0.25,
+    "flicker": false,
+    "flicker_min": 0.05
+   },
+   "smoke": {}
+  },
+  "label": "all",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/fire-yolo26n-0.2.0/fire-mofn-0.1.0; ml-0.1.0/fire-yolo26n-0.2.0/smoke-mofn-0.1.0"
+ },
+ "levels": {
+  "fire / detection": {
+   "overall": {
+    "videos": 89,
+    "videos_positive": 17,
+    "intervals": 18,
+    "tp": 16,
+    "fn": 2,
+    "fp": 3,
+    "duplicates": 0,
+    "precision": 0.842,
+    "recall": 0.889,
+    "f1": 0.865,
+    "calm_hours": 0.793,
+    "fp_per_hour": 3.78,
+    "delay_p50_s": 1.134,
+    "delay_p95_s": 18.11,
+    "clips": {
+     "pos_pred": 16,
+     "pos_miss": 1,
+     "neg_pred": 3,
+     "neg_clean": 69
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 62,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 3,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.468,
+     "fp_per_hour": 6.41,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 3,
+      "neg_clean": 59
+     }
+    },
+    "flame": {
+     "videos": 17,
+     "videos_positive": 17,
+     "intervals": 18,
+     "tp": 16,
+     "fn": 2,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.889,
+     "f1": 0.941,
+     "calm_hours": 0.006,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 1.134,
+     "delay_p95_s": 18.11,
+     "clips": {
+      "pos_pred": 16,
+      "pos_miss": 1,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "handheld": {
+     "videos": 2,
+     "videos_positive": 2,
+     "intervals": 2,
+     "tp": 2,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "calm_hours": 0.0,
+     "fp_per_hour": null,
+     "delay_p50_s": 1.134,
+     "delay_p95_s": 1.134,
+     "clips": {
+      "pos_pred": 2,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "hard_negative": {
+     "videos": 44,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 3,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.554,
+     "fp_per_hour": 5.42,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 3,
+      "neg_clean": 41
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "furg-case2_car",
+      "file": "data/raw/furg/repo/case2_car.mp4",
+      "tags": "flame"
+     },
+     {
+      "video_id": "kmu-flame3",
+      "file": "data/raw/kmu/flame/flame3.avi",
+      "tags": "flame"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "dfire-fp41",
+      "file": "data/raw/d-fire/Videos/FP41.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.165
+      ]
+     },
+     {
+      "video_id": "dfire-fp42",
+      "file": "data/raw/d-fire/Videos/FP42.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.536
+      ]
+     },
+     {
+      "video_id": "dfire-fp48",
+      "file": "data/raw/d-fire/Videos/FP48.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.536
+      ]
+     }
+    ]
+   }
+  },
+  "smoke / detection": {
+   "overall": {
+    "videos": 89,
+    "videos_positive": 28,
+    "intervals": 28,
+    "tp": 25,
+    "fn": 3,
+    "fp": 26,
+    "duplicates": 0,
+    "precision": 0.49,
+    "recall": 0.893,
+    "f1": 0.633,
+    "calm_hours": 0.689,
+    "fp_per_hour": 37.75,
+    "delay_p50_s": 3.5,
+    "delay_p95_s": 25.7,
+    "clips": {
+     "pos_pred": 25,
+     "pos_miss": 3,
+     "neg_pred": 23,
+     "neg_clean": 38
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 62,
+     "videos_positive": 28,
+     "intervals": 28,
+     "tp": 25,
+     "fn": 3,
+     "fp": 11,
+     "duplicates": 0,
+     "precision": 0.694,
+     "recall": 0.893,
+     "f1": 0.781,
+     "calm_hours": 0.235,
+     "fp_per_hour": 46.88,
+     "delay_p50_s": 3.5,
+     "delay_p95_s": 25.7,
+     "clips": {
+      "pos_pred": 25,
+      "pos_miss": 3,
+      "neg_pred": 11,
+      "neg_clean": 23
+     }
+    },
+    "flame": {
+     "videos": 17,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 11,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.135,
+     "fp_per_hour": 81.6,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 11,
+      "neg_clean": 6
+     }
+    },
+    "handheld": {
+     "videos": 2,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 1,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.016,
+     "fp_per_hour": 60.72,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 1,
+      "neg_clean": 1
+     }
+    },
+    "hard_negative": {
+     "videos": 44,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 15,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.554,
+     "fp_per_hour": 27.08,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 12,
+      "neg_clean": 32
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "dfire-vp13",
+      "file": "data/raw/d-fire/Videos/VP13.mp4",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "dfire-vp21",
+      "file": "data/raw/d-fire/Videos/VP21.mp4",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "dfire-vp7",
+      "file": "data/raw/d-fire/Videos/VP7.mp4",
+      "tags": "cctv"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "dfire-fp24",
+      "file": "data/raw/d-fire/Videos/FP24.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       23.0
+      ]
+     },
+     {
+      "video_id": "dfire-fp34",
+      "file": "data/raw/d-fire/Videos/FP34.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.161
+      ]
+     },
+     {
+      "video_id": "dfire-fp35",
+      "file": "data/raw/d-fire/Videos/FP35.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.158
+      ]
+     },
+     {
+      "video_id": "dfire-fp36",
+      "file": "data/raw/d-fire/Videos/FP36.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       11.283
+      ]
+     },
+     {
+      "video_id": "dfire-fp37",
+      "file": "data/raw/d-fire/Videos/FP37.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.162
+      ]
+     },
+     {
+      "video_id": "dfire-fp38",
+      "file": "data/raw/d-fire/Videos/FP38.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.166
+      ]
+     },
+     {
+      "video_id": "dfire-fp4",
+      "file": "data/raw/d-fire/Videos/FP4.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       3.0
+      ]
+     },
+     {
+      "video_id": "dfire-fp46",
+      "file": "data/raw/d-fire/Videos/FP46.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       8.27
+      ]
+     },
+     {
+      "video_id": "dfire-fp47",
+      "file": "data/raw/d-fire/Videos/FP47.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.154
+      ]
+     },
+     {
+      "video_id": "dfire-fp50",
+      "file": "data/raw/d-fire/Videos/FP50.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       7.525
+      ]
+     },
+     {
+      "video_id": "dfire-fp6",
+      "file": "data/raw/d-fire/Videos/FP6.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       3.0
+      ]
+     },
+     {
+      "video_id": "furg-barbecue",
+      "file": "data/raw/furg/repo/barbecue.mp4",
+      "tags": "flame",
+      "times_s": [
+       12.779
+      ]
+     },
+     {
+      "video_id": "furg-car1",
+      "file": "data/raw/furg/repo/Car1.mp4",
+      "tags": "flame",
+      "times_s": [
+       1.134
+      ]
+     },
+     {
+      "video_id": "furg-car2",
+      "file": "data/raw/furg/repo/car2.mp4",
+      "tags": "flame",
+      "times_s": [
+       1.134
+      ]
+     },
+     {
+      "video_id": "furg-car3",
+      "file": "data/raw/furg/repo/car3.mp4",
+      "tags": "flame",
+      "times_s": [
+       1.134
+      ]
+     },
+     {
+      "video_id": "furg-case2_car",
+      "file": "data/raw/furg/repo/case2_car.mp4",
+      "tags": "flame",
+      "times_s": [
+       3.403
+      ]
+     },
+     {
+      "video_id": "furg-case2_house",
+      "file": "data/raw/furg/repo/case2_house.mp4",
+      "tags": "flame",
+      "times_s": [
+       19.152
+      ]
+     },
+     {
+      "video_id": "furg-hand_held_winnebago",
+      "file": "data/raw/furg/repo/hand_held_winnebago.mp4",
+      "tags": "flame;handheld",
+      "times_s": [
+       1.134
+      ]
+     },
+     {
+      "video_id": "furg-house1",
+      "file": "data/raw/furg/repo/house1.mp4",
+      "tags": "flame",
+      "times_s": [
+       19.52
+      ]
+     },
+     {
+      "video_id": "furg-house3",
+      "file": "data/raw/furg/repo/house3.mp4",
+      "tags": "flame",
+      "times_s": [
+       9.776
+      ]
+     },
+     {
+      "video_id": "furg-house5",
+      "file": "data/raw/furg/repo/house5.mp4",
+      "tags": "flame",
+      "times_s": [
+       7.508
+      ]
+     },
+     {
+      "video_id": "furg-house6",
+      "file": "data/raw/furg/repo/house6.mp4",
+      "tags": "flame",
+      "times_s": [
+       1.134
+      ]
+     },
+     {
+      "video_id": "kmu-smoke_or_flame_like_object_6",
+      "file": "data/raw/kmu/flame_like/smoke_or_flame_like_object_6.avi",
+      "tags": "hard_negative",
+      "times_s": [
+       40.125,
+       70.125,
+       139.875,
+       163.125
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

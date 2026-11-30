@@ -5,6 +5,8 @@
     python training/fire/train.py --name v3 --data training/fire/data_v3.yaml \\
         --model runs/fire/v2/weights/best.pt --lr0 0.002 --epochs 25 --patience 8  # дообучение с v2
 
+Перед обучением — проверка утечки (src/vision/eval/leaks.py): картинки train/val, похожие на кадры роликов
+dev/test (cos >= --leak-cos), выкидываются, учимся на чистых списках; отчёт reports/leaks/<name>.csv.
 Каждый запуск — строка в reports/experiments.csv (id, дата, данные, параметры, метрики val, веса).
 test здесь НЕ запускается: только один раз в конце, отдельно (ТЗ 5.2).
 """
@@ -33,6 +35,28 @@ def resolved_data(data: Path) -> str:
     out = ROOT / cfg["path"] / f"{data.stem}.resolved.yaml"
     out.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
     return str(out)
+
+
+def leak_free(data_yaml: Path, resolved: str, name: str, drop_cos: float) -> tuple[str, int]:
+    """Проверка утечки dev/test (src/vision/eval/leaks.py) и yaml с чистыми списками train/val.
+
+    -> (путь к yaml, сколько картинок выкинуто). Отчёт — reports/leaks/<name>.csv.
+    """
+    import sys
+
+    import yaml
+
+    sys.path.insert(0, str(ROOT / "src"))
+    from vision.eval.leaks import check, clean_lists, write_report
+
+    res = check(data_yaml, ROOT, "fire", drop_cos, log=lambda m: print(f"[утечка] {m}", flush=True))
+    write_report(res, ROOT / "reports" / "leaks" / f"{name}.csv")
+    cfg = yaml.safe_load(Path(resolved).read_text(encoding="utf-8"))
+    cfg, dropped = clean_lists(res, ROOT, Path(cfg["path"]) / "noleak" / name, cfg)
+    out = Path(resolved).with_name(f"{Path(resolved).stem}.{name}.noleak.yaml")
+    out.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    print(f"[утечка] выкинуто из train/val: {dropped} (cos >= {drop_cos}); отчёт reports/leaks/{name}.csv", flush=True)
+    return str(out), dropped
 
 
 def lists_hash(data: str) -> str:
@@ -72,6 +96,9 @@ def main() -> None:
     ap.add_argument("--lr0", type=float, default=0.0,
                     help="дообучение с готовых весов (--model runs/fire/v2/weights/best.pt): SGD с этим lr, "
                          "без прогрева; 0 — как в Ultralytics по умолчанию (optimizer=auto)")
+    ap.add_argument("--leak-cos", type=float, default=0.90,
+                    help="картинки train/val с cos >= этого к кадрам роликов dev/test выкидываются перед обучением")
+    ap.add_argument("--no-leak-check", action="store_true", help="не проверять утечку (пишется в журнал)")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--note", default="")
     args = ap.parse_args()
@@ -80,6 +107,13 @@ def main() -> None:
 
     data = resolved_data(Path(args.data))
     run_dir = ROOT / "runs" / "fire" / args.name
+    leak = "не проверялась"
+    noleak = Path(data).with_name(f"{Path(data).stem}.{args.name}.noleak.yaml")
+    if args.resume and noleak.exists():
+        data = str(noleak)                               # продолжаем на тех же чистых списках
+    elif not args.resume and not args.no_leak_check:
+        data, dropped = leak_free(Path(args.data), data, args.name, args.leak_cos)
+        leak = f"выкинуто {dropped} (cos >= {args.leak_cos})"
     if args.resume:
         model = YOLO(str(run_dir / "weights" / "last.pt"))
         model.train(resume=True)
@@ -109,7 +143,8 @@ def main() -> None:
     log_experiment({
         "id": f"fire-{args.name}", "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "model": Path(args.model).name if not args.lr0 else str(Path(args.model).resolve().relative_to(ROOT)), "data": Path(args.data).name, "data_hash": lists_hash(data),
-        "params": json.dumps({k: getattr(args, k) for k in ("epochs", "imgsz", "batch", "patience", "fraction", "lr0")}),
+        "params": json.dumps({**{k: getattr(args, k) for k in ("epochs", "imgsz", "batch", "patience", "fraction", "lr0")},
+                              "leak": leak}, ensure_ascii=False),
         "best_epoch": best_epoch, "val_mAP50": round(float(m.box.map50), 4),
         "val_mAP50-95": round(float(m.box.map), 4), "val_P": round(float(m.box.mp), 4),
         "val_R": round(float(m.box.mr), 4), "per_class": json.dumps(per_class, ensure_ascii=False),

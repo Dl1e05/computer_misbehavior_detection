@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.errors import install_error_handlers
+from app.api.request_id import install_request_id
 from app.api.v1 import main_router
 from app.config import get_settings
 from app.db.session import (
@@ -28,6 +30,8 @@ def create_app() -> FastAPI:
             await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)
+    install_error_handlers(app)
+    install_request_id(app)
     app.include_router(main_router)
 
     return app

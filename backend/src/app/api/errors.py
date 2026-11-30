@@ -28,12 +28,14 @@ class ApiError(Exception):
         code: str,
         message: str,
         details: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
         self.details = details
+        self.headers = headers
 
 
 def request_id_of(request: Request) -> str | None:
@@ -69,7 +71,13 @@ def _response(
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, ApiError):
         raise exc
-    return _response(request, exc.status, exc.code, exc.message, exc.details)
+    response = _response(request, exc.status, exc.code, exc.message, exc.details)
+    # HTTP requires a 401 to name the way to authenticate (RFC 6750).
+    if exc.status == 401:
+        response.headers["WWW-Authenticate"] = "Bearer"
+    if exc.headers:
+        response.headers.update(exc.headers)
+    return response
 
 
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:

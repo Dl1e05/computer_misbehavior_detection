@@ -1,9 +1,10 @@
+import threading
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from sqlalchemy import event as sa_event
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import sessions
@@ -54,6 +55,12 @@ async def fail(
 ) -> None:
     with pytest.raises(LoginFailed):
         await login(session, login_name, password, policy=POLICY, now=NOW)
+
+
+async def fresh(session: AsyncSession, user: User) -> User:
+    """The user as the database has it: counts change there, by UPDATE."""
+    await session.refresh(user)
+    return user
 
 
 async def audit(session: AsyncSession) -> list[AuditEntry]:
@@ -109,7 +116,7 @@ async def test_successful_login_clears_earlier_failures(
 ) -> None:
     await fail(db_session)
     await log_in(db_session)
-    assert alice.failed_logins == 0
+    assert (await fresh(db_session, alice)).failed_logins == 0
 
 
 # Failed logins
@@ -120,7 +127,7 @@ async def test_wrong_password_is_counted_and_audited(
 ) -> None:
     await fail(db_session)
 
-    assert alice.failed_logins == 1
+    assert (await fresh(db_session, alice)).failed_logins == 1
     assert list(await db_session.scalars(select(AuthSession))) == []
     (entry,) = await audit(db_session)
     assert entry.action == "auth.login_failed"
@@ -172,11 +179,11 @@ async def test_too_many_failures_lock_the_login(
     for _ in range(3):
         await fail(db_session)
 
-    assert alice.locked_until == NOW + timedelta(minutes=15)
-    assert alice.failed_logins == 0
+    assert (await fresh(db_session, alice)).locked_until == NOW + timedelta(minutes=15)
+    assert (await fresh(db_session, alice)).failed_logins == 0
     # Locked: even the right password is refused, and the try is not counted.
     await fail(db_session, password=PASSWORD)
-    assert alice.failed_logins == 0
+    assert (await fresh(db_session, alice)).failed_logins == 0
     assert (await audit(db_session))[-1].reason == "LOCKED"
 
 
@@ -188,7 +195,7 @@ async def test_lock_ends_after_its_time(db_session: AsyncSession, alice: User) -
         await log_in(db_session, now=NOW + timedelta(minutes=15) - timedelta(seconds=1))
     new = await log_in(db_session, now=NOW + timedelta(minutes=15))
     assert new.user.id == alice.id
-    assert alice.locked_until is None
+    assert (await fresh(db_session, alice)).locked_until is None
 
 
 async def test_disabled_user_cannot_log_in(
@@ -201,10 +208,12 @@ async def test_disabled_user_cannot_log_in(
     assert (await audit(db_session))[-1].reason == "INACTIVE"
 
 
-async def test_user_row_is_locked_while_logging_in(
+async def test_password_is_checked_without_locking_the_user(
     db_session: AsyncSession, alice: User
 ) -> None:
-    # Two wrong passwords at the same moment must both be counted.
+    # A lock held during the slow hash would queue tries for real logins
+    # only, and the timing would tell which logins exist. Tries in parallel
+    # are still all counted: the database adds, in one UPDATE.
     statements: list[str] = []
 
     def capture(*args: Any) -> None:
@@ -218,7 +227,121 @@ async def test_user_row_is_locked_while_logging_in(
         sa_event.remove(engine, "before_cursor_execute", capture)
 
     (lookup,) = [sql for sql in statements if "WHERE users.login" in sql]
-    assert lookup.rstrip().endswith("FOR UPDATE")
+    assert "FOR UPDATE" not in lookup
+    (count,) = [sql for sql in statements if sql.startswith("UPDATE users")]
+    assert "failed_logins + " in count
+
+
+async def test_password_check_runs_off_the_event_loop(
+    db_session: AsyncSession, alice: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Argon2 is slow CPU work; on the event loop it would stop every other
+    # request while it runs.
+    threads: list[threading.Thread] = []
+
+    def spy(password: str, password_hash: str) -> bool:
+        threads.append(threading.current_thread())
+        return verify_password(password, password_hash)
+
+    monkeypatch.setattr("app.auth.sessions.verify_password", spy)
+    await log_in(db_session)
+
+    (thread,) = threads
+    assert thread is not threading.main_thread()
+
+
+def parallel_try(
+    monkeypatch: pytest.MonkeyPatch,
+    session: AsyncSession,
+    user: User,
+    *,
+    password_ok: bool,
+    **changes: object,
+) -> None:
+    """Another try changes the user row while this one checks its password.
+
+    Only the database changes, not the object this try has already loaded:
+    as another connection would.
+    """
+
+    async def check(password: str, password_hash: str) -> bool:
+        await session.execute(
+            update(User)
+            .where(User.id == user.id)
+            .values(**changes)
+            .execution_options(synchronize_session=False)
+        )
+        return password_ok
+
+    monkeypatch.setattr("app.auth.sessions._password_matches", check)
+
+
+async def test_lock_set_during_the_check_wins(
+    db_session: AsyncSession, alice: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The right password, but a parallel try locked the login meanwhile.
+    parallel_try(
+        monkeypatch,
+        db_session,
+        alice,
+        password_ok=True,
+        locked_until=NOW + timedelta(minutes=15),
+    )
+
+    await fail(db_session, password=PASSWORD)
+
+    assert (await audit(db_session))[-1].reason == "LOCKED"
+    assert list(await db_session.scalars(select(AuthSession))) == []
+
+
+async def test_failures_in_parallel_are_all_counted(
+    db_session: AsyncSession, alice: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A parallel try counted one failure meanwhile; adding in Python to the
+    # value read before would lose it.
+    parallel_try(monkeypatch, db_session, alice, password_ok=False, failed_logins=1)
+
+    await fail(db_session)
+
+    assert (await fresh(db_session, alice)).failed_logins == 2
+
+
+async def test_failure_is_not_counted_once_locked_meanwhile(
+    db_session: AsyncSession, alice: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Tries during a lock are never counted, also when the lock came after
+    # this try read the row.
+    locked_until = NOW + timedelta(minutes=15)
+    parallel_try(
+        monkeypatch, db_session, alice, password_ok=False, locked_until=locked_until
+    )
+
+    await fail(db_session)
+
+    stored = await fresh(db_session, alice)
+    assert stored.failed_logins == 0
+    assert stored.locked_until == locked_until
+
+
+async def test_audit_entries_carry_the_request_id(
+    db_session: AsyncSession, alice: User
+) -> None:
+    # Links the entry to the response and the log lines (SRS §8.11).
+    new = await login(
+        db_session, "alice", PASSWORD, policy=POLICY, now=NOW, request_id="req-1"
+    )
+    with pytest.raises(LoginFailed):
+        await login(
+            db_session, "alice", WRONG, policy=POLICY, now=NOW, request_id="req-2"
+        )
+    await logout(db_session, new.token, key=KEY, now=NOW, request_id="req-3")
+
+    contexts = [entry.access_context for entry in await audit(db_session)]
+    assert contexts == [
+        {"request_id": "req-1"},
+        {"request_id": "req-2"},
+        {"request_id": "req-3"},
+    ]
 
 
 # Checking a token
@@ -302,6 +425,20 @@ async def test_logout_keeps_other_sessions(
     await logout(db_session, first.token, key=KEY, now=NOW)
 
     assert await who(db_session, second.token) is not None
+
+
+async def test_logout_of_an_expired_session_does_nothing(
+    db_session: AsyncSession, alice: User
+) -> None:
+    # It is over already: no false "logged out now" in the append-only audit.
+    new = await log_in(db_session)
+    expired = NOW + timedelta(hours=8)
+
+    assert not await logout(db_session, new.token, key=KEY, now=expired)
+
+    (stored,) = await db_session.scalars(select(AuthSession))
+    assert stored.revoked_at is None
+    assert [entry.action for entry in await audit(db_session)] == ["auth.login"]
 
 
 @pytest.mark.usefixtures("alice")

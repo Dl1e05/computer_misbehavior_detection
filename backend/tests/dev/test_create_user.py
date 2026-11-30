@@ -133,3 +133,17 @@ def test_bad_arguments_stop_before_asking_for_a_password(
     # No answers prepared: asking for a password would fail the test.
     with pytest.raises(SystemExit):
         create_user.main(argv)
+
+
+@pytest.mark.parametrize(
+    "login",
+    [
+        pytest.param(" alice", id="space before"),
+        pytest.param("alice ", id="space after"),
+        pytest.param("a" * 129, id="too long"),
+    ],
+)
+def test_login_that_could_never_log_in_is_refused(typed: list[str], login: str) -> None:
+    # The endpoint compares logins exactly and allows 128 characters.
+    with pytest.raises(SystemExit):
+        create_user.main(["--login", login, "--role", "OPERATOR"])

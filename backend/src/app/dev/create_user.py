@@ -14,6 +14,7 @@ import sys
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.passwords import MIN_PASSWORD_LENGTH, hash_password
+from app.auth.sessions import MAX_LOGIN_LENGTH
 from app.config import get_settings
 from app.db.models import User
 from app.db.session import build_engine, create_session_factory
@@ -25,9 +26,12 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--login", required=True)
     parser.add_argument("--role", required=True, choices=[role.value for role in Role])
     args = parser.parse_args(argv)
-    # A login of spaces would look empty in every list.
-    if not args.login.strip():
-        parser.error("--login must not be empty")
+    # The same rules as the login endpoint, or the user could never log in:
+    # logins are compared exactly, so " alice" is not "alice".
+    if not args.login or args.login != args.login.strip():
+        parser.error("--login must not be empty or start or end with spaces")
+    if len(args.login) > MAX_LOGIN_LENGTH:
+        parser.error(f"--login must have at most {MAX_LOGIN_LENGTH} characters")
     return args
 
 

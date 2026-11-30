@@ -233,3 +233,38 @@ async def test_password_and_hash_never_leave_the_server(
         assert PASSWORD not in response.text
         assert "argon2" not in response.text
         assert "password_hash" not in response.text
+
+
+@pytest.mark.usefixtures("alice")
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        pytest.param("GET", ME, None, id="me without token"),
+        pytest.param("POST", LOGOUT, None, id="logout without token"),
+        pytest.param(
+            "POST", LOGIN, {"login": "alice", "password": "wrong-horse"}, id="login"
+        ),
+    ],
+)
+async def test_every_401_names_the_bearer_scheme(
+    client: AsyncClient, method: str, path: str, body: dict[str, str] | None
+) -> None:
+    # HTTP requires it on a 401 (RFC 6750).
+    response = await client.request(method, path, json=body)
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+async def test_login_audit_carries_the_request_id(
+    client: AsyncClient, db_session: AsyncSession, alice: User
+) -> None:
+    response = await client.post(
+        LOGIN,
+        json={"login": "alice", "password": PASSWORD},
+        headers={"X-Request-ID": "frontend-7"},
+    )
+
+    assert response.headers["X-Request-ID"] == "frontend-7"
+    (entry,) = await db_session.scalars(select(AuditEntry))
+    assert entry.access_context == {"request_id": "frontend-7"}

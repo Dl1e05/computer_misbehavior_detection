@@ -4,13 +4,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUser, SessionDep, SettingsDep, bearer_token
-from app.api.errors import ApiError
+from app.api.errors import ApiError, request_id_of
 from app.auth import sessions
-from app.auth.sessions import LoginFailed, LoginPolicy
+from app.auth.sessions import MAX_LOGIN_LENGTH, LoginFailed, LoginPolicy
 from app.db.models import User
 from app.domain.incident import Role
 
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 class LoginRequest(BaseModel):
-    login: str = Field(min_length=1, max_length=128)
+    login: str = Field(min_length=1, max_length=MAX_LOGIN_LENGTH)
     # A limit, so a 10 MB "password" cannot keep Argon2 busy (abuse).
     password: str = Field(min_length=1, max_length=1024)
 
@@ -43,7 +43,7 @@ class LoginResponse(BaseModel):
 
 @router.post("/login")
 async def login_endpoint(
-    body: LoginRequest, session: SessionDep, settings: SettingsDep
+    body: LoginRequest, request: Request, session: SessionDep, settings: SettingsDep
 ) -> LoginResponse:
     try:
         new = await sessions.login(
@@ -52,6 +52,7 @@ async def login_endpoint(
             body.password,
             policy=LoginPolicy.from_settings(settings),
             now=datetime.now(UTC),
+            request_id=request_id_of(request),
         )
     except LoginFailed:
         # Saved although the answer is an error: the failure count (and so
@@ -67,6 +68,7 @@ async def login_endpoint(
 @router.post("/logout", status_code=204)
 async def logout_endpoint(
     token: Annotated[str, Depends(bearer_token)],
+    request: Request,
     session: SessionDep,
     settings: SettingsDep,
 ) -> None:
@@ -77,6 +79,7 @@ async def logout_endpoint(
         token,
         key=settings.session_signing_key.get_secret_value(),
         now=datetime.now(UTC),
+        request_id=request_id_of(request),
     )
     await session.commit()
 

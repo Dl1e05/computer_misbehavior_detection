@@ -17,3 +17,4 @@ class AuditObjectType(StrEnum):
     CAMERA = "camera"
     ZONE = "zone"
     EVENT = "event"
+    USER = "user"

@@ -176,7 +176,11 @@ def main() -> None:
     p.add_argument("--rule", default="", help="какие правила гонять (через запятую); по умолчанию = --task")
     p.add_argument("--label", default="all", choices=["all", "positive", "negative"], help="какие ролики брать")
     p.add_argument("--videos", help="файл со списком video_id: брать только их (напр. data/splits/fire_rwf_measure_v2.txt)")
+    p.add_argument("--fire-weights", help="веса огня вместо app.yaml (кандидат), конфиг не трогаем")
+    p.add_argument("--fire-version", help="версия модели огня для отчёта; обязательна с --fire-weights")
     args = p.parse_args()
+    if bool(args.fire_weights) != bool(args.fire_version):
+        p.error("--fire-weights и --fire-version задаются вместе")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     if args.hold_s is None:
         args.hold_s = HOLD_S.get(args.task, 0.0)
@@ -201,6 +205,11 @@ def main() -> None:
               "reports/eval/test_runs.csv", flush=True)
 
     app = load_yaml("app.yaml")
+    if args.fire_weights:
+        if not (ROOT / args.fire_weights).exists():
+            p.error(f"нет файла {args.fire_weights}")
+        app["fire"]["weights"] = args.fire_weights
+        app.setdefault("versions", {})["fire"] = args.fire_version
     names = [x for x in args.rule.split(",") if x] or [args.task]
     rules = {n: rule_params(n, args.rules_from if n == args.task else None, args.set) for n in names}
     print(f"{args.task}/{args.split}: роликов {len(rows)}, правила {rules}", flush=True)

@@ -1,0 +1,126 @@
+{
+ "created": "2026-12-01 02:25",
+ "videos": 22,
+ "wall_s": 41.9,
+ "config": {
+  "task": "fire",
+  "split": "test",
+  "fps": 8.0,
+  "hold_s": 0.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "smoke": {}
+  },
+  "label": "all",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/fire-yolo26n-v4-rejected/smoke-mofn-0.1.0"
+ },
+ "levels": {
+  "smoke / detection": {
+   "overall": {
+    "videos": 22,
+    "videos_positive": 13,
+    "intervals": 13,
+    "tp": 13,
+    "fn": 0,
+    "fp": 1,
+    "duplicates": 1,
+    "precision": 0.929,
+    "recall": 1.0,
+    "f1": 0.963,
+    "calm_hours": 0.084,
+    "fp_per_hour": 11.85,
+    "delay_p50_s": 1.5,
+    "delay_p95_s": 22.429,
+    "clips": {
+     "pos_pred": 13,
+     "pos_miss": 0,
+     "neg_pred": 1,
+     "neg_clean": 8
+    }
+   },
+   "by_tag": {
+    "fs_smoke": {
+     "videos": 22,
+     "videos_positive": 13,
+     "intervals": 13,
+     "tp": 13,
+     "fn": 0,
+     "fp": 1,
+     "duplicates": 1,
+     "precision": 0.929,
+     "recall": 1.0,
+     "f1": 0.963,
+     "calm_hours": 0.084,
+     "fp_per_hour": 11.85,
+     "delay_p50_s": 1.5,
+     "delay_p95_s": 22.429,
+     "clips": {
+      "pos_pred": 13,
+      "pos_miss": 0,
+      "neg_pred": 1,
+      "neg_clean": 8
+     }
+    },
+    "hard_negative": {
+     "videos": 9,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 1,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.084,
+     "fp_per_hour": 11.85,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 1,
+      "neg_clean": 8
+     }
+    },
+    "smoke": {
+     "videos": 13,
+     "videos_positive": 13,
+     "intervals": 13,
+     "tp": 13,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 1,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "calm_hours": 0.0,
+     "fp_per_hour": null,
+     "delay_p50_s": 1.5,
+     "delay_p95_s": 22.429,
+     "clips": {
+      "pos_pred": 13,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    }
+   },
+   "errors": {
+    "missed": [],
+    "false": [
+     {
+      "video_id": "fs-smoke-testneg02",
+      "file": "data/raw/firesense/smoke/neg/testneg02.808.avi",
+      "tags": "fs_smoke;hard_negative",
+      "times_s": [
+       9.76
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

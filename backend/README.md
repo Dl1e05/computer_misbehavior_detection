@@ -43,6 +43,7 @@ API часть проекта computermisbehaviordetection.
    Пользователи и пароли БД задаются **только при создании тома**: после их смены в `.env` нужно `docker compose -f compose.dev.yaml down -v` (удаляет данные dev-базы) и снова `up -d --wait`.
    Без `--wait` миграции могут запуститься, пока база ещё инициализируется (`Connection reset by peer`).
 5. Применить миграции: `uv run alembic upgrade head`
+   Создать пользователя (пароль спросит без отображения, не меньше 12 символов): `uv run python -m app.dev.create_user --login alice --role OPERATOR`. Роли: `OPERATOR`, `HEAD_OF_SECURITY`, `ADMINISTRATOR`.
 6. Запустить приложение: `uv run fastapi dev src/app/main.py`
 7. Запустить обработчик событий ML (отдельный процесс, только один экземпляр): `uv run python -m app.workers.events`
    Запустить таймеры (T4 через 10 с, эскалация через 30 с; достаточно одного экземпляра): `uv run python -m app.workers.timers`

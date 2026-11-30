@@ -103,3 +103,11 @@ def test_late_source_gets_test_v2_and_v1_stays(tmp_path):
     assert (tmp_path / "fall_test_v1.txt").read_text(encoding="utf-8") == v1
     assert (tmp_path / "fall_test_v2.txt").read_text(encoding="utf-8").split() == ["late-a"]
     assert {r.video_id: r.split for r in rows2}["late-b"] == "dev"
+    # ещё один источник позже -> test_v3; v1 и v2 не меняются, повторный запуск ничего не добавляет
+    rows3 = assign([row(f"v{i}", f"g{i}") for i in range(10)] + late + [row("later-c", "lc", predefined="test")],
+                   0.5, seed=1, frozen_test=frozen)
+    write_split_lists(rows3, tmp_path)
+    write_split_lists(rows3, tmp_path)
+    assert (tmp_path / "fall_test_v2.txt").read_text(encoding="utf-8").split() == ["late-a"]
+    assert (tmp_path / "fall_test_v3.txt").read_text(encoding="utf-8").split() == ["later-c"]
+    assert not (tmp_path / "fall_test_v4.txt").exists()

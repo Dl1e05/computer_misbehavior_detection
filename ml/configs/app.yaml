@@ -17,7 +17,7 @@ pose:                      # только для камер, где правил
   match_iou: 0.5           # скелет привязывается к треку, если IoU рамок не меньше
 
 fire:                      # только для камер с правилом fire; веса — после обучения на D-Fire (Фаза 3.1)
-  weights: weights/fire_yolo26n.pt   # нет файла — правило fire выключено, это видно в статусе узла
+  weights: weights/fire/1.0.0/model.pt   # M1 1.0.0 (MODEL_CARD.md рядом); нет файла — правило fire выключено, это видно в статусе узла
   run_hz: 3                # сколько раз в секунду гонять модель огня на камеру (2–5 хватает)
   imgsz: 640
   conf: 0.25
@@ -70,7 +70,7 @@ versions:                  # model_version события = ml + модели, �
   detector: yolo26n-det-1.0.0
   pose: yolo26n-pose-1.0.0
   tracker: bytetrack-1.0
-  fire: fire-yolo26n-0.2.0 # кандидат M1 v2 (runs/fire/v2, D-Fire + фон CCTV RWF): 1.0.0 — после test
+  fire: fire-yolo26n-1.0.0 # M1: v2 (D-Fire + фон CCTV RWF), test 29.11 — weights/fire/1.0.0/MODEL_CARD.md
   rules:
     zone_intrusion: zone-0.1.0
     fall: fall-rule-0.1.0

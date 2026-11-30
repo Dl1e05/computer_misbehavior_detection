@@ -1,0 +1,3 @@
+when,task,report,rule_params,model_version
+2026-11-29 15:21,fire,fire_test_20261129-1521_v2-final,"{""fire"": {""window_runs"": 5, ""min_hits"": 4, ""clear_s"": 10, ""classes"": [""fire""], ""min_conf"": 0.25, ""flicker"": false, ""flicker_min"": 0.05}, ""smoke"": {}}",ml-0.1.0/fire-yolo26n-0.2.0/fire-mofn-0.1.0; ml-0.1.0/fire-yolo26n-0.2.0/smoke-mofn-0.1.0
+2026-11-29 15:24,fight,fight_test_20261129-1524_fire-v2-final-cctv,"{""fire"": {""window_runs"": 5, ""min_hits"": 4, ""clear_s"": 10, ""classes"": [""fire""], ""min_conf"": 0.25, ""flicker"": false, ""flicker_min"": 0.05}, ""smoke"": {}}",ml-0.1.0/fire-yolo26n-0.2.0/fire-mofn-0.1.0; ml-0.1.0/fire-yolo26n-0.2.0/smoke-mofn-0.1.0

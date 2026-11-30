@@ -12,6 +12,9 @@ weights/*
 *.engine
 *.onnx
 !weights/README.md
+!weights/*/
+!weights/*/*/
+!weights/**/MODEL_CARD.md
 
 #Данные
 data/*

@@ -71,13 +71,17 @@ def write_split_lists(rows: list[VideoRow], splits_dir: Path, version: str = "v1
     for (task, split), ids in sorted(by.items()):
         path = splits_dir / f"{task}_{split}_{version}.txt"
         if split == "test" and path.exists():
-            # замороженный test не переписываем; новые test-ролики (источники после заморозки) -> test_v2
-            old = {x.strip() for x in path.read_text(encoding="utf-8").splitlines() if x.strip()}
+            # замороженный test не переписываем; новые test-ролики (источники после заморозки) ->
+            # следующий test_vN (v2, v3, ...); уже записанные версии тоже не меняются
+            old, n = set(), 1
+            while (f := splits_dir / f"{task}_test_v{n}.txt").exists():
+                old |= {x.strip() for x in f.read_text(encoding="utf-8").splitlines() if x.strip()}
+                n += 1
             new = sorted(set(ids) - old)
-            v2 = splits_dir / f"{task}_test_v2.txt"
-            if new and not v2.exists():
-                v2.write_text("\n".join(new) + "\n", encoding="utf-8")
-                written.append(v2)
+            if new:
+                nxt = splits_dir / f"{task}_test_v{n}.txt"
+                nxt.write_text("\n".join(new) + "\n", encoding="utf-8")
+                written.append(nxt)
             continue
         path.write_text("\n".join(sorted(ids)) + "\n", encoding="utf-8")
         written.append(path)

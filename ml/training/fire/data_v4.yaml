@@ -1,0 +1,7 @@
+# M1 v4: v2 (D-Fire + фон CCTV RWF) + подвыборка FASDD_CV с упором на мелкий огонь — scripts/prepare_fire_v4.py
+# (огонь в помещениях из v3 не берём: он не помог и добавил ложных, FIRE_V3.md)
+path: data/processed/fire
+train: [v1/train.txt, v2/rwf_neg/train.txt, v4/fasdd/train.txt]
+val: [v1/val.txt, v2/rwf_neg/val.txt, v4/fasdd/val.txt]
+test: v1/test.txt
+names: {0: smoke, 1: fire}

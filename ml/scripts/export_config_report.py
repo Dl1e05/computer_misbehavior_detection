@@ -27,8 +27,9 @@ WEIGHT_INFO = {
                    "https://docs.ultralytics.com/models/yolo26/"),
     "yolo26n-pose.pt": ("Ultralytics YOLO26n-pose, COCO-Keypoints (готовые веса)", "AGPL-3.0",
                         "https://docs.ultralytics.com/tasks/pose"),
-    "fire_yolo26n.pt": ("YOLO26n, дообучена на D-Fire (наша, Фаза 3.1)", "AGPL-3.0 (как у Ultralytics)",
-                        "training/fire"),
+    "weights/fire/1.0.0/model.pt": ("YOLO26n огонь/дым 1.0.0: D-Fire + фон CCTV RWF (наша, M1)",
+                                    "AGPL-3.0 (Ultralytics); данные RWF — только исследования, веса не публикуем",
+                                    "weights/fire/1.0.0/MODEL_CARD.md"),
 }
 PACKAGES = ["torch", "torchvision", "ultralytics", "boxmot", "opencv-python", "insightface", "onnxruntime-gpu",
             "numpy", "shapely", "pydantic", "paho-mqtt", "pyyaml"]
@@ -58,10 +59,11 @@ def main() -> None:
     L = [f"# Веса и конфигурация узла ML — {datetime.now():%Y-%m-%d %H:%M}", "",
          "Артефакт ТЗ 5.3. Собрано `scripts/export_config_report.py` из `weights/`, `configs/` и окружения.", "",
          "## Веса", "", "| файл | что это | размер, МБ | sha256 | лицензия | источник |", "|---|---|---|---|---|---|"]
-    wanted = {Path(app[s]["weights"]).name for s in ("detector", "pose", "fire") if s in app}
-    for name in sorted(wanted | {p.name for p in (ROOT / "weights").glob("*.pt")}):
-        what, lic, src = WEIGHT_INFO.get(name, ("—", "—", "—"))
-        p = ROOT / "weights" / name
+    # веса, которые реально грузит узел (путь из app.yaml, в т.ч. weights/<модель>/<версия>/model.pt)
+    wanted = {Path(app[s]["weights"]).as_posix() for s in ("detector", "pose", "fire") if s in app}
+    for name in sorted(wanted):
+        what, lic, src = WEIGHT_INFO.get(name, WEIGHT_INFO.get(Path(name).name, ("—", "—", "—")))
+        p = ROOT / name
         if p.exists():
             L.append(f"| `{name}` | {what} | {p.stat().st_size / 2**20:.1f} | `{sha256(p)[:16]}…` | {lic} | {src} |")
         else:

@@ -9,7 +9,7 @@
 | fight | dev | 1600 | 800 | 800 | 800 | 2.22 | rwf2000 |
 | fight | test | 400 | 200 | 200 | 200 | 0.56 | rwf2000 |
 | fire | dev | 89 | 45 | 44 | 46 | 0.92 | dfire, furg, kmu |
-| fire | test | 49 | 27 | 22 | 30 | 0.42 | dfire, furg, kmu |
+| fire | test | 98 | 51 | 47 | 54 | 0.91 | dfire, firesense, furg, kmu |
 
 ## Теги (сцены)
 
@@ -21,13 +21,17 @@
 | fall | side | 70 |
 | fight | cctv | 2000 |
 | fire | cctv | 100 |
-| fire | flame | 22 |
+| fire | flame | 33 |
+| fire | fs_fire | 27 |
+| fire | fs_smoke | 22 |
 | fire | handheld | 5 |
-| fire | hard_negative | 66 |
+| fire | hard_negative | 91 |
+| fire | smoke | 13 |
 
 ## Лицензии
 
 - **dfire** — D-Fire: см. LICENSE репозитория gaiasd/DFireDataset
+- **firesense** — FIRESENSE (CERTH, Bilkent), Zenodo 836749: CC BY 4.0
 - **furg** — FURG Fire Dataset: CC0 1.0
 - **kmu** — KMU CVPR Lab: только академические исследования (copyright KMU CVPR Lab)
 - **rwf2000** — RWF-2000: только исследования, без распространения и изменений (условия авторов)

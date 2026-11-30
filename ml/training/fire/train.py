@@ -2,6 +2,8 @@
 
     python training/fire/train.py --name smoke-check --epochs 1 --fraction 0.05   # проверка, что всё запускается
     python training/fire/train.py --name v1                                       # полное обучение
+    python training/fire/train.py --name v3 --data training/fire/data_v3.yaml \\
+        --model runs/fire/v2/weights/best.pt --lr0 0.002 --epochs 25 --patience 8  # дообучение с v2
 
 Каждый запуск — строка в reports/experiments.csv (id, дата, данные, параметры, метрики val, веса).
 test здесь НЕ запускается: только один раз в конце, отдельно (ТЗ 5.2).
@@ -67,6 +69,9 @@ def main() -> None:
     ap.add_argument("--patience", type=int, default=20)
     ap.add_argument("--fraction", type=float, default=1.0)  # доля train — для быстрой проверки
     ap.add_argument("--workers", type=int, default=2)   # 8 на ноутбуке (16 ГБ) -> ошибка 1455, нет памяти
+    ap.add_argument("--lr0", type=float, default=0.0,
+                    help="дообучение с готовых весов (--model runs/fire/v2/weights/best.pt): SGD с этим lr, "
+                         "без прогрева; 0 — как в Ultralytics по умолчанию (optimizer=auto)")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--note", default="")
     args = ap.parse_args()
@@ -81,10 +86,12 @@ def main() -> None:
     else:
         model = YOLO(args.model)
         batch = int(args.batch) if args.batch >= 1 or args.batch == -1 else args.batch
+        # дообучение: без прогрева — его bias lr 0.1 сбивает готовые веса
+        tune = dict(optimizer="SGD", lr0=args.lr0, warmup_epochs=0) if args.lr0 > 0 else {}
         model.train(data=data, epochs=args.epochs, imgsz=args.imgsz, batch=batch,
                     patience=args.patience, fraction=args.fraction, workers=args.workers,
                     seed=0, deterministic=True, project=str(ROOT / "runs" / "fire"), name=args.name,
-                    exist_ok=True, plots=True)
+                    exist_ok=True, plots=True, **tune)
 
     best = run_dir / "weights" / "best.pt"
     m = YOLO(str(best)).val(data=data, split="val", imgsz=args.imgsz, plots=False, verbose=False)
@@ -101,8 +108,8 @@ def main() -> None:
             best_epoch = max(rows, key=lambda r: float(r[key]))["epoch"].strip()
     log_experiment({
         "id": f"fire-{args.name}", "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "model": Path(args.model).name, "data": Path(args.data).name, "data_hash": lists_hash(data),
-        "params": json.dumps({k: getattr(args, k) for k in ("epochs", "imgsz", "batch", "patience", "fraction")}),
+        "model": Path(args.model).name if not args.lr0 else str(Path(args.model).resolve().relative_to(ROOT)), "data": Path(args.data).name, "data_hash": lists_hash(data),
+        "params": json.dumps({k: getattr(args, k) for k in ("epochs", "imgsz", "batch", "patience", "fraction", "lr0")}),
         "best_epoch": best_epoch, "val_mAP50": round(float(m.box.map50), 4),
         "val_mAP50-95": round(float(m.box.map), 4), "val_P": round(float(m.box.mp), 4),
         "val_R": round(float(m.box.mr), 4), "per_class": json.dumps(per_class, ensure_ascii=False),

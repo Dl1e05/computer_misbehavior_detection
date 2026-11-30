@@ -1,0 +1,404 @@
+{
+ "created": "2026-11-29 15:21",
+ "videos": 49,
+ "wall_s": 208.8,
+ "config": {
+  "task": "fire",
+  "split": "test",
+  "fps": 8.0,
+  "hold_s": 0.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "fire": {
+    "window_runs": 5,
+    "min_hits": 4,
+    "clear_s": 10,
+    "classes": [
+     "fire"
+    ],
+    "min_conf": 0.25,
+    "flicker": false,
+    "flicker_min": 0.05
+   },
+   "smoke": {}
+  },
+  "label": "all",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/fire-yolo26n-0.2.0/fire-mofn-0.1.0; ml-0.1.0/fire-yolo26n-0.2.0/smoke-mofn-0.1.0"
+ },
+ "levels": {
+  "fire / detection": {
+   "overall": {
+    "videos": 49,
+    "videos_positive": 5,
+    "intervals": 8,
+    "tp": 4,
+    "fn": 4,
+    "fp": 4,
+    "duplicates": 0,
+    "precision": 0.5,
+    "recall": 0.5,
+    "f1": 0.5,
+    "calm_hours": 0.387,
+    "fp_per_hour": 10.33,
+    "delay_p50_s": 1.602,
+    "delay_p95_s": 3.443,
+    "clips": {
+     "pos_pred": 4,
+     "pos_miss": 1,
+     "neg_pred": 4,
+     "neg_clean": 40
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 38,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 3,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.292,
+     "fp_per_hour": 10.27,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 3,
+      "neg_clean": 35
+     }
+    },
+    "flame": {
+     "videos": 5,
+     "videos_positive": 5,
+     "intervals": 8,
+     "tp": 4,
+     "fn": 4,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.5,
+     "f1": 0.667,
+     "calm_hours": 0.008,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 1.602,
+     "delay_p95_s": 3.443,
+     "clips": {
+      "pos_pred": 4,
+      "pos_miss": 1,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "handheld": {
+     "videos": 3,
+     "videos_positive": 3,
+     "intervals": 6,
+     "tp": 3,
+     "fn": 3,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.5,
+     "f1": 0.667,
+     "calm_hours": 0.008,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 1.502,
+     "delay_p95_s": 1.682,
+     "clips": {
+      "pos_pred": 3,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "hard_negative": {
+     "videos": 22,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 4,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.195,
+     "fp_per_hour": 20.46,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 4,
+      "neg_clean": 18
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "furg-hand_held_nasa_training",
+      "file": "data/raw/furg/repo/hand_held_nasa_training.mp4",
+      "tags": "flame;handheld"
+     },
+     {
+      "video_id": "furg-hand_held_nasa_training2",
+      "file": "data/raw/furg/repo/hand_held_nasa_training2.mp4",
+      "tags": "flame;handheld"
+     },
+     {
+      "video_id": "kmu-flame4",
+      "file": "data/raw/kmu/flame/flame4.avi",
+      "tags": "flame"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "dfire-fp29",
+      "file": "data/raw/d-fire/Videos/FP29.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       15.5
+      ]
+     },
+     {
+      "video_id": "dfire-fp31",
+      "file": "data/raw/d-fire/Videos/FP31.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       4.2
+      ]
+     },
+     {
+      "video_id": "dfire-fp40",
+      "file": "data/raw/d-fire/Videos/FP40.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       4.513
+      ]
+     },
+     {
+      "video_id": "furg-cleaner",
+      "file": "data/raw/furg/repo/cleaner.mp4",
+      "tags": "hard_negative",
+      "times_s": [
+       115.516
+      ]
+     }
+    ]
+   }
+  },
+  "smoke / detection": {
+   "overall": {
+    "videos": 49,
+    "videos_positive": 22,
+    "intervals": 22,
+    "tp": 21,
+    "fn": 1,
+    "fp": 10,
+    "duplicates": 0,
+    "precision": 0.677,
+    "recall": 0.955,
+    "f1": 0.792,
+    "calm_hours": 0.239,
+    "fp_per_hour": 41.81,
+    "delay_p50_s": 1.5,
+    "delay_p95_s": 8.0,
+    "clips": {
+     "pos_pred": 21,
+     "pos_miss": 1,
+     "neg_pred": 10,
+     "neg_clean": 17
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 38,
+     "videos_positive": 22,
+     "intervals": 22,
+     "tp": 21,
+     "fn": 1,
+     "fp": 4,
+     "duplicates": 0,
+     "precision": 0.84,
+     "recall": 0.955,
+     "f1": 0.894,
+     "calm_hours": 0.109,
+     "fp_per_hour": 36.76,
+     "delay_p50_s": 1.5,
+     "delay_p95_s": 8.0,
+     "clips": {
+      "pos_pred": 21,
+      "pos_miss": 1,
+      "neg_pred": 4,
+      "neg_clean": 12
+     }
+    },
+    "flame": {
+     "videos": 5,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 4,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.044,
+     "fp_per_hour": 91.5,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 4,
+      "neg_clean": 1
+     }
+    },
+    "handheld": {
+     "videos": 3,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 3,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.035,
+     "fp_per_hour": 86.34,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 3,
+      "neg_clean": 0
+     }
+    },
+    "hard_negative": {
+     "videos": 22,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 6,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.195,
+     "fp_per_hour": 30.69,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 6,
+      "neg_clean": 16
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "dfire-vp5",
+      "file": "data/raw/d-fire/Videos/VP5.mp4",
+      "tags": "cctv"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "dfire-fp19",
+      "file": "data/raw/d-fire/Videos/FP19.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.5
+      ]
+     },
+     {
+      "video_id": "dfire-fp22",
+      "file": "data/raw/d-fire/Videos/FP22.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       2.0
+      ]
+     },
+     {
+      "video_id": "dfire-fp40",
+      "file": "data/raw/d-fire/Videos/FP40.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.159
+      ]
+     },
+     {
+      "video_id": "dfire-fp8",
+      "file": "data/raw/d-fire/Videos/FP8.mp4",
+      "tags": "cctv;hard_negative",
+      "times_s": [
+       1.5
+      ]
+     },
+     {
+      "video_id": "furg-cleaner",
+      "file": "data/raw/furg/repo/cleaner.mp4",
+      "tags": "hard_negative",
+      "times_s": [
+       85.152
+      ]
+     },
+     {
+      "video_id": "furg-hand_held_camera_wildfire",
+      "file": "data/raw/furg/repo/hand_held_camera_wildfire.mp4",
+      "tags": "flame;handheld",
+      "times_s": [
+       3.003
+      ]
+     },
+     {
+      "video_id": "furg-hand_held_nasa_training",
+      "file": "data/raw/furg/repo/hand_held_nasa_training.mp4",
+      "tags": "flame;handheld",
+      "times_s": [
+       12.012
+      ]
+     },
+     {
+      "video_id": "furg-hand_held_nasa_training2",
+      "file": "data/raw/furg/repo/hand_held_nasa_training2.mp4",
+      "tags": "flame;handheld",
+      "times_s": [
+       9.776
+      ]
+     },
+     {
+      "video_id": "kmu-flame1",
+      "file": "data/raw/kmu/flame/flame1.avi",
+      "tags": "flame",
+      "times_s": [
+       1.125
+      ]
+     },
+     {
+      "video_id": "kmu-smoke_or_flame_like_object_10",
+      "file": "data/raw/kmu/flame_like/smoke_or_flame_like_object_10.avi",
+      "tags": "hard_negative",
+      "times_s": [
+       1.5
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

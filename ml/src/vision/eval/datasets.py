@@ -10,6 +10,7 @@
 - KMU Fire & Smoke (только академические исследования): flame1-5 — пламя весь ролик;
   «smoke or flame like object» — трудные негативы. Длинные CCD-ролики KMU (поджиг не с начала)
   не берём, пока время поджига не размечено вручную.
+- FIRESENSE (CC BY 4.0): весь — test огня/дыма v3 (после того как test v1/v2 потрачен).
 Новые источники (постановочные съёмки, ручная разметка) добавляются функцией того же вида.
 
 Пути — относительно папки ml/ (так манифест одинаков на обеих машинах).
@@ -29,6 +30,7 @@ RWF_LICENSE = "RWF-2000: только исследования, без расп�
 DFIRE_LICENSE = "D-Fire: см. LICENSE репозитория gaiasd/DFireDataset"
 FURG_LICENSE = "FURG Fire Dataset: CC0 1.0"
 KMU_LICENSE = "KMU CVPR Lab: только академические исследования (copyright KMU CVPR Lab)"
+FIRESENSE_LICENSE = "FIRESENSE (CERTH, Bilkent), Zenodo 836749: CC BY 4.0"
 LATE_TEST_RATIO = 0.4             # доля test у источников, добавленных после заморозки test_v1
 
 
@@ -247,7 +249,35 @@ def kmu(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
     return rows, ivs
 
 
-SOURCES = {"urfall": urfall, "rwf2000": rwf2000, "dfire": dfire_videos, "furg": furg, "kmu": kmu}
+# ---------------- FIRESENSE (Zenodo 836749, CC BY 4.0) ----------------
+
+def firesense(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    """Весь источник — новый test огня/дыма (fire_test_v3): добавлен после того, как test v1/v2 потрачен (29.11).
+
+    fire/pos — пламя с первых секунд до конца (просмотрено 29.11) -> интервал fire на весь ролик;
+    fire/neg — фары ночью, красные машины, толпа, блики. smoke/pos — дымовые шашки, дым из здания -> smoke
+    на весь ролик; smoke/neg — без дыма. Огонь оцениваем только на fire/*, дым — только на smoke/*
+    (тег fs_fire / fs_smoke, списки fire_test_v3_{flame,smoke}.txt): на пожарах есть и дым, у шашек — пламя.
+    """
+    d = root / "firesense"
+    rows, ivs = [], []
+    for sub, inc in (("fire", "fire"), ("smoke", "smoke")):
+        for f in sorted((d / sub).glob("*/*.avi")):
+            positive = f.parent.name == "pos"
+            rel = f.relative_to(ml).as_posix()
+            vid = f"fs-{sub}-{f.stem.split('.')[0].lower()}"
+            dur, fps = video_meta(f)
+            tags = [f"fs_{sub}", ("flame" if sub == "fire" else "smoke") if positive else "hard_negative"]
+            rows.append(VideoRow(vid, rel, "firesense", FIRESENSE_LICENSE, "fire",
+                                 "positive" if positive else "negative", vid, dur, fps,
+                                 predefined_split="test", tags=";".join(tags)))
+            if positive:
+                ivs.append(Interval(vid, inc, 0.0, dur, to_end=True))
+    return rows, ivs
+
+
+SOURCES = {"urfall": urfall, "rwf2000": rwf2000, "dfire": dfire_videos, "furg": furg, "kmu": kmu,
+           "firesense": firesense}
 
 
 def collect(ml: Path, sources: list[str] | None = None) -> tuple[list[VideoRow], list[Interval]]:

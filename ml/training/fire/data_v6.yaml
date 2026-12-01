@@ -1,0 +1,7 @@
+# M1 v6: v5 (D-Fire + фон CCTV RWF + Home Fire) + трудные негативы — кадры, где v5 ложнила (scripts/mine_fire_hard_negatives.py)
+# hardneg/train.txt указан дважды: их ~760 против ~4 200 картинок Home Fire с огнём — даём им больший вес.
+path: data/processed/fire
+train: [v1/train.txt, v2/rwf_neg/train.txt, v5/homefire/train.txt, v6/hardneg/train.txt, v6/hardneg/train.txt]
+val: [v1/val.txt, v2/rwf_neg/val.txt, v5/homefire/val.txt, v6/hardneg/val.txt]
+test: v5/homefire/test.txt
+names: {0: smoke, 1: fire}

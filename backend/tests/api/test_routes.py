@@ -1,0 +1,93 @@
+"""Default deny (SRS §14.2): every API route is checked on purpose.
+
+A route must be public on purpose, open to any logged-in user on purpose, or
+have a permission check. A route that forgets its check fails here, instead
+of being open to every role.
+"""
+
+from typing import Annotated
+
+from fastapi import Depends, FastAPI
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute, iter_route_contexts
+
+from app.api.deps import CurrentUser, RequirePermission, require
+from app.auth.permissions import Permission
+from app.db.models import User
+from app.main import create_app
+
+PREFIX = "/api/v1"
+
+# No login at all (SRS §8.2, §8.10).
+PUBLIC = {
+    ("POST", "/api/v1/auth/login"),
+    ("GET", "/api/v1/health/live"),
+}
+# Any logged-in user, whatever the role (SRS §10 row 1).
+ANY_USER = {
+    ("POST", "/api/v1/auth/logout"),
+    ("GET", "/api/v1/auth/me"),
+}
+
+
+def _calls(dependant: Dependant) -> list[object]:
+    """Every dependency a route uses, also the ones of its dependencies."""
+    calls: list[object] = []
+    for dependency in dependant.dependencies:
+        calls.append(dependency.call)
+        calls.extend(_calls(dependency))
+    return calls
+
+
+def routes(app: FastAPI) -> dict[tuple[str, str], list[object]]:
+    """(method, full path) -> dependencies of every API route.
+
+    iter_route_contexts also walks included routers: since FastAPI 0.162
+    app.routes keeps them nested instead of copying them up. A permission
+    check put on a router instead of a route would not be seen here, which
+    fails the test (the safe side) rather than passing it.
+    """
+    found: dict[tuple[str, str], list[object]] = {}
+    for context in iter_route_contexts(app.routes):
+        route = context.original_route
+        path = context.path or ""
+        if isinstance(route, APIRoute) and path.startswith(PREFIX):
+            for method in route.methods or set():
+                found[(method, path)] = _calls(route.dependant)
+    return found
+
+
+def unchecked(app: FastAPI) -> set[tuple[str, str]]:
+    return {
+        key
+        for key, calls in routes(app).items()
+        if key not in PUBLIC | ANY_USER
+        and not any(isinstance(call, RequirePermission) for call in calls)
+    }
+
+
+def test_every_api_route_has_a_permission_check() -> None:
+    assert unchecked(create_app()) == set()
+
+
+def test_the_lists_name_only_routes_that_exist() -> None:
+    # A renamed route must not leave a stale entry open in these lists.
+    assert PUBLIC | ANY_USER <= set(routes(create_app()))
+
+
+def test_a_forgotten_check_is_found() -> None:
+    # The test above must really catch the mistake it is there for.
+    app = create_app()
+
+    async def forgot(user: CurrentUser) -> None:
+        return None
+
+    async def checked(
+        user: Annotated[User, Depends(require(Permission.INCIDENTS_VIEW))],
+    ) -> None:
+        return None
+
+    app.add_api_route(f"{PREFIX}/forgot", forgot)
+    app.add_api_route(f"{PREFIX}/checked", checked)
+
+    assert unchecked(app) == {("GET", f"{PREFIX}/forgot")}

@@ -22,10 +22,9 @@ from app.db.models import AuditEntry, AuthSession, User
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import Role
 
-# The real time, not a fixed date: created_at is the database's now(), and
-# the table refuses a session that expires before it was created. A fixed
-# date made every test fail once that date was more than 8 hours past.
-NOW = datetime.now(UTC)
+# A fixed date works because login() sets created_at from `now` too (one
+# clock for the expires_after_created rule).
+NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
 KEY = "test-session-key-0123456789abcdef"
 POLICY = LoginPolicy(
     key=KEY,

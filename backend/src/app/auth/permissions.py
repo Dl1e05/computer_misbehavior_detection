@@ -5,12 +5,12 @@ a permission: 1 (any logged-in user), 13 (the system only) and 24, 26, 27
 (nobody, so no endpoint can exist for them).
 """
 
+import uuid
+from collections.abc import Mapping
 from enum import StrEnum
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-from app.db.models import AuditEntry, User
-from app.domain.audit import AuditObjectType, AuditResult
+from app.db.models import AuditEntry
+from app.domain.audit import AuditObjectType, AuditResult, audit_context
 from app.domain.incident import Role
 
 
@@ -106,39 +106,70 @@ def permissions_of(role: Role) -> list[Permission]:
     return sorted(ROLE_PERMISSIONS.get(role, frozenset()))
 
 
-async def record_denied(
-    sessions: async_sessionmaker[AsyncSession],
-    user: User,
-    permission: Permission,
+# Path parameters naming the object of a request, most specific first: a
+# participant of an incident is filed under the participant.
+_OBJECT_PARAMETERS = (
+    ("participant_id", AuditObjectType.PARTICIPANT),
+    ("identification_id", AuditObjectType.IDENTIFICATION),
+    ("person_id", AuditObjectType.PERSON),
+    ("consent_id", AuditObjectType.CONSENT),
+    ("incident_id", AuditObjectType.INCIDENT),
+    ("zone_id", AuditObjectType.ZONE),
+    ("camera_id", AuditObjectType.CAMERA),
+)
+
+# A path is untrusted input; this much is enough to recognise it.
+_MAX_PATH = 512
+
+
+def denied_entry(
     *,
+    actor_id: uuid.UUID,
+    actor_role: Role,
+    permission: Permission,
     method: str,
     path: str,
+    path_params: Mapping[str, str],
     request_id: str | None,
-) -> None:
-    """Saves a denied attempt (BE-FR-72) in a transaction of its own.
+) -> AuditEntry:
+    """A denied attempt (BE-FR-72), filed under the object it was aimed at.
 
-    The request's session is rolled back with the 403, which would take the
-    entry with it.
+    "All entries for incident X" (BE-FR-76) then shows the attempt, e.g. an
+    Administrator asking for a participant (T-AC-01).
     """
-    async with sessions() as session:
-        session.add(
-            AuditEntry(
-                actor_id=user.id,
-                actor_role=user.role,
-                action="auth.denied",
-                # The check runs before the endpoint, so the object is not
-                # known yet: the path names it.
-                object_type=AuditObjectType.USER,
-                object_id=str(user.id),
-                result=AuditResult.DENIED,
-                reason="FORBIDDEN",
-                access_context={
-                    "permission": permission.value,
-                    "method": method,
-                    # The path only, never the query string: it may hold data.
-                    "path": path,
-                    "request_id": request_id,
-                },
-            )
-        )
-        await session.commit()
+    object_type = AuditObjectType.USER
+    object_id: str | None = str(actor_id)
+    for name, kind in _OBJECT_PARAMETERS:
+        if name in path_params:
+            object_type, object_id = kind, _canonical_uuid(path_params[name])
+            break
+    return AuditEntry(
+        actor_id=actor_id,
+        actor_role=actor_role,
+        action="auth.denied",
+        object_type=object_type,
+        object_id=object_id,
+        result=AuditResult.DENIED,
+        reason="FORBIDDEN",
+        access_context=audit_context(
+            request_id,
+            permission=permission.value,
+            method=method,
+            # The path only, never the query string: it may hold data.
+            path=_storable(path),
+        ),
+    )
+
+
+def _canonical_uuid(value: str) -> str | None:
+    # Ids in a path are untrusted: only a real UUID is kept, in one form.
+    try:
+        return str(uuid.UUID(value))
+    except ValueError:
+        return None
+
+
+def _storable(text: str) -> str:
+    # Postgres cannot store U+0000 (e.g. %00 in a URL); the entry must not
+    # fail to save because of the path it records.
+    return text.replace("\x00", "")[:_MAX_PATH]

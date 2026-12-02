@@ -11,6 +11,9 @@
   «smoke or flame like object» — трудные негативы. Длинные CCD-ролики KMU (поджиг не с начала)
   не берём, пока время поджига не размечено вручную.
 - FIRESENSE (CC BY 4.0): весь — test огня/дыма v3 (после того как test v1/v2 потрачен).
+- MEVA (CC BY 4.0): обычное CCTV в зданиях учебного городка без огня — замер ложных тревог огня/дыма
+  (dev) и test; роль и группа камеры — в data/raw/meva/selection.csv (scripts/fetch_meva.py). Ролики
+  роли mine в манифест не входят: из них берутся трудные негативы для обучения.
 Новые источники (постановочные съёмки, ручная разметка) добавляются функцией того же вида.
 
 Пути — относительно папки ml/ (так манифест одинаков на обеих машинах).
@@ -31,6 +34,7 @@ DFIRE_LICENSE = "D-Fire: см. LICENSE репозитория gaiasd/DFireDatase
 FURG_LICENSE = "FURG Fire Dataset: CC0 1.0"
 KMU_LICENSE = "KMU CVPR Lab: только академические исследования (copyright KMU CVPR Lab)"
 FIRESENSE_LICENSE = "FIRESENSE (CERTH, Bilkent), Zenodo 836749: CC BY 4.0"
+MEVA_LICENSE = "MEVA (Kitware/IARPA DIVA, mevadata.org): CC BY 4.0"
 LATE_TEST_RATIO = 0.4             # доля test у источников, добавленных после заморозки test_v1
 
 
@@ -276,8 +280,27 @@ def firesense(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
     return rows, ivs
 
 
+# ---------------- MEVA (s3://mevadata-public-01, CC BY 4.0) ----------------
+
+def meva(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    """Негативы огня/дыма: роли dev и test из selection.csv; группа = помещение (камеры одного зала — одна группа)."""
+    sel = root / "meva" / "selection.csv"
+    if not sel.exists():
+        return [], []
+    rows = []
+    for s in csv.DictReader(sel.open(encoding="utf-8")):
+        f = ml / s["file"]
+        if s["role"] not in ("dev", "test") or not f.exists():
+            continue
+        dur, fps = video_meta(f)
+        rows.append(VideoRow(f"meva-{s['name'].lower()}", s["file"], "meva", MEVA_LICENSE, "fire", "negative",
+                             s["group"], dur, fps, predefined_split=s["role"],
+                             tags="cctv;meva;" + ("indoor" if s["indoor"] == "1" else "outdoor")))
+    return rows, []
+
+
 SOURCES = {"urfall": urfall, "rwf2000": rwf2000, "dfire": dfire_videos, "furg": furg, "kmu": kmu,
-           "firesense": firesense}
+           "firesense": firesense, "meva": meva}
 
 
 def collect(ml: Path, sources: list[str] | None = None) -> tuple[list[VideoRow], list[Interval]]:

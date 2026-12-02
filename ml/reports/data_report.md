@@ -8,8 +8,8 @@
 | fall | test | 43 | 30 | 13 | 30 | 0.05 | urfall |
 | fight | dev | 1600 | 800 | 800 | 800 | 2.22 | rwf2000 |
 | fight | test | 400 | 200 | 200 | 200 | 0.56 | rwf2000 |
-| fire | dev | 89 | 45 | 44 | 46 | 0.92 | dfire, furg, kmu |
-| fire | test | 98 | 51 | 47 | 54 | 0.91 | dfire, firesense, furg, kmu |
+| fire | dev | 121 | 45 | 76 | 46 | 3.59 | dfire, furg, kmu, meva |
+| fire | test | 122 | 51 | 71 | 54 | 2.91 | dfire, firesense, furg, kmu, meva |
 
 ## Теги (сцены)
 
@@ -20,12 +20,15 @@
 | fall | overhead | 30 |
 | fall | side | 70 |
 | fight | cctv | 2000 |
-| fire | cctv | 100 |
+| fire | cctv | 156 |
 | fire | flame | 33 |
 | fire | fs_fire | 27 |
 | fire | fs_smoke | 22 |
 | fire | handheld | 5 |
 | fire | hard_negative | 91 |
+| fire | indoor | 40 |
+| fire | meva | 56 |
+| fire | outdoor | 16 |
 | fire | smoke | 13 |
 
 ## Лицензии
@@ -34,6 +37,7 @@
 - **firesense** — FIRESENSE (CERTH, Bilkent), Zenodo 836749: CC BY 4.0
 - **furg** — FURG Fire Dataset: CC0 1.0
 - **kmu** — KMU CVPR Lab: только академические исследования (copyright KMU CVPR Lab)
+- **meva** — MEVA (Kitware/IARPA DIVA, mevadata.org): CC BY 4.0
 - **rwf2000** — RWF-2000: только исследования, без распространения и изменений (условия авторов)
 - **urfall** — CC BY-NC-SA 4.0 (только некоммерческое)
 

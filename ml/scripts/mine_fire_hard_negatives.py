@@ -12,6 +12,8 @@ v5 (v2 + Home Fire) хорошо находит маленький огонь в
     URFall test не трогаем.
 
     python scripts/mine_fire_hard_negatives.py --weights weights/fire_yolo26n_v5.pt --conf 0.10 --per-video 15
+    # v7: ошибки v6 на тех же роликах + MEVA mine (здания учебного городка, CC BY 4.0, scripts/fetch_meva.py)
+    python scripts/mine_fire_hard_negatives.py --weights weights/fire_yolo26n_v6.pt --meva --out v7/hardneg
 
 Кадры: 4 в секунду; берём кадр, если модель дала огонь или дым с conf >= --conf; не чаще раза в --gap-s секунд
 и не больше --per-video с ролика. Выход: data/processed/fire/v6/hardneg/{images, train.txt, val.txt} (без меток =
@@ -34,7 +36,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from vision.eval.datasets import read_manifest  # noqa: E402
 
 SPLITS = ROOT / "data" / "splits"
-OUT = ROOT / "data" / "processed" / "fire" / "v6" / "hardneg"
+FIRE = ROOT / "data" / "processed" / "fire"
+MEVA = ROOT / "data" / "raw" / "meva"
 RWF_NEG = ROOT / "data" / "processed" / "fire" / "v2" / "rwf_neg"
 
 
@@ -59,7 +62,11 @@ def main() -> None:
     ap.add_argument("--per-video", type=int, default=15)
     ap.add_argument("--val", type=float, default=0.15, help="доля групп URFall в val")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--meva", action="store_true", help="ещё ролики MEVA роли mine (selection.csv)")
+    ap.add_argument("--meva-gap-s", type=float, default=3.0, help="ролики по 5 мин: кадры реже, меньше почти-копий")
+    ap.add_argument("--out", default="v6/hardneg", help="папка внутри data/processed/fire")
     args = ap.parse_args()
+    OUT = FIRE / args.out
 
     from ultralytics import YOLO
 
@@ -85,6 +92,19 @@ def main() -> None:
     random.Random(args.seed).shuffle(groups)
     urf_val = set(groups[:round(len(groups) * args.val)])
 
+    meva = []                                             # ролики MEVA роли mine (в манифест не входят)
+    if args.meva:
+        import csv
+        from types import SimpleNamespace
+        sel = [s for s in csv.DictReader((MEVA / "selection.csv").open(encoding="utf-8")) if s["role"] == "mine"]
+        assert not {s["group"] for s in sel} & {r.group_id for r in rows if r.source == "meva"},             "группа MEVA и в mine, и в dev/test"
+        sel = [s for s in sel if (ROOT / s["file"]).exists()]
+        names = sorted(s["name"] for s in sel)
+        random.Random(args.seed).shuffle(names)
+        m_val = set(names[:round(len(names) * args.val)])
+        meva = [(SimpleNamespace(video_id=f"meva-{s['name'].lower()}", file=s["file"], source="meva", crop=""),
+                 "val" if s["name"] in m_val else "train") for s in sel]
+
     model = YOLO(args.weights)
     if OUT.exists():
         import shutil
@@ -92,7 +112,7 @@ def main() -> None:
     (OUT / "images").mkdir(parents=True)
     lists, stat = {"train": [], "val": []}, Counter()
     todo = [(r, "val" if source_of(r.file) in val_src else "train") for r in rwf] + \
-           [(r, "val" if r.group_id in urf_val else "train") for r in urf]
+           [(r, "val" if r.group_id in urf_val else "train") for r in urf] + meva
     for n, (r, split) in enumerate(todo, 1):
         cap = cv2.VideoCapture(str(ROOT / r.file))
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
@@ -109,7 +129,8 @@ def main() -> None:
                     t = idx / fps
                     res = model.predict(frame, conf=args.conf, verbose=False)[0]
                     cls = {int(c) for c in res.boxes.cls.tolist()}
-                    if cls and t - last_t >= args.gap_s:
+                    gap = args.meva_gap_s if r.source == "meva" else args.gap_s
+                    if cls and t - last_t >= gap:
                         out = OUT / "images" / f"{r.video_id}_{idx}.jpg"
                         cv2.imwrite(str(out), frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
                         lists[split].append(str(out.resolve()))
@@ -125,7 +146,9 @@ def main() -> None:
         (OUT / f"{split}.txt").write_text("\n".join(sorted(paths)) + ("\n" if paths else ""), encoding="utf-8")
     (OUT / "SOURCE.txt").write_text(
         f"Трудные негативы для огня/дыма: ошибки {args.weights} (conf >= {args.conf}) на RWF-2000 mine "
-        f"(только исследования) и URFall dev (CC BY-NC-SA 4.0). Метки пустые = фон.\n", encoding="utf-8")
+        f"(только исследования) и URFall dev (CC BY-NC-SA 4.0)"
+        f"{'; MEVA mine (CC BY 4.0, data/raw/meva/selection.csv)' if args.meva else ''}. Метки пустые = фон.\n",
+        encoding="utf-8")
     print(dict(stat))
     print(f"кадров: train {len(lists['train'])}, val {len(lists['val'])} -> {OUT.relative_to(ROOT)}")
 

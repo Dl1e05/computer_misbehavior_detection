@@ -1,0 +1,6 @@
+# v7 = данные v6 + трудные негативы v7 (ошибки v6 на RWF/URFall dev + MEVA mine). FIRE_V7.md
+path: data/processed/fire
+train: [v1/train.txt, v2/rwf_neg/train.txt, v5/homefire/train.txt, v6/hardneg/train.txt, v6/hardneg/train.txt, v7/hardneg/train.txt, v7/hardneg/train.txt]
+val: [v1/val.txt, v2/rwf_neg/val.txt, v5/homefire/val.txt, v6/hardneg/val.txt, v7/hardneg/val.txt]
+test: v5/homefire/test.txt
+names: {0: smoke, 1: fire}

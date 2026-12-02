@@ -7,6 +7,9 @@
 - Одно событие на очаг: повтор — только если огня не было clear_s секунд.
 - Опция flicker (ТЗ 6.3, блики): настоящее пламя «дрожит» — меняются размер рамки и
   яркость; статичная лампа — нет. Включать по результатам тестов.
+- Опция person_mask (02.12, FIRE_V7.md): рамка огня/дыма, которая почти целиком лежит на человеке
+  (доля её площади внутри рамки трека человека >= person_ioa), не считается — красная/оранжевая одежда.
+  Большой очаг, который выходит за человека, остаётся. Цена: зажигалку или факел в руке тоже не увидим.
 - participants пустой, вместо них bbox очага (контракт шага 8).
 """
 from __future__ import annotations
@@ -35,6 +38,13 @@ def _iou(a, b) -> float:
     return inter / union if union > 0 else 0.0
 
 
+def ioa(a, b) -> float:
+    """Доля площади рамки a, лежащая внутри рамки b."""
+    x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    area = (a[2] - a[0]) * (a[3] - a[1])
+    return max(0.0, x2 - x1) * max(0.0, y2 - y1) / area if area > 0 else 0.0
+
+
 def same_place(a, b, iou_min: float = 0.1, center_k: float = 0.5) -> bool:
     """Рамки примерно в одном месте: пересекаются или центры близко (доля размера рамки)."""
     if _iou(a, b) >= iou_min:
@@ -60,6 +70,8 @@ class FireRule(Rule):
         self.min_conf = float(p.get("min_conf", 0.25))
         self.flicker = bool(p.get("flicker", False))
         self.flicker_min = float(p.get("flicker_min", 0.05))  # мин. разброс размера/яркости
+        self.person_mask = bool(p.get("person_mask", False))  # не считать рамки, лежащие на человеке
+        self.person_ioa = float(p.get("person_ioa", 0.5))
         self._runs: deque[_Run] = deque(maxlen=self.window_runs)
         self._active = False
         self._last_fire: datetime | None = None
@@ -74,10 +86,13 @@ class FireRule(Rule):
             return []
         names = getattr(ctx, "fire_names", None) or {0: "smoke", 1: "fire"}
         boxes, bright = [], []
+        people = [t.bbox for t in (ctx.tracks or [])] if self.person_mask else []
         gray = cv2.cvtColor(ctx.image, cv2.COLOR_BGR2GRAY) if self.flicker and ctx.image is not None else None
         for x1, y1, x2, y2, conf, cls in np.asarray(ctx.fire).reshape(-1, 6):
             if conf < self.min_conf or names.get(int(cls), str(int(cls))) not in self.classes:
                 continue
+            if any(ioa((x1, y1, x2, y2), pb) >= self.person_ioa for pb in people):
+                continue                           # огонь «на человеке» — одежда, не очаг
             nb = ctx.norm_bbox((x1, y1, x2, y2))
             boxes.append((*nb, float(conf)))
             if gray is not None:

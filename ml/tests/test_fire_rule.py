@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pytest
 
+from vision.analytics.tracker import Track
 from vision.inference.fire import FireDetector, MockFireDetector
 from vision.rules import RULES, RuleContext, build_rules, required_inputs
 
@@ -17,7 +18,7 @@ SMOKE = (300, 100, 600, 380, 0.7, 0)
 ELSEWHERE = (50, 50, 120, 150, 0.8, 1)
 
 
-def run(script, every_frame=1, image_fn=None, **params):
+def run(script, every_frame=1, image_fn=None, people=(), **params):
     """script — список прогонов модели; модель «запускается» на каждом every_frame-м кадре."""
     r = RULES["fire"]("cam-01", params)
     det = MockFireDetector(script)
@@ -25,7 +26,7 @@ def run(script, every_frame=1, image_fn=None, **params):
     for i in range(n):
         fire = det([IMG])[0] if i % every_frame == 0 else None
         img = image_fn(i // every_frame) if image_fn else IMG
-        events += r.update(RuleContext("cam-01", T0 + timedelta(seconds=i / (HZ * every_frame)), W, H, [],
+        events += r.update(RuleContext("cam-01", T0 + timedelta(seconds=i / (HZ * every_frame)), W, H, list(people),
                                        image=img, fire=fire, fire_names={0: "smoke", 1: "fire"}))
     return events
 
@@ -37,6 +38,23 @@ def test_four_of_five_gives_event_with_bbox_no_participants():
     assert e.incident_type == "fire" and e.event_type == "detection"
     assert e.participants == []
     assert e.bbox == (0.4, 0.4, 0.5, 0.52)
+
+
+PERSON = Track(7, (380, 300, 560, 900), 0.9, 0)        # человек, «огонь» на его куртке — FIRE
+SMALL_PERSON = Track(8, (480, 480, 520, 560), 0.9, 0)  # человек меньше очага: огонь выходит за него
+
+
+def test_person_mask_drops_fire_on_person():
+    assert run([[FIRE]] * 5, people=[PERSON], person_mask=True) == []
+
+
+def test_person_mask_off_by_default():
+    assert len(run([[FIRE]] * 5, people=[PERSON])) == 1
+
+
+def test_person_mask_keeps_fire_away_from_person_and_big_fire():
+    assert len(run([[ELSEWHERE]] * 5, people=[PERSON], person_mask=True)) == 1
+    assert len(run([[FIRE]] * 5, people=[SMALL_PERSON], person_mask=True)) == 1
 
 
 def test_three_of_five_no_event():

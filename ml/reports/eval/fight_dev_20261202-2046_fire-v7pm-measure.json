@@ -1,0 +1,253 @@
+{
+ "created": "2026-12-02 20:46",
+ "videos": 414,
+ "wall_s": 107.9,
+ "config": {
+  "task": "fight",
+  "split": "dev",
+  "fps": 8.0,
+  "hold_s": 0.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "fire": {
+    "window_runs": 5,
+    "min_hits": 4,
+    "clear_s": 10,
+    "classes": [
+     "fire"
+    ],
+    "min_conf": 0.25,
+    "flicker": false,
+    "flicker_min": 0.05,
+    "person_mask": true
+   },
+   "smoke": {
+    "person_mask": true
+   }
+  },
+  "label": "negative",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/fire-yolo26n-v7-candidate/fire-mofn-0.1.0; ml-0.1.0/fire-yolo26n-v7-candidate/smoke-mofn-0.1.0"
+ },
+ "levels": {
+  "fire / detection": {
+   "overall": {
+    "videos": 414,
+    "videos_positive": 0,
+    "intervals": 0,
+    "tp": 0,
+    "fn": 0,
+    "fp": 10,
+    "duplicates": 0,
+    "precision": 0.0,
+    "recall": null,
+    "f1": 0.0,
+    "calm_hours": 0.575,
+    "fp_per_hour": 17.39,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 0,
+     "neg_pred": 10,
+     "neg_clean": 404
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 414,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 10,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.575,
+     "fp_per_hour": 17.39,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 10,
+      "neg_clean": 404
+     }
+    }
+   },
+   "errors": {
+    "missed": [],
+    "false": [
+     {
+      "video_id": "rwf-cc619d9570",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/36zWWHlldS8_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.133
+      ]
+     },
+     {
+      "video_id": "rwf-ffddd2b08a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/aQysMqg0K7M_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.133
+      ]
+     },
+     {
+      "video_id": "rwf-a10818f061",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/aQysMqg0K7M_2.avi",
+      "tags": "cctv",
+      "times_s": [
+       3.4
+      ]
+     },
+     {
+      "video_id": "rwf-7f8c55aff6",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/aQysMqg0K7M_3.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.133
+      ]
+     },
+     {
+      "video_id": "rwf-a1b110a74e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/dP20avzQAf8_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.5
+      ]
+     },
+     {
+      "video_id": "rwf-3cfc12ee8e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/jILBnY3lB2Q_1.avi",
+      "tags": "cctv",
+      "times_s": [
+       4.9
+      ]
+     },
+     {
+      "video_id": "rwf-dc5521e2c4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/jILBnY3lB2Q_2.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.133
+      ]
+     },
+     {
+      "video_id": "rwf-4fadb0ff2d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/o8sEvktx_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.133
+      ]
+     },
+     {
+      "video_id": "rwf-2028dca954",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/UuMYxOYm_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.9
+      ]
+     },
+     {
+      "video_id": "rwf-47fd1b01e9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/X0fP5VQMrbg_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       3.0
+      ]
+     }
+    ]
+   }
+  },
+  "smoke / detection": {
+   "overall": {
+    "videos": 414,
+    "videos_positive": 0,
+    "intervals": 0,
+    "tp": 0,
+    "fn": 0,
+    "fp": 4,
+    "duplicates": 0,
+    "precision": 0.0,
+    "recall": null,
+    "f1": 0.0,
+    "calm_hours": 0.575,
+    "fp_per_hour": 6.96,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 0,
+     "neg_pred": 4,
+     "neg_clean": 410
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 414,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 4,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.575,
+     "fp_per_hour": 6.96,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 4,
+      "neg_clean": 410
+     }
+    }
+   },
+   "errors": {
+    "missed": [],
+    "false": [
+     {
+      "video_id": "rwf-1dce57d821",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/5RayT2Vy0EA_2.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.133
+      ]
+     },
+     {
+      "video_id": "rwf-45cd420903",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/DL2gWMZA_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.5
+      ]
+     },
+     {
+      "video_id": "rwf-c61927a2a2",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/NSdXEN1l_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.5
+      ]
+     },
+     {
+      "video_id": "rwf-af37442738",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/train/Train_NonFight/VYWWsld6ibI_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       3.767
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

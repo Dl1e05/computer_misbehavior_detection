@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentUser, SessionDep, SettingsDep, bearer_token
 from app.api.errors import ApiError, request_id_of
 from app.auth import sessions
+from app.auth.permissions import Permission, permissions_of
 from app.auth.sessions import MAX_LOGIN_LENGTH, LoginFailed, LoginPolicy
 from app.db.models import User
 from app.domain.incident import Role
@@ -29,10 +30,18 @@ class UserOut(BaseModel):
     id: uuid.UUID
     login: str
     role: Role
+    # For the UI only (SRS §8.2): which buttons to show. The server checks
+    # every request again.
+    permissions: list[Permission]
 
     @classmethod
     def of(cls, user: User) -> "UserOut":
-        return cls(id=user.id, login=user.login, role=user.role)
+        return cls(
+            id=user.id,
+            login=user.login,
+            role=user.role,
+            permissions=permissions_of(user.role),
+        )
 
 
 class LoginResponse(BaseModel):

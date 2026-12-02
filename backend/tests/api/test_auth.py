@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.passwords import hash_password
+from app.auth.permissions import permissions_of
 from app.db.models import AuditEntry, User
 from app.db.session import get_session
 from app.domain.incident import Role
@@ -70,7 +71,12 @@ async def test_login_gives_a_token_that_opens_me(
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {"token", "expires_at", "user"}
-    assert body["user"] == {"id": str(alice.id), "login": "alice", "role": "OPERATOR"}
+    assert body["user"] == {
+        "id": str(alice.id),
+        "login": "alice",
+        "role": "OPERATOR",
+        "permissions": [p.value for p in permissions_of(Role.OPERATOR)],
+    }
 
     me = await client.get(ME, headers=bearer(body["token"]))
     assert me.status_code == 200
@@ -268,3 +274,45 @@ async def test_login_audit_carries_the_request_id(
     assert response.headers["X-Request-ID"] == "frontend-7"
     (entry,) = await db_session.scalars(select(AuditEntry))
     assert entry.access_context == {"request_id": "frontend-7"}
+
+
+@pytest.mark.parametrize("role", list(Role))
+async def test_me_lists_the_roles_permissions(
+    client: AsyncClient, db_session: AsyncSession, role: Role
+) -> None:
+    db_session.add(
+        User(login="someone", password_hash=hash_password(PASSWORD), role=role)
+    )
+    await db_session.flush()
+    logged_in = await client.post(
+        LOGIN, json={"login": "someone", "password": PASSWORD}
+    )
+    token = logged_in.json()["token"]
+
+    permissions = (await client.get(ME, headers=bearer(token))).json()["permissions"]
+
+    assert permissions == [p.value for p in permissions_of(role)]
+    # Also right after login, so the UI needs no second call.
+    assert logged_in.json()["user"]["permissions"] == permissions
+    # Sorted: the same answer on every call.
+    assert permissions == sorted(permissions)
+
+
+async def test_administrator_is_shown_no_identification_permission(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    # BE-FR-71, seen from the API.
+    db_session.add(
+        User(
+            login="admin",
+            password_hash=hash_password(PASSWORD),
+            role=Role.ADMINISTRATOR,
+        )
+    )
+    await db_session.flush()
+    response = await client.post(LOGIN, json={"login": "admin", "password": PASSWORD})
+
+    permissions = response.json()["user"]["permissions"]
+    assert permissions
+    assert not [p for p in permissions if p.startswith("identification.")]
+    assert "incidents.view" not in permissions

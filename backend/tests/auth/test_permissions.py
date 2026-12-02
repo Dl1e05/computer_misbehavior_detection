@@ -2,7 +2,12 @@
 
 import pytest
 
-from app.auth.permissions import ROLE_PERMISSIONS, Permission, has_permission
+from app.auth.permissions import (
+    ROLE_PERMISSIONS,
+    Permission,
+    has_permission,
+    permissions_of,
+)
 from app.domain.incident import IncidentStatus, Role
 from app.domain.state_machine import ROLE_ACTOR, TRANSITIONS
 
@@ -106,3 +111,14 @@ def test_permission_matches_the_transition_actor(permission: Permission) -> None
     by_state_machine = {role for role, a in ROLE_ACTOR.items() if a == actor}
     by_table = {role for role in Role if has_permission(role, permission)}
     assert by_table == by_state_machine
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_permissions_of_lists_the_table_sorted(role: Role) -> None:
+    listed = permissions_of(role)
+    assert set(listed) == ROLE_PERMISSIONS[role]
+    assert listed == sorted(listed)
+
+
+def test_permissions_of_an_unknown_role_is_empty() -> None:
+    assert permissions_of("JANITOR") == []  # type: ignore[arg-type]

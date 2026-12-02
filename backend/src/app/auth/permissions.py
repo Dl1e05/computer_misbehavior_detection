@@ -97,6 +97,15 @@ def has_permission(role: Role, permission: Permission) -> bool:
     return permission in ROLE_PERMISSIONS.get(role, frozenset())
 
 
+def permissions_of(role: Role) -> list[Permission]:
+    """The role's permissions for the UI to show or hide buttons (§8.2).
+
+    Never trusted as a check: every request is checked again. Sorted, as a
+    set has no fixed order and the answer would change between calls.
+    """
+    return sorted(ROLE_PERMISSIONS.get(role, frozenset()))
+
+
 async def record_denied(
     sessions: async_sessionmaker[AsyncSession],
     user: User,

@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.passwords import hash_password, verify_password
 from app.config import Settings
 from app.db.models import AuditEntry, AuthSession, User
-from app.domain.audit import AuditObjectType, AuditResult
+from app.domain.audit import AuditObjectType, AuditResult, audit_context
 
 # The longest login accepted anywhere (API body, create_user).
 MAX_LOGIN_LENGTH = 128
@@ -134,6 +134,10 @@ async def login(
             AuthSession(
                 user_id=user.id,
                 token_hash=token_hash(token, policy.key),
+                # Both from `now`: the table requires expires_at > created_at,
+                # which must not compare this host's clock with the
+                # database's (two clocks can disagree).
+                created_at=now,
                 expires_at=expires_at,
             ),
             _user_entry(user, action="auth.login", request_id=request_id),
@@ -237,11 +241,6 @@ async def logout(
     return True
 
 
-def _context(request_id: str | None) -> dict[str, Any]:
-    # Links the entry to the response and the log lines (SRS §8.11).
-    return {"request_id": request_id} if request_id is not None else {}
-
-
 def _user_entry(user: User, *, action: str, request_id: str | None) -> AuditEntry:
     return AuditEntry(
         actor_id=user.id,
@@ -250,7 +249,7 @@ def _user_entry(user: User, *, action: str, request_id: str | None) -> AuditEntr
         object_type=AuditObjectType.USER,
         object_id=str(user.id),
         result=AuditResult.SUCCESS,
-        access_context=_context(request_id),
+        access_context=audit_context(request_id),
     )
 
 
@@ -267,5 +266,5 @@ def _failed_entry(
         object_id=str(user.id) if user is not None else None,
         result=AuditResult.DENIED,
         reason=failure.value,
-        access_context=_context(request_id),
+        access_context=audit_context(request_id),
     )

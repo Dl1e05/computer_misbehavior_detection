@@ -22,6 +22,8 @@ from app.db.models import AuditEntry, AuthSession, User
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import Role
 
+# A fixed date works because login() sets created_at from `now` too (one
+# clock for the expires_after_created rule).
 NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
 KEY = "test-session-key-0123456789abcdef"
 POLICY = LoginPolicy(

@@ -89,6 +89,12 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
     return async_sessionmaker(engine, expire_on_commit=False)
 
 
+def get_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
+    # For work that must be saved on its own, e.g. a denied-access entry,
+    # which the request's own session would roll back with the error.
+    return request.app.state.session_factory  # type: ignore[no-any-return]
+
+
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
     session_factory = request.app.state.session_factory
     async with session_factory() as session:

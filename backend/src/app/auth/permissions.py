@@ -7,6 +7,10 @@ a permission: 1 (any logged-in user), 13 (the system only) and 24, 26, 27
 
 from enum import StrEnum
 
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.db.models import AuditEntry, User
+from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import Role
 
 
@@ -91,3 +95,41 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
 def has_permission(role: Role, permission: Permission) -> bool:
     # .get: a role missing from the table has no permissions at all.
     return permission in ROLE_PERMISSIONS.get(role, frozenset())
+
+
+async def record_denied(
+    sessions: async_sessionmaker[AsyncSession],
+    user: User,
+    permission: Permission,
+    *,
+    method: str,
+    path: str,
+    request_id: str | None,
+) -> None:
+    """Saves a denied attempt (BE-FR-72) in a transaction of its own.
+
+    The request's session is rolled back with the 403, which would take the
+    entry with it.
+    """
+    async with sessions() as session:
+        session.add(
+            AuditEntry(
+                actor_id=user.id,
+                actor_role=user.role,
+                action="auth.denied",
+                # The check runs before the endpoint, so the object is not
+                # known yet: the path names it.
+                object_type=AuditObjectType.USER,
+                object_id=str(user.id),
+                result=AuditResult.DENIED,
+                reason="FORBIDDEN",
+                access_context={
+                    "permission": permission.value,
+                    "method": method,
+                    # The path only, never the query string: it may hold data.
+                    "path": path,
+                    "request_id": request_id,
+                },
+            )
+        )
+        await session.commit()

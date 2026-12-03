@@ -1,0 +1,11 @@
+name: crimetor-media-dev
+
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.0-ffmpeg
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - 127.0.0.1:8889:8889
+      - 127.0.0.1:8189:8189/udp
+      - 127.0.0.1:8189:8189/tcp

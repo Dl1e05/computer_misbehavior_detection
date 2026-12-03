@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install dev build preview typecheck lint format format-check check api-types clean
+.PHONY: help install dev build preview typecheck lint format format-check check api-types media-up media-down media-logs clean
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
@@ -32,6 +32,15 @@ check: typecheck lint format-check build ## Все проверки
 
 api-types: ## Сгенерировать типы API (backend должен быть запущен на :8000)
 	npm run gen:api
+
+media-up: ## Запустить тестовый MediaMTX с потоком cam-01 (нужен Docker)
+	docker compose -f dev/compose.yaml up -d
+
+media-down: ## Остановить тестовый MediaMTX
+	docker compose -f dev/compose.yaml down
+
+media-logs: ## Логи тестового MediaMTX
+	docker compose -f dev/compose.yaml logs -f --tail 50
 
 clean: ## Удалить dist/ и кэш Vite
 	rm -rf dist node_modules/.vite

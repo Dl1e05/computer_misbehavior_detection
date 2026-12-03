@@ -127,6 +127,39 @@ export function AlertCircleIcon(props: IconProps) {
   )
 }
 
+export function ExpandIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+    </IconBase>
+  )
+}
+
+export function CollapseIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />
+    </IconBase>
+  )
+}
+
+export function SnapshotIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+      <circle cx="12" cy="13" r="3.2" />
+    </IconBase>
+  )
+}
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M8 5v14l11-7z" />
+    </IconBase>
+  )
+}
+
 export function FightIcon(props: IconProps) {
   return (
     <IconBase {...props}>

@@ -1,14 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { PagePlaceholder } from '@/shared/ui/page-placeholder'
+import { CameraPage } from '@/features/camera-page/camera-page'
 
-const TITLE = 'Камера'
-
-function CameraPage() {
+function CameraRoute() {
   const { cameraId } = Route.useParams()
-  return <PagePlaceholder eyebrow="КАМЕРА" title={TITLE} subtitle={cameraId} />
+  return <CameraPage code={cameraId} />
 }
 
 export const Route = createFileRoute('/_app/cameras/$cameraId')({
-  staticData: { title: TITLE },
-  component: CameraPage,
+  staticData: { title: 'Камера' },
+  component: CameraRoute,
 })

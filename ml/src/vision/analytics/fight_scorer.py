@@ -2,14 +2,15 @@
 
 Интерфейс FightScorer один, реализации меняются строкой конфига (scorer: ...):
 - heuristic   — сейчас: близость + резкие движения рук по скелетам;
-- skeleton    — потом (Фаза 3.2, ступень 1): GRU/1D-свёртка по скелетам группы;
-- video_model — потом (ступень 2): r2plus1d_18 по кропу вокруг группы.
+- skeleton    — M2 (Фаза 3.2, ступень 1): GRU по скелетам группы (training/fight/train_skeleton.py);
+- video_model — M3 (ступень 2): r2plus1d_18 по кропу вокруг группы (fight_video.py).
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
@@ -27,6 +28,7 @@ class FrameObs:
     boxes: dict[int, tuple[float, float, float, float]]
     poses: dict[int, np.ndarray] = field(default_factory=dict)   # (17, 3)
     image: Any = None                                             # только если scorer.needs_images
+    scale: float = 1.0                                            # image уменьшен: пиксели кадра * scale
 
 
 class FightScorer(Protocol):
@@ -66,6 +68,16 @@ def find_groups(boxes: dict[int, tuple], k: float = 1.0) -> list[list[int]]:
     for i in ids:
         groups.setdefault(root(i), []).append(i)
     return [sorted(g) for g in groups.values() if len(g) >= 2]
+
+
+def candidate_groups(boxes: dict[int, tuple], k: float = 1.0, solo: bool = False) -> list[list[int]]:
+    """Группы для оценки: близкие люди; при solo — ещё и каждый, кто ни в какой группе не состоит.
+    solo нужен, когда дерущиеся слились в одну рамку или второго (лежащего) детектор не видит (FIGHT_M2.md)."""
+    groups = find_groups(boxes, k)
+    if solo:
+        inside = {t for g in groups for t in g}
+        groups += [[t] for t in boxes if t not in inside]
+    return groups
 
 
 class HeuristicFightScorer:
@@ -155,9 +167,54 @@ class HeuristicFightScorer:
         return min(1.0, hits / steps)
 
 
+class SkeletonFightScorer:
+    """M2: обученная GRU по скелетам группы (training/fight/train_skeleton.py). score = вероятность драки.
+
+    Признаки — та же функция group_tensor, что при обучении. Маленькая модель: по умолчанию CPU.
+    """
+    needs_images = False
+
+    def __init__(self, weights: str, device: str = "cpu", root: str | None = None):
+        import torch
+
+        from vision.analytics.fight_model import FightGRU
+
+        path = Path(weights)
+        if not path.is_absolute() and root:
+            path = Path(root) / path
+        ck = torch.load(path, map_location=device, weights_only=False)
+        self.features = ck.get("features", {})
+        self.model = FightGRU().to(device).eval()
+        self.model.load_state_dict(ck["state_dict"])
+        self.device = device
+        self._torch = torch
+
+    def score(self, window: list[FrameObs], group: list[int], window_s: float | None = None) -> float:
+        from vision.analytics.fight_features import group_tensor
+
+        if len(window) < 3:
+            return 0.0
+        x = group_tensor(window, group, kpt_conf=self.features.get("kpt_conf", 0.3))
+        with self._torch.no_grad():
+            logit = self.model(self._torch.from_numpy(x[None]).to(self.device))
+        return float(self._torch.sigmoid(logit)[0])
+
+
+_MODELS: dict[tuple, FightScorer] = {}   # обученные модели — одна копия на процесс, а не на камеру
+
+
 def make_scorer(name: str, params: dict | None = None) -> FightScorer:
+    """Модели (skeleton, video_model) без состояния: правила всех камер узла делят одну копию весов."""
     params = params or {}
     if name == "heuristic":
         return HeuristicFightScorer(**params)
-    raise ValueError(f"FightScorer '{name}' пока не реализован (есть: heuristic; "
-                     f"skeleton и video_model — после обучения, Фаза 3.2)")
+    if name in ("skeleton", "video_model"):
+        key = (name, repr(sorted(params.items())))
+        if key not in _MODELS:
+            if name == "skeleton":
+                _MODELS[key] = SkeletonFightScorer(**params)
+            else:
+                from vision.analytics.fight_video import VideoFightScorer
+                _MODELS[key] = VideoFightScorer(**params)
+        return _MODELS[key]
+    raise ValueError(f"FightScorer '{name}' не реализован (есть: heuristic, skeleton, video_model)")

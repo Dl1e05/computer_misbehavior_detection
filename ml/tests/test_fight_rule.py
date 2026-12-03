@@ -133,7 +133,7 @@ def test_phase_and_reset():
 def test_scorer_is_pluggable():
     assert isinstance(make_scorer("heuristic"), HeuristicFightScorer)
     with pytest.raises(ValueError):
-        make_scorer("video_model")
+        make_scorer("no_such_scorer")
     assert required_inputs([RULES["fight"]("cam-01", {})]) == {"persons", "poses"}
 
 

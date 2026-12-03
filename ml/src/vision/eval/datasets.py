@@ -35,6 +35,7 @@ FURG_LICENSE = "FURG Fire Dataset: CC0 1.0"
 KMU_LICENSE = "KMU CVPR Lab: только академические исследования (copyright KMU CVPR Lab)"
 FIRESENSE_LICENSE = "FIRESENSE (CERTH, Bilkent), Zenodo 836749: CC BY 4.0"
 MEVA_LICENSE = "MEVA (Kitware/IARPA DIVA, mevadata.org): CC BY 4.0"
+SCF_LICENSE = "Surveillance Camera Fight (Akti et al. 2019, github seymanurakti/fight-detection-surv-dataset): MIT; клипы с YouTube"
 LATE_TEST_RATIO = 0.4             # доля test у источников, добавленных после заморозки test_v1
 
 
@@ -293,14 +294,64 @@ def meva(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
         if s["role"] not in ("dev", "test") or not f.exists():
             continue
         dur, fps = video_meta(f)
+        tags = "cctv;meva;" + ("indoor" if s["indoor"] == "1" else "outdoor")
         rows.append(VideoRow(f"meva-{s['name'].lower()}", s["file"], "meva", MEVA_LICENSE, "fire", "negative",
-                             s["group"], dur, fps, predefined_split=s["role"],
-                             tags="cctv;meva;" + ("indoor" if s["indoor"] == "1" else "outdoor")))
+                             s["group"], dur, fps, predefined_split=s["role"], tags=tags))
+        # те же записи — ложные драки в час на длинном CCTV без драк (FIGHT_M3_V2.md); свой id на задачу
+        rows.append(VideoRow(f"mevafight-{s['name'].lower()}", s["file"], "meva", MEVA_LICENSE, "fight",
+                             "negative", s["group"], dur, fps, predefined_split=s["role"], tags=tags))
     return rows, []
 
 
+# ---------------- Surveillance Camera Fight (SCF), только test ----------------
+
+def scf_sources(repo: Path) -> dict[str, str]:
+    """videos.txt: строка с YouTube-ссылкой, под ней клипы «fi001: ...» / «nofi001: ...» -> {клип: id видео}."""
+    import re
+
+    out, cur = {}, None
+    for line in (repo / "videos.txt").read_text(encoding="utf-8").splitlines():
+        m = re.search(r"v=([A-Za-z0-9_-]{11})", line)
+        if m:
+            cur = m.group(1)
+            continue
+        m = re.match(r"\s*((?:no)?fi\d+)\s*:", line)
+        if m and cur:
+            out[m.group(1)] = cur
+    return out
+
+
+def rwf_sources(root: Path) -> set[str]:
+    """YouTube id роликов RWF-2000 (имя файла <id>_<N>.avi)."""
+    return {f.stem.rsplit("_", 1)[0] for f in (root / "rwf2000").rglob("*.avi")}
+
+
+def scf(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    """Драки/не драки по 2 с с камер наблюдения (YouTube). Только test (fight_test_v2): на нём не учим.
+
+    Клипы из тех же видео YouTube, что и RWF-2000 (на нём учили), и клипы без указанного источника — не берём."""
+    repo = root / "scf" / "repo"
+    if not repo.exists():
+        return [], []
+    src, rwf = scf_sources(repo), rwf_sources(root)
+    rows, ivs = [], []
+    for cls_dir, positive in (("fight", True), ("noFight", False)):
+        for f in sorted((repo / cls_dir).glob("*.mp4")):
+            yt = src.get(f.stem)
+            if yt is None or yt in rwf:
+                continue
+            rel = f.relative_to(ml).as_posix()
+            vid = f"scf-{f.stem}"
+            dur, fps = video_meta(f)
+            rows.append(VideoRow(vid, rel, "scf", SCF_LICENSE, "fight", "positive" if positive else "negative",
+                                 f"scf-{yt}", dur, fps, predefined_split="test", tags="cctv;scf"))
+            if positive:
+                ivs.append(Interval(vid, "fight", 0.0, dur, to_end=True))
+    return rows, ivs
+
+
 SOURCES = {"urfall": urfall, "rwf2000": rwf2000, "dfire": dfire_videos, "furg": furg, "kmu": kmu,
-           "firesense": firesense, "meva": meva}
+           "firesense": firesense, "meva": meva, "scf": scf}
 
 
 def collect(ml: Path, sources: list[str] | None = None) -> tuple[list[VideoRow], list[Interval]]:

@@ -1,0 +1,452 @@
+{
+ "created": "2026-12-03 18:19",
+ "videos": 32,
+ "wall_s": 1155.9,
+ "config": {
+  "task": "fight",
+  "split": "dev",
+  "fps": 8.0,
+  "hold_s": 0.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "fight": {
+    "scorer": "skeleton",
+    "scorer_params": {
+     "weights": "weights/fight/1.0.0/skeleton.pt"
+    },
+    "solo": true,
+    "suspect_thr": 0.807,
+    "confirm_scorer": "video_model",
+    "confirm_scorer_params": {
+     "weights": "weights/fight_video_m3_v5m_mlp.pt"
+    },
+    "confirm_thr": 0.9213,
+    "window_s": 2.0,
+    "end_s": 3.0,
+    "scan_every_s": 1,
+    "scan_groups": 2,
+    "scan_full": true
+   }
+  },
+  "label": "all",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/yolo26n-det-1.0.0/bytetrack-1.0/yolo26n-pose-1.0.0/fight-m2m3-1.0.0"
+ },
+ "levels": {
+  "suspicion": {
+   "overall": {
+    "videos": 32,
+    "videos_positive": 0,
+    "intervals": 0,
+    "tp": 0,
+    "fn": 0,
+    "fp": 72,
+    "duplicates": 0,
+    "precision": 0.0,
+    "recall": null,
+    "f1": 0.0,
+    "calm_hours": 2.667,
+    "fp_per_hour": 27.0,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 0,
+     "neg_pred": 15,
+     "neg_clean": 17
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 32,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 72,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 2.667,
+     "fp_per_hour": 27.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 15,
+      "neg_clean": 17
+     }
+    },
+    "indoor": {
+     "videos": 24,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 72,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 2.001,
+     "fp_per_hour": 35.99,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 15,
+      "neg_clean": 9
+     }
+    },
+    "meva": {
+     "videos": 32,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 72,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 2.667,
+     "fp_per_hour": 27.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 15,
+      "neg_clean": 17
+     }
+    },
+    "outdoor": {
+     "videos": 8,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "calm_hours": 0.666,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 8
+     }
+    }
+   },
+   "errors": {
+    "missed": [],
+    "false": [
+     {
+      "video_id": "mevafight-2018-03-05.13-10-01.school.g419",
+      "file": "data/raw/meva/dev/2018-03-05.13-10-01.school.G419.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       34.75
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-07.10-30-01.school.g419",
+      "file": "data/raw/meva/dev/2018-03-07.10-30-01.school.G419.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       70.875,
+       113.5,
+       128.0,
+       168.5,
+       239.0,
+       240.0
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-12.10-00-01.school.g419",
+      "file": "data/raw/meva/dev/2018-03-12.10-00-01.school.G419.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       269.25
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-13.16-25-01.school.g419",
+      "file": "data/raw/meva/dev/2018-03-13.16-25-01.school.G419.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       0.5,
+       105.0
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-15.15-55-01.school.g419",
+      "file": "data/raw/meva/dev/2018-03-15.15-55-01.school.G419.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       198.375,
+       200.875,
+       208.75
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-05.09-55-02.school.g420",
+      "file": "data/raw/meva/dev/2018-03-05.09-55-02.school.G420.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       41.0,
+       46.375,
+       59.625
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-07.10-25-00.school.g420",
+      "file": "data/raw/meva/dev/2018-03-07.10-25-00.school.G420.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       98.75,
+       114.625,
+       172.875,
+       205.875,
+       241.125,
+       253.625,
+       256.125,
+       297.0
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-11.11-45-00.school.g420",
+      "file": "data/raw/meva/dev/2018-03-11.11-45-00.school.G420.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       134.375,
+       175.875,
+       237.625,
+       244.625,
+       247.0,
+       263.125,
+       267.125,
+       277.5
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-12.10-00-00.school.g420",
+      "file": "data/raw/meva/dev/2018-03-12.10-00-00.school.G420.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       186.75,
+       187.875,
+       264.625,
+       276.75,
+       280.25
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-13.16-25-01.school.g420",
+      "file": "data/raw/meva/dev/2018-03-13.16-25-01.school.G420.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       0.875,
+       6.25,
+       20.25,
+       243.75
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-15.15-55-00.school.g420",
+      "file": "data/raw/meva/dev/2018-03-15.15-55-00.school.G420.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       75.75,
+       197.5,
+       208.625,
+       213.625
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-05.10-05-01.bus.g331",
+      "file": "data/raw/meva/dev/2018-03-05.10-05-01.bus.G331.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       140.75
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-07.10-50-00.bus.g331",
+      "file": "data/raw/meva/dev/2018-03-07.10-50-00.bus.G331.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       55.875,
+       67.25,
+       91.125,
+       174.875,
+       221.25,
+       267.375,
+       273.0
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-07.17-20-00.bus.g331",
+      "file": "data/raw/meva/dev/2018-03-07.17-20-00.bus.G331.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       0.25,
+       6.75,
+       16.5,
+       26.875,
+       32.625,
+       38.375,
+       46.125,
+       87.125,
+       148.375,
+       154.625,
+       162.75,
+       165.5,
+       182.125,
+       207.0,
+       283.75
+      ]
+     },
+     {
+      "video_id": "mevafight-2018-03-15.15-55-00.bus.g331",
+      "file": "data/raw/meva/dev/2018-03-15.15-55-00.bus.G331.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       37.625,
+       91.0,
+       108.0,
+       270.125
+      ]
+     }
+    ]
+   }
+  },
+  "confirmation": {
+   "overall": {
+    "videos": 32,
+    "videos_positive": 0,
+    "intervals": 0,
+    "tp": 0,
+    "fn": 0,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "calm_hours": 2.667,
+    "fp_per_hour": 0.0,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 0,
+     "neg_pred": 0,
+     "neg_clean": 32
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 32,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "calm_hours": 2.667,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 32
+     }
+    },
+    "indoor": {
+     "videos": 24,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "calm_hours": 2.001,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 24
+     }
+    },
+    "meva": {
+     "videos": 32,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "calm_hours": 2.667,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 32
+     }
+    },
+    "outdoor": {
+     "videos": 8,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "calm_hours": 0.666,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 8
+     }
+    }
+   },
+   "errors": {
+    "missed": [],
+    "false": []
+   }
+  }
+ }
+}

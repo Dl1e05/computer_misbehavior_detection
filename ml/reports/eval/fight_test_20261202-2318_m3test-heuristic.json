@@ -1,0 +1,2075 @@
+{
+ "created": "2026-12-02 23:18",
+ "videos": 400,
+ "wall_s": 152.2,
+ "config": {
+  "task": "fight",
+  "split": "test",
+  "fps": 8.0,
+  "hold_s": 0.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "fight": {}
+  },
+  "label": "all",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/yolo26n-det-1.0.0/bytetrack-1.0/yolo26n-pose-1.0.0/fight-heur-0.1.0"
+ },
+ "levels": {
+  "suspicion": {
+   "overall": {
+    "videos": 400,
+    "videos_positive": 200,
+    "intervals": 200,
+    "tp": 25,
+    "fn": 175,
+    "fp": 9,
+    "duplicates": 0,
+    "precision": 0.735,
+    "recall": 0.125,
+    "f1": 0.214,
+    "calm_hours": 0.278,
+    "fp_per_hour": 32.4,
+    "delay_p50_s": 2.267,
+    "delay_p95_s": 4.5,
+    "clips": {
+     "pos_pred": 25,
+     "pos_miss": 175,
+     "neg_pred": 9,
+     "neg_clean": 191
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 400,
+     "videos_positive": 200,
+     "intervals": 200,
+     "tp": 25,
+     "fn": 175,
+     "fp": 9,
+     "duplicates": 0,
+     "precision": 0.735,
+     "recall": 0.125,
+     "f1": 0.214,
+     "calm_hours": 0.278,
+     "fp_per_hour": 32.4,
+     "delay_p50_s": 2.267,
+     "delay_p95_s": 4.5,
+     "clips": {
+      "pos_pred": 25,
+      "pos_miss": 175,
+      "neg_pred": 9,
+      "neg_clean": 191
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "rwf-283800dd78",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/0Ow4cotKOuw_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b5f94a649d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/0Ow4cotKOuw_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-512c559c6f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1Kbw1bUw_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e8a398cd0b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1Kbw1bUw_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-beceab02c4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1Kbw1bUw_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d4923b9f26",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1Kbw1bUw_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-498ec3a504",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9529c9cdbf",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-59d6ac45fd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f35dcaf6cd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e3276862d4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8eb418983f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-20584b52fe",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bb5321d5be",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-aa20a03a8b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-ab862392b0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-15740c6805",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_7.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b13b85750b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_8.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-97c59753ca",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/48J5lk4QcpE_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1db6c45d87",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/48J5lk4QcpE_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-218788b337",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/48J5lk4QcpE_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bf34290c73",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/48J5lk4QcpE_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-682405a60b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-77c7380707",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d4abde6cec",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-aae4c0ad40",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-ce07b8d76c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-678c26d125",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-606c619db8",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/7gLKFV5voOg_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-08deb50d70",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/7gLKFV5voOg_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-312fa16044",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/83d-16REC40_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-72f460b34a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/83d-16REC40_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9a4a8984c2",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/A7FCl8G35Cs_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f3176ae047",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/A7FCl8G35Cs_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-001d801da1",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/ASGGSDG_183.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e2047ea573",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/bW2vHhYbzHM_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5c04fb4e27",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/e5Dmmply_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-89826f200f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/e5Dmmply_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a92336f475",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/e5Dmmply_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-20b61e1827",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/EFv961C5RgY_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a881e68957",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/EFv961C5RgY_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3c17ffdc97",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3c429533bc",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bcef96bd26",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5fe7e52015",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4c156f2691",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-32b27f513f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c41e21ecc3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_8.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-21e2ed7ebe",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/fbtEhNq5a6E_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-efcf81674e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/FXC43fACfPc_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bc7acaf099",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/FXC43fACfPc_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6d5f8191f0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/FXC43fACfPc_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-554fe7fcd3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/FXC43fACfPc_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-45303ac32e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g-qjkePEXQA_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-0eb947ec9c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g-qjkePEXQA_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4f744b3a86",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g-qjkePEXQA_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6b69c36f51",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g-qjkePEXQA_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2e252bc7bc",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g6jdqkcdgqk_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b4e19636fd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g6jdqkcdgqk_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2c0f565b42",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g6jdqkcdgqk_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d1b4653d35",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/hytjfg_354.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2c2dbece91",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3b5e61b353",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c5d795b48a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-05550eb904",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-0e85a68940",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f4dd93ed89",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-fccc9e6b31",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_7.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e7a39059aa",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_8.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2584d48391",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6207c4394b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8d602adb65",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-462442f3e9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9bfb41694d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f65681b6cd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-813099763d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e37ae21019",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8c4c8c28be",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f11d15a4f7",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-146ba2c511",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4a4db78de2",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-dbda18b672",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-262e17aebd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7775d620a6",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-837931e364",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-fcabd55dda",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-58ef36cb09",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8c158ed36f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-ff23724fb3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_10.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3b863ed26a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d50e0a4020",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6dd87c3d59",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b4d1863cb4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_7.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d8a1ecc2d0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_9.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-713d057fb8",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c1b3a0c5f3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-62efc81f87",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c9ac8887cb",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8fce07d49a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9efdd6dcaa",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3cf4abc478",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3063768bd5",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5699b17264",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bfafc10ce7",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d7346eab6f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7bae008a1c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Q0v2MB0b_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c623fc4d66",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/qaAclucigpY_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c72a72f031",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/qaAclucigpY_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a7a2b733e3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/qaAclucigpY_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-32217eea2d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/qaAclucigpY_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1001adb82a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Qj3oZsaqNGE_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5a17b3ea28",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Qj3oZsaqNGE_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4e1ce026ac",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Qtcwz_K2Gvo_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1b1a83c387",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Qtcwz_K2Gvo_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5c19608e54",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RETYTDF_523.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-86e4737722",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-db49e3edf8",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-98169385c3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f475e7d85e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f9ed39f783",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-74431d57fb",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a0e8c17680",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_698.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-eef183bb80",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_699.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f1d7ba895a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_705.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-79e51afbc9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_706.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6cabb4eb81",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_717.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d258139a62",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_718.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-56f74d942e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_719.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1f9874752c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_720.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d892831ff6",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Ry5c1PbcIa0_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f57559fafa",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_972.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-625593fc6d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_974.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5d792c1add",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_978.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a75215ab34",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SJRnWfHAx_E_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8e79857710",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SJRnWfHAx_E_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1bdc461c34",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SJRnWfHAx_E_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a7a3a2a3b0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/tf_X7GtOGyE_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-013f158458",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/tf_X7GtOGyE_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-38b9976b82",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/tf_X7GtOGyE_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9fcff07a35",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1039.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-10ab5cd8c5",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1040.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a555ebd9e0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1048.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4653a885a9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1049.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7c92cf881f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1050.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8a65ebd50f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1053.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1574af6a81",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1054.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c697c78a0b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1104.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2888bf0296",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1106.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e61dd1340f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1109.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-54628bdf39",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1112.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-dba2636476",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/v4dhdnsxiX4_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2c7a98f89b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/v4dhdnsxiX4_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-959cb349c7",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/v4dhdnsxiX4_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e11966ac7c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/v4dhdnsxiX4_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5925d4cd17",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Wq0BuA8GM84_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e35ea79503",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Xcd0v-KhKL4_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-dde78d5d65",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/xDjgfhGt-YA_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-af5e2ae8ae",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/XM0NI7ZmwWM_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d64467e227",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/XM0NI7ZmwWM_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-baf86d851a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/XM0NI7ZmwWM_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-781b5ed100",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/XM0NI7ZmwWM_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-0d1386afd6",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8b4d815fef",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7775f5728e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8731817be4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bb19e77ce9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-cf349a772e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-56fc70599b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-92be9a19c9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6d2bf751ea",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-794e629e03",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5d770890ce",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/zOqs7Oh9oDM_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-619311201d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/zOqs7Oh9oDM_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6d2c261181",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/zOqs7Oh9oDM_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3bd28d07d4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/zOqs7Oh9oDM_3.avi",
+      "tags": "cctv"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "rwf-ab931e8b7c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/EFv961C5RgY_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       4.0
+      ]
+     },
+     {
+      "video_id": "rwf-7b2297e812",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/etyiEs3j8x8_2.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.267
+      ]
+     },
+     {
+      "video_id": "rwf-c7a1b75961",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/fO2vb61DcUk_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.767
+      ]
+     },
+     {
+      "video_id": "rwf-9639b85744",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/fO2vb61DcUk_1.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.5
+      ]
+     },
+     {
+      "video_id": "rwf-fe9e04c8a8",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/I-QiUMPTWNE_2.avi",
+      "tags": "cctv",
+      "times_s": [
+       4.4
+      ]
+     },
+     {
+      "video_id": "rwf-faa1b7f572",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/nVdn1krnTCQ_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       4.4
+      ]
+     },
+     {
+      "video_id": "rwf-088768b07d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/tf_X7GtOGyE_1.avi",
+      "tags": "cctv",
+      "times_s": [
+       3.9
+      ]
+     },
+     {
+      "video_id": "rwf-effa3c4524",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/UoS3KEYq_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       1.767
+      ]
+     },
+     {
+      "video_id": "rwf-4a4a705cd5",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_NonFight/VVQBImyG_0.avi",
+      "tags": "cctv",
+      "times_s": [
+       4.633
+      ]
+     }
+    ]
+   }
+  },
+  "confirmation": {
+   "overall": {
+    "videos": 400,
+    "videos_positive": 200,
+    "intervals": 200,
+    "tp": 0,
+    "fn": 200,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "calm_hours": 0.278,
+    "fp_per_hour": 0.0,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 200,
+     "neg_pred": 0,
+     "neg_clean": 200
+    }
+   },
+   "by_tag": {
+    "cctv": {
+     "videos": 400,
+     "videos_positive": 200,
+     "intervals": 200,
+     "tp": 0,
+     "fn": 200,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0,
+     "calm_hours": 0.278,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 200,
+      "neg_pred": 0,
+      "neg_clean": 200
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "rwf-6532cc3d2c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/0Ow4cotKOuw_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b87f4c72aa",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/0Ow4cotKOuw_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7e85b9090b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/0Ow4cotKOuw_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-283800dd78",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/0Ow4cotKOuw_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b5f94a649d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/0Ow4cotKOuw_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-512c559c6f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1Kbw1bUw_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e8a398cd0b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1Kbw1bUw_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-beceab02c4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1Kbw1bUw_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d4923b9f26",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1Kbw1bUw_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-498ec3a504",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-64abb39bb1",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6d58921583",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-56640c699f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9529c9cdbf",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-59d6ac45fd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/1MVS2QPWbHc_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f35dcaf6cd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e3276862d4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8eb418983f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-20584b52fe",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bb5321d5be",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-aa20a03a8b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-ab862392b0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-15740c6805",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_7.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b13b85750b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/39BFeYnbu-I_8.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-97c59753ca",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/48J5lk4QcpE_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1db6c45d87",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/48J5lk4QcpE_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-218788b337",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/48J5lk4QcpE_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bf34290c73",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/48J5lk4QcpE_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-682405a60b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-77c7380707",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d4abde6cec",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-aae4c0ad40",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-ce07b8d76c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-678c26d125",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/6Rl7q_kXYbg_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-606c619db8",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/7gLKFV5voOg_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-08deb50d70",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/7gLKFV5voOg_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-312fa16044",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/83d-16REC40_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-72f460b34a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/83d-16REC40_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9a4a8984c2",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/A7FCl8G35Cs_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f3176ae047",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/A7FCl8G35Cs_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-001d801da1",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/ASGGSDG_183.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e2047ea573",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/bW2vHhYbzHM_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5c04fb4e27",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/e5Dmmply_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-89826f200f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/e5Dmmply_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a92336f475",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/e5Dmmply_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-20b61e1827",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/EFv961C5RgY_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a881e68957",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/EFv961C5RgY_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3c17ffdc97",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3c429533bc",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bcef96bd26",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5fe7e52015",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4c156f2691",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-32b27f513f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c41e21ecc3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/etyiEs3j8x8_8.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-21e2ed7ebe",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/fbtEhNq5a6E_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-efcf81674e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/FXC43fACfPc_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bc7acaf099",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/FXC43fACfPc_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6d5f8191f0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/FXC43fACfPc_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-554fe7fcd3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/FXC43fACfPc_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-45303ac32e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g-qjkePEXQA_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-0eb947ec9c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g-qjkePEXQA_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4f744b3a86",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g-qjkePEXQA_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6b69c36f51",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g-qjkePEXQA_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2e252bc7bc",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g6jdqkcdgqk_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b4e19636fd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g6jdqkcdgqk_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2c0f565b42",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g6jdqkcdgqk_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-ffdc513f70",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g6jdqkcdgqk_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b0bcdf7c96",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/g6jdqkcdgqk_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d1b4653d35",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/hytjfg_354.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2c2dbece91",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3b5e61b353",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c5d795b48a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-05550eb904",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f6d38f50d2",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-0e85a68940",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f4dd93ed89",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-fccc9e6b31",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_7.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e7a39059aa",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/I-QiUMPTWNE_8.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2584d48391",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6207c4394b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8d602adb65",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-462442f3e9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9bfb41694d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f65681b6cd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-813099763d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/JECBfnp2ZXc_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e37ae21019",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8c4c8c28be",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f11d15a4f7",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-146ba2c511",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4a4db78de2",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-dbda18b672",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/mwuiYEBdkJs_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-262e17aebd",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7775d620a6",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-837931e364",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-fcabd55dda",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-58ef36cb09",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/MxkTo5F-nvU_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8c158ed36f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f854b117bf",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-ff23724fb3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_10.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3b863ed26a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d50e0a4020",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4905217e24",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9b2eb3e987",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6dd87c3d59",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-b4d1863cb4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_7.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d8a1ecc2d0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nuf-d5GugL0_9.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-713d057fb8",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c1b3a0c5f3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-62efc81f87",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c9ac8887cb",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8fce07d49a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9efdd6dcaa",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/nVdn1krnTCQ_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3cf4abc478",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3063768bd5",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5699b17264",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bfafc10ce7",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d7346eab6f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/OvDMIkTb4XU_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7bae008a1c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Q0v2MB0b_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c623fc4d66",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/qaAclucigpY_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c72a72f031",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/qaAclucigpY_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a7a2b733e3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/qaAclucigpY_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-32217eea2d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/qaAclucigpY_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1001adb82a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Qj3oZsaqNGE_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5a17b3ea28",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Qj3oZsaqNGE_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4e1ce026ac",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Qtcwz_K2Gvo_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1b1a83c387",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Qtcwz_K2Gvo_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5c19608e54",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RETYTDF_523.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bbfc1de92c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RETYTDF_524.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-86e4737722",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-db49e3edf8",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-98169385c3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f475e7d85e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f9ed39f783",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-74431d57fb",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RIXaF_TkLlU_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-496c7261b3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_697.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a0e8c17680",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_698.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-eef183bb80",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_699.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f1d7ba895a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_705.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-79e51afbc9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_706.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d7f4180db4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_707.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6cabb4eb81",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_717.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d258139a62",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_718.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-56f74d942e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_719.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1f9874752c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/RTHTRS_720.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d892831ff6",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Ry5c1PbcIa0_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f57559fafa",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_972.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5a654b1a1d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_973.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-625593fc6d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_974.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6f034c0bf1",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_976.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-f6b864e6ba",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_977.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5d792c1add",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SDFDSSDF_978.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a75215ab34",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SJRnWfHAx_E_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-85226107ca",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SJRnWfHAx_E_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8e79857710",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SJRnWfHAx_E_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1bdc461c34",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/SJRnWfHAx_E_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a7a3a2a3b0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/tf_X7GtOGyE_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-ff8d294eff",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/tf_X7GtOGyE_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-013f158458",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/tf_X7GtOGyE_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-38b9976b82",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/tf_X7GtOGyE_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-9fcff07a35",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1039.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-10ab5cd8c5",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1040.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-a555ebd9e0",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1048.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-4653a885a9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1049.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7c92cf881f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1050.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8a65ebd50f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1053.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-1574af6a81",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/trtrhrt_1054.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-c697c78a0b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1104.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-72252ffa2c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1105.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2888bf0296",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1106.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e61dd1340f",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1109.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7e7dbb52b8",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1110.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-54628bdf39",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1112.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7689f9ff7e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/TYRFDVD_1113.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-dba2636476",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/v4dhdnsxiX4_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-2c7a98f89b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/v4dhdnsxiX4_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-959cb349c7",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/v4dhdnsxiX4_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e11966ac7c",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/v4dhdnsxiX4_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5925d4cd17",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Wq0BuA8GM84_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e35ea79503",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/Xcd0v-KhKL4_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-dde78d5d65",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/xDjgfhGt-YA_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-af5e2ae8ae",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/XM0NI7ZmwWM_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-d64467e227",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/XM0NI7ZmwWM_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-baf86d851a",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/XM0NI7ZmwWM_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-781b5ed100",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/XM0NI7ZmwWM_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-0d1386afd6",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8b4d815fef",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6f0c66beca",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-7775f5728e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-8731817be4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-bb19e77ce9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_5.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-e3d92356c3",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/y_vX9FtjLaQ_6.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-cf349a772e",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-56fc70599b",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-92be9a19c9",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6d2bf751ea",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_3.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-794e629e03",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/YDOJvzChqSg_4.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-5d770890ce",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/zOqs7Oh9oDM_0.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-619311201d",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/zOqs7Oh9oDM_1.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-6d2c261181",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/zOqs7Oh9oDM_2.avi",
+      "tags": "cctv"
+     },
+     {
+      "video_id": "rwf-3bd28d07d4",
+      "file": "data/raw/rwf2000/RWF-2000/RWF-2000/val/Val_Fight/zOqs7Oh9oDM_3.avi",
+      "tags": "cctv"
+     }
+    ],
+    "false": []
+   }
+  }
+ }
+}

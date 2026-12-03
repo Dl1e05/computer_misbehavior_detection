@@ -74,7 +74,7 @@ versions:                  # model_version события = ml + модели, �
   rules:
     zone_intrusion: zone-0.1.0
     fall: fall-rule-0.1.0
-    fight: fight-heur-0.1.0
+    fight: fight-m2m3-1.0.0  # M2 -> M3, test 02.12 — weights/fight/1.0.0/MODEL_CARD.md (эвристика была fight-heur-0.1.0)
     fire: fire-mofn-0.1.0
     smoke: smoke-mofn-0.1.0
     line_crossing: line-0.1.0

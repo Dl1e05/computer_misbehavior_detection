@@ -6,8 +6,8 @@
 |---|---|---|---|---|---|---|---|
 | fall | dev | 57 | 30 | 27 | 30 | 0.09 | urfall |
 | fall | test | 43 | 30 | 13 | 30 | 0.05 | urfall |
-| fight | dev | 1632 | 800 | 832 | 800 | 4.89 | meva, rwf2000 |
-| fight | test | 625 | 307 | 318 | 307 | 2.68 | meva, rwf2000, scf |
+| fight | dev | 1874 | 837 | 1037 | 851 | 17.42 | meva, rwf2000, ubi |
+| fight | test | 802 | 345 | 457 | 381 | 12.80 | meva, rwf2000, scf, ubi |
 | fire | dev | 121 | 45 | 76 | 46 | 3.59 | dfire, furg, kmu, meva |
 | fire | test | 122 | 51 | 71 | 54 | 2.91 | dfire, firesense, furg, kmu, meva |
 
@@ -20,10 +20,14 @@
 | fall | overhead | 30 |
 | fall | side | 70 |
 | fight | cctv | 2257 |
+| fight | handheld | 26 |
 | fight | indoor | 40 |
+| fight | low_conf | 9 |
 | fight | meva | 56 |
+| fight | night | 9 |
 | fight | outdoor | 16 |
 | fight | scf | 201 |
+| fight | ubi | 419 |
 | fire | cctv | 156 |
 | fire | flame | 33 |
 | fire | fs_fire | 27 |
@@ -44,6 +48,7 @@
 - **meva** — MEVA (Kitware/IARPA DIVA, mevadata.org): CC BY 4.0
 - **rwf2000** — RWF-2000: только исследования, без распространения и изменений (условия авторов)
 - **scf** — Surveillance Camera Fight (Akti et al. 2019, github seymanurakti/fight-detection-surv-dataset): MIT; клипы с YouTube
+- **ubi** — UBI-Fights (SOCIA Lab, Univ. Beira Interior; копия Kaggle): только исследования; интервалы — наши
 - **urfall** — CC BY-NC-SA 4.0 (только некоммерческое)
 
 ## Ограничения

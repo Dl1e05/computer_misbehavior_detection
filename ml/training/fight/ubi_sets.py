@@ -8,6 +8,7 @@
   и только с оценкой >= POS_MIN; остальные окна видео с дракой не берём.
 
     python training/fight/ubi_sets.py
+    python training/fight/ubi_sets.py --v8   # M3 v8: окна по нашей разметке интервалов (FIGHT_UBI.md, «M3 v8»)
 
 Выход: data/processed/fight/feats_swin3d_t/{m3_ubi_neg,m3_ubi_pos,m3_ubi_holdout}.npz (как кэш cache_features:
 video_id, label, x, x_flip — у UBI без отражения, x_flip = x) и сводка.
@@ -55,7 +56,71 @@ def save(name: str, vids: list, labels: list, xs: list) -> None:
              split=np.array(["train"] * len(vids)))
 
 
+WIN_S, POS_OVERLAP, MARGIN_S = 2.0, 1.0, 3.0
+
+
+def v8() -> None:
+    """Окна train/dev UBI по интервалам: «драка» — пересечение с интервалом >= 1 с; «не драка» — обычные видео
+    (train: <= MAX_NEG на видео) и окна видео с дракой вне интервалов с запасом >= 3 с (трудные негативы)."""
+    ml = ROOT
+    roles = {r["video_id"]: r["role"] for r in csv.DictReader((ml / "data/splits/fight_ubi_roles.csv").open(encoding="utf-8"))}
+    status = {r["video_id"]: r["status"] for r in csv.DictReader((ml / "data/annotations/ubi_fight_status.csv").open(encoding="utf-8"))}
+    ivs: dict[str, list] = {}
+    for r in csv.DictReader((ml / "data/annotations/ubi_fight_intervals.csv").open(encoding="utf-8")):
+        ivs.setdefault(r["video_id"], []).append((float(r["start_s"]), float(r["end_s"])))
+    rng = np.random.default_rng(SEED)
+    sets = {k: ([], [], []) for k in ("m3_ubi8_pos", "m3_ubi8_neg", "m3_ubi8_hneg", "m3_ubi8_dev")}
+    dev_kind = []
+    skipped = 0
+    for vid, role in sorted(roles.items()):
+        if role not in ("train", "dev"):
+            continue
+        p = OUT / f"{vid}.npz"
+        if not p.exists():
+            skipped += 1
+            continue
+        d = np.load(p)
+        x, t = d["x"], d["t"]
+        if not len(x):
+            continue
+        fight = vid.startswith("ubi-f_")
+        if fight and status.get(vid) != "done":
+            continue
+        if not fight:
+            lab = np.zeros(len(x), np.int64)
+            kind = np.zeros(len(x), np.int64)                         # 0 — обычное видео
+        else:
+            iv = ivs.get(vid, [])
+            ov = np.array([max([max(0.0, min(te, e) - max(te - WIN_S, s)) for s, e in iv] or [0.0]) for te in t])
+            far = np.array([all(te < s - MARGIN_S or te - WIN_S > e + MARGIN_S for s, e in iv) for te in t])
+            lab = np.where(ov >= POS_OVERLAP, 1, np.where(far, 0, -1))
+            kind = np.where(lab == 1, 2, 1)                           # 1 — вне драки в видео с дракой, 2 — драка
+        keep = lab >= 0
+        if role == "dev":
+            tgt = sets["m3_ubi8_dev"]
+            tgt[0].extend([vid] * int(keep.sum())); tgt[1].extend(lab[keep].tolist()); tgt[2].append(x[keep])
+            dev_kind += kind[keep].tolist()
+            continue
+        if not fight:
+            idx = np.sort(rng.choice(len(x), min(MAX_NEG, len(x)), replace=False))
+            tgt = sets["m3_ubi8_neg"]
+            tgt[0].extend([vid] * len(idx)); tgt[1].extend([0] * len(idx)); tgt[2].append(x[idx])
+            continue
+        for name, m in (("m3_ubi8_pos", lab == 1), ("m3_ubi8_hneg", lab == 0)):
+            tgt = sets[name]
+            tgt[0].extend([vid] * int(m.sum())); tgt[1].extend(lab[m].tolist()); tgt[2].append(x[m])
+    for name, (v, lb, xs) in sets.items():
+        save(name, v, lb, xs)
+        print(f"{name}: окон {len(v)} (драка {sum(1 for q in lb if q == 1)}), видео {len(set(v))}")
+    np.save(FEATS / "m3_ubi8_dev_kind.npy", np.array(dev_kind, np.int64))
+    if skipped:
+        print(f"нет окон (ubi_windows.py не прошёл): {skipped} видео")
+
+
 def main() -> None:
+    if "--v8" in sys.argv:
+        v8()
+        return
     exclude = set()
     ex = RAW / "exclude.csv"
     if ex.exists():

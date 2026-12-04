@@ -14,6 +14,8 @@
 - MEVA (CC BY 4.0): обычное CCTV в зданиях учебного городка без огня — замер ложных тревог огня/дыма
   (dev) и test; роль и группа камеры — в data/raw/meva/selection.csv (scripts/fetch_meva.py). Ролики
   роли mine в манифест не входят: из них берутся трудные негативы для обучения.
+- UBI-Fights: реальные драки с камер и телефонов + обычные записи; интервалы драк размечены нами (04.12,
+  FIGHT_UBI.md); роли dev/test — по камерам (scripts/ubi_split.py), test UBI -> fight_test_v3.
 Новые источники (постановочные съёмки, ручная разметка) добавляются функцией того же вида.
 
 Пути — относительно папки ml/ (так манифест одинаков на обеих машинах).
@@ -350,8 +352,50 @@ def scf(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
     return rows, ivs
 
 
+# ---------------- UBI-Fights (наша разметка интервалов, reports/eval/FIGHT_UBI.md) ----------------
+
+UBI_LICENSE = "UBI-Fights (SOCIA Lab, Univ. Beira Interior; копия Kaggle): только исследования; интервалы — наши"
+UBI_HANDHELD = ("телефон", "ручная", "экшн", "балкон", "регистратор")
+
+
+def ubi(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    """Роли dev/test из data/splits/fight_ubi_roles.csv (деление по камерам ДО разметки; утечки в SCF/RWF уже
+    выкинуты). train сюда не входит — из него учим (как MEVA mine). Видео с дракой берём только со статусом done
+    (no_fight / unclear — не в метрике); обычные видео — негативы (как у авторов). Группа = компонента «та же
+    камера» при косинусе 0.72: test и dev по ней не пересекаются."""
+    roles = ml / "data" / "splits" / "fight_ubi_roles.csv"
+    status_f = ml / "data" / "annotations" / "ubi_fight_status.csv"
+    if not roles.exists() or not status_f.exists():
+        return [], []
+    status = {r["video_id"]: r for r in csv.DictReader(status_f.open(encoding="utf-8"))}
+    iv_by: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    for r in csv.DictReader((ml / "data" / "annotations" / "ubi_fight_intervals.csv").open(encoding="utf-8")):
+        iv_by[r["video_id"]].append((float(r["start_s"]), float(r["end_s"])))
+    rows, ivs = [], []
+    for r in csv.DictReader(roles.open(encoding="utf-8")):
+        if r["role"] not in ("dev", "test"):
+            continue
+        f = ml / r["file"]
+        if not f.exists():
+            continue
+        positive = r["label"] == "fight"
+        st = status.get(r["video_id"], {})
+        if positive and st.get("status") != "done":
+            continue
+        dur, fps = video_meta(f)
+        note = st.get("note", "").lower()
+        tags = ["ubi"] + (["handheld"] if any(w in note for w in UBI_HANDHELD) else []) + \
+               (["night"] if "ноч" in note else []) + (["low_conf"] if "уверенность низкая" in note else [])
+        rows.append(VideoRow(r["video_id"], r["file"], "ubi", UBI_LICENSE, "fight",
+                             "positive" if positive else "negative", f"ubi-{r['group72']}", dur, fps,
+                             predefined_split=r["role"], tags=";".join(tags)))
+        for s, e in iv_by.get(r["video_id"], []):
+            ivs.append(Interval(r["video_id"], "fight", s, min(e, dur), to_end=e >= dur - 0.5, origin="assistant"))
+    return rows, ivs
+
+
 SOURCES = {"urfall": urfall, "rwf2000": rwf2000, "dfire": dfire_videos, "furg": furg, "kmu": kmu,
-           "firesense": firesense, "meva": meva, "scf": scf}
+           "firesense": firesense, "meva": meva, "scf": scf, "ubi": ubi}
 
 
 def collect(ml: Path, sources: list[str] | None = None) -> tuple[list[VideoRow], list[Interval]]:

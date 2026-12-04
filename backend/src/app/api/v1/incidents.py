@@ -7,18 +7,17 @@ clip's storage location (playback only via a signed link, §13.6), snapshot
 references (identification, §11) and embeddings (§9.4).
 """
 
-import logging
+import functools
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
-from app.api.deps import SessionDep, require
+from app.api.deps import SessionDep, require, save_refusal
 from app.api.errors import ApiError, request_id_of, validation_error
 from app.auth.permissions import Permission
-from app.db.errors import describe
 from app.db.models import Incident, User
 from app.domain.incident import (
     ClipRecordState,
@@ -38,8 +37,6 @@ from app.services.incident_queries import (
     FeedFilters,
     InvalidCursor,
 )
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
@@ -291,27 +288,43 @@ def _card(found: CardData, user: User) -> IncidentCard:
 MAX_TEXT = 4000
 
 
-class TakeRequest(BaseModel):
+def _storable(value: str | None) -> str | None:
+    # Postgres text cannot hold U+0000: saving it would fail with a 500 and
+    # no audit entry, so it is refused here as a bad request.
+    if value is not None and "\x00" in value:
+        raise ValueError("text must not contain U+0000")
+    return value
+
+
+Text = Annotated[str | None, Field(max_length=MAX_TEXT), AfterValidator(_storable)]
+
+
+class _ActionBody(BaseModel):
+    # A field under the wrong name (e.g. "reason" sent to /confirm) is a
+    # 400, not silently dropped with the operator's words in it.
+    model_config = ConfigDict(extra="forbid")
+
     expected_status: IncidentStatus
 
 
-class ConfirmRequest(BaseModel):
-    expected_status: IncidentStatus
-    note: str | None = Field(default=None, max_length=MAX_TEXT)
+class TakeRequest(_ActionBody):
+    pass
 
 
-class RejectRequest(BaseModel):
-    expected_status: IncidentStatus
+class ConfirmRequest(_ActionBody):
+    note: Text = None
+
+
+class RejectRequest(_ActionBody):
     # Required, but checked by the service, so a missing reason is audited
     # as a failed attempt like a missing measure (REASON_REQUIRED).
-    reason: str | None = Field(default=None, max_length=MAX_TEXT)
+    reason: Text = None
 
 
-class CloseRequest(BaseModel):
-    expected_status: IncidentStatus
+class CloseRequest(_ActionBody):
     # Missing or blank gives 400 MEASURES_REQUIRED (SRS §8.5), not a plain
     # validation error, and the attempt is audited.
-    measures: str | None = Field(default=None, max_length=MAX_TEXT)
+    measures: Text = None
 
 
 @router.post("/{incident_id}/take")
@@ -387,7 +400,22 @@ async def _act(
             request_id=request_id,
         )
     except ActionFailed as failure:
-        await _record_failure(session, incident_id, action, failure, user, request_id)
+        await save_refusal(
+            session,
+            # partial, not a lambda: it captures `failure` now. Python deletes
+            # an `except ... as` name when the block ends.
+            functools.partial(
+                incident_actions.failed_entry,
+                incident_id=incident_id,
+                request=action,
+                failure=failure,
+                actor_id=actor_id,
+                actor_role=actor_role,
+                request_id=request_id,
+            ),
+            what="failed attempt",
+            context=f"incident={incident_id} code={failure.code}",
+        )
         details = (
             {"current_status": failure.current.value}
             if failure.current is not None
@@ -399,40 +427,3 @@ async def _act(
     if found is None:  # deleted right after the commit: not in this system
         raise _not_found()
     return _card(found, user)
-
-
-async def _record_failure(
-    session: SessionDep,
-    incident_id: uuid.UUID,
-    action: ActionRequest,
-    failure: ActionFailed,
-    user: User,
-    request_id: str | None,
-) -> None:
-    """Saves the failed attempt (BE-FR-18) in the request's own session.
-
-    Rolled back first: nothing of the action may be saved. One session, so a
-    refused request holds one connection, as for a denial.
-    """
-    actor_id, actor_role = user.id, user.role
-    try:
-        await session.rollback()
-        session.add(
-            incident_actions.failed_entry(
-                incident_id=incident_id,
-                request=action,
-                failure=failure,
-                actor_id=actor_id,
-                actor_role=actor_role,
-                request_id=request_id,
-            )
-        )
-        await session.commit()
-    except Exception as error:
-        # The refusal stands even if its entry cannot be saved.
-        logger.error(
-            "failed attempt not saved (%s): incident=%s code=%s",
-            describe(error),
-            incident_id,
-            failure.code,
-        )

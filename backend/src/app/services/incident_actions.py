@@ -17,6 +17,7 @@ from app.domain.audit import AuditObjectType, AuditResult, audit_context
 from app.domain.incident import IncidentStatus, Role, TimerKind, TimerState
 from app.domain.state_machine import (
     ACTION_TARGET,
+    REACHABLE_BY,
     ROLE_ACTOR,
     Action,
     TransitionResult,
@@ -94,13 +95,18 @@ async def perform(
     )
     if incident is None:
         raise ActionFailed(404, "NOT_FOUND", "Incident not found.")
-    current = incident.status
     target = ACTION_TARGET[request.action]
+    # The role first: one that may never do this learns nothing, not even
+    # the status (SRS §10). The endpoint's permission check should already
+    # have stopped it; this is the second line.
+    if not _may_ever(actor_role, target):
+        raise ActionFailed(403, "FORBIDDEN", "Not allowed for your role.")
+    current = incident.status
     if current != request.expected_status:
         raise ActionFailed(
             409, "STATUS_CHANGED", "Incident status has changed.", current=current
         )
-    _check_allowed(current, target, actor_role, incident, request.action)
+    _check_move(current, target, actor_role, incident, request.action)
     text = (request.text or "").strip()
     if request.action in _REQUIRED_TEXT and not text:
         raise ActionFailed(
@@ -138,24 +144,23 @@ async def perform(
     return incident
 
 
-def _check_allowed(
+def _may_ever(actor_role: Role, target: IncidentStatus) -> bool:
+    actor = ROLE_ACTOR.get(actor_role)
+    return actor is not None and target in REACHABLE_BY[actor]
+
+
+def _check_move(
     current: IncidentStatus,
     target: IncidentStatus,
     actor_role: Role,
     incident: Incident,
     action: Action,
 ) -> None:
-    actor = ROLE_ACTOR.get(actor_role)
-    result = (
-        check_transition(current, target, actor, incident.incident_type)
-        if actor is not None
-        else TransitionResult.FORBIDDEN
+    # The role may make this move in general (_may_ever); here: from this
+    # status, for this type.
+    result = check_transition(
+        current, target, ROLE_ACTOR[actor_role], incident.incident_type
     )
-    if result is TransitionResult.FORBIDDEN:
-        # The endpoint's permission check should have stopped this already.
-        raise ActionFailed(
-            403, "FORBIDDEN", "Not allowed for your role.", current=current
-        )
     if result is not TransitionResult.ALLOWED:
         raise ActionFailed(
             409,
@@ -189,14 +194,20 @@ def failed_entry(
     request_id: str | None,
 ) -> AuditEntry:
     """The audit entry of a refused action (BE-FR-18, SRS §5.5): who, what,
-    the status found and the one asked for, and why."""
+    the status found and the one asked for, and why.
+
+    DENIED for a role refused or an unknown incident (a denied-access entry,
+    BE-FR-72); FAILED for a rule of the incident (stale status, invalid
+    move, missing text).
+    """
+    denied = failure.status in (403, 404)
     return AuditEntry(
         actor_id=actor_id,
         actor_role=actor_role,
         action="incident.transition",
         object_type=AuditObjectType.INCIDENT,
         object_id=str(incident_id),
-        result=AuditResult.FAILED,
+        result=AuditResult.DENIED if denied else AuditResult.FAILED,
         reason=failure.code,
         access_context=audit_context(
             request_id,

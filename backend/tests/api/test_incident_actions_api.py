@@ -337,7 +337,8 @@ async def test_unknown_incident_is_not_found_and_audited(
 
     assert response.status_code == 404
     assert response.json()["error"]["details"] == {}
-    (entry,) = await entries(sessions, AuditResult.FAILED)
+    # A denied-access entry, not a failed rule (SRS §5.5).
+    (entry,) = await entries(sessions, AuditResult.DENIED)
     assert (entry.reason, entry.object_id) == ("NOT_FOUND", str(missing))
 
 
@@ -370,6 +371,80 @@ async def test_wrong_role_is_forbidden(
 
     assert response.status_code == 403
     assert (await stored(sessions, incident_id)).status is IncidentStatus.NEW
+
+
+@pytest.mark.parametrize(
+    ("status", "action", "role", "field"),
+    [
+        (IncidentStatus.IN_PROGRESS, "confirm", Role.OPERATOR, "note"),
+        (IncidentStatus.IN_PROGRESS, "reject", Role.OPERATOR, "reason"),
+        (IncidentStatus.CONFIRMED, "close", Role.HEAD_OF_SECURITY, "measures"),
+    ],
+)
+async def test_text_with_u0000_is_a_validation_error(
+    client: AsyncClient,
+    sessions: Sessions,
+    headers_for: Headers,
+    make: Make,
+    status: IncidentStatus,
+    action: str,
+    role: Role,
+    field: str,
+) -> None:
+    # Postgres cannot store it: without the check this was a 500 with no
+    # audit entry.
+    incident_id = await make(status)
+
+    response = await post(
+        client,
+        incident_id,
+        action,
+        await headers_for(role),
+        expected_status=status.value,
+        **{field: "a cat\u0000"},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert (await stored(sessions, incident_id)).status is status
+
+
+@pytest.mark.parametrize(
+    ("status", "action", "body"),
+    [
+        pytest.param(
+            IncidentStatus.IN_PROGRESS,
+            "confirm",
+            {"expected_status": "IN_PROGRESS", "reason": "Seen on camera."},
+            id="reason sent to confirm",
+        ),
+        pytest.param(
+            IncidentStatus.NEW,
+            "take",
+            {"expected_status": "NEW", "status": "CLOSED"},
+            id="unknown field",
+        ),
+    ],
+)
+async def test_unknown_field_is_refused_not_dropped(
+    client: AsyncClient,
+    sessions: Sessions,
+    headers_for: Headers,
+    make: Make,
+    status: IncidentStatus,
+    action: str,
+    body: dict[str, str],
+) -> None:
+    # Dropping it silently would lose the operator's words with a 200.
+    incident_id = await make(status)
+
+    response = await post(
+        client, incident_id, action, await headers_for(Role.OPERATOR), **body
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert (await stored(sessions, incident_id)).status is status
 
 
 async def test_too_long_text_is_a_validation_error(

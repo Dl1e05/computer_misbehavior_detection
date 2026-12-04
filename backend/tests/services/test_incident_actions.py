@@ -218,6 +218,25 @@ async def test_wrong_role_is_refused_even_here(
         assert (failure.status, failure.code) == (403, "FORBIDDEN")
 
 
+async def test_role_is_checked_before_the_status(
+    db_session: AsyncSession, make: Any
+) -> None:
+    # A role that may never take learns nothing, not even the status: a
+    # 403 without current, never a 409 that names it (SRS §10).
+    incident = await make(IncidentStatus.IN_PROGRESS)
+
+    failure = await refused(
+        db_session,
+        incident,
+        Action.TAKE_INTO_WORK,
+        IncidentStatus.NEW,  # stale too
+        role=Role.HEAD_OF_SECURITY,
+    )
+
+    assert (failure.status, failure.code) == (403, "FORBIDDEN")
+    assert failure.current is None
+
+
 async def test_unknown_incident_is_not_found(db_session: AsyncSession) -> None:
     failure = await refused(
         db_session, uuid.uuid4(), Action.TAKE_INTO_WORK, IncidentStatus.NEW
@@ -325,7 +344,7 @@ def test_failed_entry_records_what_was_tried_and_why() -> None:
         request_id="req-2",
     )
 
-    assert entry.result is AuditResult.FAILED
+    assert entry.result is AuditResult.FAILED  # a rule of the incident
     assert entry.reason == "STATUS_CHANGED"
     assert entry.object_id == str(incident_id)
     assert entry.access_context == {
@@ -335,6 +354,31 @@ def test_failed_entry_records_what_was_tried_and_why() -> None:
         "to_status": "IN_PROGRESS",
         "expected_status": "NEW",
     }
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "result"),
+    [
+        (403, "FORBIDDEN", AuditResult.DENIED),
+        (404, "NOT_FOUND", AuditResult.DENIED),
+        (409, "INVALID_TRANSITION", AuditResult.FAILED),
+        (400, "MEASURES_REQUIRED", AuditResult.FAILED),
+    ],
+)
+def test_denied_access_and_failed_rules_are_told_apart(
+    status: int, code: str, result: AuditResult
+) -> None:
+    # SRS §5.5: a role refused or an unknown incident is a denied-access
+    # entry (BE-FR-72); the rest are failed attempts.
+    entry = failed_entry(
+        incident_id=uuid.uuid4(),
+        request=ActionRequest(action=Action.CLOSE, expected_status=IncidentStatus.NEW),
+        failure=ActionFailed(status, code, "refused"),
+        actor_id=OPERATOR,
+        actor_role=Role.OPERATOR,
+        request_id=None,
+    )
+    assert entry.result is result
 
 
 def test_failed_entry_of_an_unknown_incident_has_no_status() -> None:

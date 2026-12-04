@@ -1,4 +1,4 @@
-"""Reading incidents for the API: the feed and the card (SRS §8.4).
+"""Reading incidents for the API: feed, card, history, escalations (§8.4).
 
 The feed is sorted by severity (Critical first), then newest first, then by
 id, so two incidents at the same moment still have a fixed order. Pages use
@@ -18,11 +18,22 @@ from typing import Any
 from sqlalchemy import Select, and_, case, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Camera, Clip, Incident, Participant, Timer, Zone
+from app.db.models import (
+    AuditEntry,
+    Camera,
+    Clip,
+    Escalation,
+    Incident,
+    Participant,
+    Timer,
+    Zone,
+)
+from app.domain.audit import AuditObjectType
 from app.domain.incident import (
     SEVERITY_RANK,
     IncidentStatus,
     IncidentType,
+    Role,
     TimerState,
 )
 
@@ -213,4 +224,66 @@ async def card(session: AsyncSession, incident_id: uuid.UUID) -> CardData | None
         participants=list(participants),
         pending_timers=list(timers),
         clip=clip,
+    )
+
+
+async def exists(session: AsyncSession, incident_id: uuid.UUID) -> bool:
+    found = await session.scalar(select(Incident.id).where(Incident.id == incident_id))
+    return found is not None
+
+
+@dataclass(frozen=True)
+class StatusChange:
+    at: datetime
+    from_status: IncidentStatus | None
+    to_status: IncidentStatus
+    actor_role: Role | None
+
+
+# The audit actions that record a status of an incident (creation is from
+# none). Escalations and views are not status changes.
+_STATUS_ACTIONS = ("incident.created", "incident.transition")
+
+
+async def history(session: AsyncSession, incident_id: uuid.UUID) -> list[StatusChange]:
+    """Status changes, oldest first, read from the audit log.
+
+    The audit is written in the same transaction as each change (BE-FR-14),
+    so it is the record of what happened, not a copy that could drift.
+    """
+    entries = await session.scalars(
+        select(AuditEntry)
+        .where(
+            AuditEntry.object_type == AuditObjectType.INCIDENT,
+            AuditEntry.object_id == str(incident_id),
+            AuditEntry.action.in_(_STATUS_ACTIONS),
+        )
+        # id, not time: two changes in one transaction share occurred_at
+        # (T1 and T3 of an unannounced fight), the id keeps their order.
+        .order_by(AuditEntry.id)
+    )
+    return [
+        StatusChange(
+            at=entry.occurred_at,
+            from_status=_status(entry.access_context.get("from_status")),
+            to_status=IncidentStatus(entry.access_context["to_status"]),
+            actor_role=entry.actor_role,
+        )
+        for entry in entries
+    ]
+
+
+def _status(value: object) -> IncidentStatus | None:
+    return IncidentStatus(value) if isinstance(value, str) else None
+
+
+async def escalations(
+    session: AsyncSession, incident_id: uuid.UUID
+) -> list[Escalation]:
+    return list(
+        await session.scalars(
+            select(Escalation)
+            .where(Escalation.incident_id == incident_id)
+            .order_by(Escalation.level)
+        )
     )

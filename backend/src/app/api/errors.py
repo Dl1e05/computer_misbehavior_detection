@@ -80,6 +80,15 @@ async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     return response
 
 
+VALIDATION_MESSAGE = "Request is invalid."
+
+
+def validation_error(fields: list[str]) -> ApiError:
+    """The same 400 as a request that fails validation, for checks done in
+    an endpoint (e.g. a cursor only the service can read)."""
+    return ApiError(400, "VALIDATION_ERROR", VALIDATION_MESSAGE, {"fields": fields})
+
+
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, RequestValidationError):
         raise exc
@@ -88,7 +97,7 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
         {".".join(str(part) for part in error["loc"]) for error in exc.errors()}
     )
     return _response(
-        request, 400, "VALIDATION_ERROR", "Request is invalid.", {"fields": fields}
+        request, 400, "VALIDATION_ERROR", VALIDATION_MESSAGE, {"fields": fields}
     )
 
 

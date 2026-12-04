@@ -1,0 +1,274 @@
+"""The incident feed, card, history and escalations (SRS §8.4).
+
+The response models list exactly what may leave the server. Never included:
+the camera's source address (it can hold a password, §8.3) or settings, the
+clip's storage location (playback only via a signed link, §13.6), snapshot
+references (identification, §11) and embeddings (§9.4).
+"""
+
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import AwareDatetime, BaseModel
+
+from app.api.deps import SessionDep, require
+from app.api.errors import ApiError, validation_error
+from app.auth.permissions import Permission
+from app.db.models import Incident, User
+from app.domain.incident import (
+    ClipRecordState,
+    ClipState,
+    IncidentStatus,
+    IncidentType,
+    Role,
+    Severity,
+    TimerKind,
+)
+from app.domain.state_machine import Action, allowed_actions
+from app.services import incident_queries
+from app.services.incident_queries import (
+    CameraRef,
+    CardData,
+    FeedFilters,
+    InvalidCursor,
+)
+
+router = APIRouter(prefix="/incidents", tags=["incidents"])
+
+
+class CameraOut(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+class ZoneOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class ParticipantOut(BaseModel):
+    id: uuid.UUID
+    track_id: int
+    confidence: float
+    # [x1, y1, x2, y2] as fractions of the frame.
+    bbox: list[float] | None
+
+
+class TimerOut(BaseModel):
+    """A pending deadline: the card shows only timers still running."""
+
+    kind: TimerKind
+    deadline_at: datetime
+
+
+class ClipOut(BaseModel):
+    state: ClipRecordState
+    start_at: datetime
+    end_at: datetime
+
+
+class IncidentSummary(BaseModel):
+    """One row of the feed."""
+
+    id: uuid.UUID
+    incident_type: IncidentType
+    severity: Severity
+    status: IncidentStatus
+    # SRS §8.4: suspicions are in the feed, but marked (they raise no alarm).
+    suspected: bool
+    occurred_at: datetime
+    camera: CameraOut
+    clip_state: ClipState
+    # Grows with every change: lets the UI ignore an older copy later.
+    version: int
+
+
+class IncidentCard(IncidentSummary):
+    """The card (BE-FR-21): the summary and more."""
+
+    zone: ZoneOut | None
+    confidence: float | None
+    participants: list[ParticipantOut]
+    timers: list[TimerOut]
+    clip: ClipOut | None
+    measures: str | None
+    in_progress_at: datetime | None
+    confirmed_at: datetime | None
+    rejected_at: datetime | None
+    closed_at: datetime | None
+    # For this caller's role in this status (BE-FR-22). A hint for the UI:
+    # every action is checked again on the server.
+    allowed_actions: list[Action]
+
+
+class FeedPage(BaseModel):
+    items: list[IncidentSummary]
+    # Pass it back to get the next page; None: this was the last one.
+    next_cursor: str | None
+
+
+class HistoryEntry(BaseModel):
+    at: datetime
+    # None: the incident was created.
+    from_status: IncidentStatus | None
+    to_status: IncidentStatus
+    # None: the system (an ML event or a timer).
+    actor_role: Role | None
+
+
+class EscalationOut(BaseModel):
+    level: int
+    raised_at: datetime
+    acknowledged_at: datetime | None
+
+
+# Endpoints. Every one needs a permission (default deny, SRS §14.2); the
+# check runs before the incident is looked up, so a role that may not see
+# incidents learns nothing, not even whether one exists.
+
+ViewIncidents = Annotated[User, Depends(require(Permission.INCIDENTS_VIEW))]
+ViewEscalations = Annotated[User, Depends(require(Permission.ESCALATIONS_VIEW))]
+
+# SRS §8.1: lists use limit (default 50, max 200) and a cursor.
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 200
+
+
+@router.get("")
+async def feed(
+    session: SessionDep,
+    user: ViewIncidents,
+    status: Annotated[list[IncidentStatus] | None, Query()] = None,
+    incident_type: Annotated[list[IncidentType] | None, Query()] = None,
+    camera_id: uuid.UUID | None = None,
+    # "from" is a Python keyword, so the parameter has another name.
+    occurred_from: Annotated[AwareDatetime | None, Query(alias="from")] = None,
+    occurred_to: Annotated[AwareDatetime | None, Query(alias="to")] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+) -> FeedPage:
+    """The feed: Critical first, then newest first (BE-FR-20)."""
+    filters = FeedFilters(
+        statuses=frozenset(status) if status else None,
+        incident_types=frozenset(incident_type) if incident_type else None,
+        camera_id=camera_id,
+        occurred_from=occurred_from,
+        occurred_to=occurred_to,
+    )
+    try:
+        page = await incident_queries.feed(session, filters, limit=limit, cursor=cursor)
+    except InvalidCursor:
+        raise validation_error(["query.cursor"]) from None
+    return FeedPage(
+        items=[_summary(row.incident, row.camera) for row in page.rows],
+        next_cursor=page.next_cursor,
+    )
+
+
+@router.get("/{incident_id}")
+async def incident_card(
+    incident_id: uuid.UUID, session: SessionDep, user: ViewIncidents
+) -> IncidentCard:
+    found = await incident_queries.card(session, incident_id)
+    if found is None:
+        raise _not_found()
+    return _card(found, user)
+
+
+@router.get("/{incident_id}/history")
+async def incident_history(
+    incident_id: uuid.UUID, session: SessionDep, user: ViewIncidents
+) -> list[HistoryEntry]:
+    if not await incident_queries.exists(session, incident_id):
+        raise _not_found()
+    return [
+        HistoryEntry(
+            at=change.at,
+            from_status=change.from_status,
+            to_status=change.to_status,
+            actor_role=change.actor_role,
+        )
+        for change in await incident_queries.history(session, incident_id)
+    ]
+
+
+@router.get("/{incident_id}/escalations")
+async def incident_escalations(
+    incident_id: uuid.UUID, session: SessionDep, user: ViewEscalations
+) -> list[EscalationOut]:
+    if not await incident_queries.exists(session, incident_id):
+        raise _not_found()
+    return [
+        EscalationOut(
+            level=escalation.level,
+            raised_at=escalation.raised_at,
+            acknowledged_at=escalation.acknowledged_at,
+        )
+        for escalation in await incident_queries.escalations(session, incident_id)
+    ]
+
+
+def _not_found() -> ApiError:
+    return ApiError(404, "NOT_FOUND", "Incident not found.")
+
+
+def _summary(incident: Incident, camera: CameraRef) -> IncidentSummary:
+    return IncidentSummary(**_summary_fields(incident, camera))
+
+
+def _summary_fields(incident: Incident, camera: CameraRef) -> dict[str, object]:
+    return {
+        "id": incident.id,
+        "incident_type": incident.incident_type,
+        "severity": incident.severity,
+        "status": incident.status,
+        "suspected": incident.status is IncidentStatus.SUSPECTED,
+        "occurred_at": incident.occurred_at,
+        "camera": CameraOut(id=camera.id, code=camera.code, name=camera.name),
+        "clip_state": incident.clip_state,
+        "version": incident.version,
+    }
+
+
+def _card(found: CardData, user: User) -> IncidentCard:
+    incident = found.incident
+    return IncidentCard(
+        **_summary_fields(incident, found.camera),
+        zone=ZoneOut(id=found.zone.id, name=found.zone.name) if found.zone else None,
+        confidence=incident.confidence,
+        participants=[
+            ParticipantOut(
+                id=participant.id,
+                track_id=participant.track_id,
+                confidence=participant.confidence,
+                bbox=participant.bbox,
+            )
+            for participant in found.participants
+        ],
+        timers=[
+            TimerOut(kind=timer.kind, deadline_at=timer.deadline_at)
+            for timer in found.pending_timers
+        ],
+        clip=(
+            ClipOut(
+                state=found.clip.state,
+                start_at=found.clip.start_at,
+                end_at=found.clip.end_at,
+            )
+            if found.clip is not None
+            else None
+        ),
+        measures=incident.measures,
+        in_progress_at=incident.in_progress_at,
+        confirmed_at=incident.confirmed_at,
+        rejected_at=incident.rejected_at,
+        closed_at=incident.closed_at,
+        # Sorted: a set has no order, and the answer must not change between
+        # calls.
+        allowed_actions=sorted(
+            allowed_actions(user.role, incident.status, incident.incident_type)
+        ),
+    )

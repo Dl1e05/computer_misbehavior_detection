@@ -1,0 +1,101 @@
+"""Announcing changes for the realtime channel (SRS §9, BE-FR-31..33).
+
+`announce` is called in the transaction of the change it describes. It logs
+one notification per role that may see it and sends a Postgres NOTIFY.
+Postgres delivers a NOTIFY only when its transaction commits and drops it on
+a rollback, so a change that was rolled back is never announced (§9.4). The
+API process listens and pushes each message to the connected clients whose
+role may see it (13b).
+
+The payload names the change, never its content: no biometric data, no
+snapshots, no identities (§9.4). The client reads details over REST.
+"""
+
+import json
+from enum import StrEnum
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth.permissions import Permission, has_permission
+from app.db.models import Incident, Notification
+from app.domain.incident import Role
+from app.domain.notification import NotificationKind
+
+# The Postgres channel the API listens on.
+CHANNEL = "realtime"
+
+
+class MessageType(StrEnum):
+    """The incident messages of SRS §9.3."""
+
+    SUSPICION_CREATED = "suspicion.created"  # T1, no sound
+    SUSPICION_RESOLVED = "suspicion.resolved"  # T3 or T4
+    INCIDENT_CREATED = "incident.created"  # T2 or T3, with sound
+    INCIDENT_UPDATED = "incident.updated"  # T5..T8 and other changes
+    ESCALATION_RAISED = "escalation.raised"  # HOS only
+
+
+_KIND = {
+    MessageType.SUSPICION_CREATED: NotificationKind.SUSPICION,
+    MessageType.SUSPICION_RESOLVED: NotificationKind.SUSPICION,
+    MessageType.INCIDENT_CREATED: NotificationKind.ALARM,
+    MessageType.INCIDENT_UPDATED: NotificationKind.INCIDENT_UPDATE,
+    MessageType.ESCALATION_RAISED: NotificationKind.ESCALATION,
+}
+
+# Who may receive it: exactly the roles that may see what it describes
+# (§9.4), from the one permission table. The Administrator gets none.
+_NEEDS = {
+    MessageType.SUSPICION_CREATED: Permission.INCIDENTS_VIEW,
+    MessageType.SUSPICION_RESOLVED: Permission.INCIDENTS_VIEW,
+    MessageType.INCIDENT_CREATED: Permission.INCIDENTS_VIEW,
+    MessageType.INCIDENT_UPDATED: Permission.INCIDENTS_VIEW,
+    MessageType.ESCALATION_RAISED: Permission.ESCALATIONS_VIEW,
+}
+
+
+def audience(message_type: MessageType) -> list[Role]:
+    """The roles that may receive this message, in a fixed order."""
+    return sorted(role for role in Role if has_permission(role, _NEEDS[message_type]))
+
+
+async def announce(
+    session: AsyncSession, message_type: MessageType, incident: Incident
+) -> None:
+    """Announces a change of this incident once the transaction commits."""
+    # Flushed first, so version and status are what will be committed.
+    await session.flush()
+    roles = audience(message_type)
+    notifications = [
+        Notification(
+            incident_id=incident.id,
+            kind=_KIND[message_type],
+            target_role=role,
+            payload_ref=message_type.value,
+        )
+        for role in roles
+    ]
+    session.add_all(notifications)
+    await session.flush()
+    payload = {
+        "type": message_type.value,
+        "incident_id": str(incident.id),
+        "version": incident.version,
+        "status": incident.status.value,
+        "incident_type": incident.incident_type.value,
+        "severity": incident.severity.value,
+        "camera_id": str(incident.camera_id),
+        # BE-FR-32: only a new incident rings; a suspicion never does
+        # (BE-FR-25).
+        "sound": message_type is MessageType.INCIDENT_CREATED,
+        # Which log rows to mark delivered, per role (13b).
+        "notifications": {
+            notification.target_role.value: str(notification.id)
+            for notification in notifications
+        },
+    }
+    await session.execute(
+        text("SELECT pg_notify(:channel, :payload)"),
+        {"channel": CHANNEL, "payload": json.dumps(payload)},
+    )

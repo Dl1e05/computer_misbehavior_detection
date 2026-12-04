@@ -61,6 +61,13 @@ files = ["src", "tests"]
 explicit_package_bases = true
 mypy_path = "src"
 
+# asyncpg ships no type information. It is used directly only to LISTEN for
+# realtime messages (SQLAlchemy has no API for that). The asyncpg-stubs
+# package would type it fully.
+[[tool.mypy.overrides]]
+module = ["asyncpg", "asyncpg.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

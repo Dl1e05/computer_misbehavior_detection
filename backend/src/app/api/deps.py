@@ -3,6 +3,7 @@ and the permission check.
 """
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -15,7 +16,7 @@ from app.auth.permissions import Permission, denied_entry, has_permission
 from app.auth.sessions import authenticate
 from app.config import Settings, get_settings
 from app.db.errors import describe
-from app.db.models import User
+from app.db.models import AuditEntry, User
 from app.db.session import get_session
 
 logger = logging.getLogger(__name__)
@@ -74,37 +75,50 @@ class RequirePermission:
     ) -> User:
         if has_permission(user.role, self.permission):
             return user
-        # Read before the rollback below, which expires the loaded user.
+        # Read before save_refusal's rollback, which expires the loaded user.
         actor_id, actor_role = user.id, user.role
-        try:
-            # The request has only read so far: rolling back returns its one
-            # connection, and the entry is saved in the same session. A
-            # second session here would hold two connections per refused
-            # request and could drain the pool under a burst of them.
-            await session.rollback()
-            session.add(
-                denied_entry(
-                    actor_id=actor_id,
-                    actor_role=actor_role,
-                    permission=self.permission,
-                    method=request.method,
-                    path=request.url.path,
-                    path_params=request.path_params,
-                    request_id=request_id_of(request),
-                )
-            )
-            await session.commit()
-        except Exception as error:
-            # Refusing stays the answer even if the entry cannot be saved: a
-            # broken audit must never turn a "no" into a "yes".
-            logger.error(
-                "denied attempt not saved (%s): user=%s permission=%s",
-                describe(error),
-                actor_id,
-                self.permission.value,
-            )
+        await save_refusal(
+            session,
+            lambda: denied_entry(
+                actor_id=actor_id,
+                actor_role=actor_role,
+                permission=self.permission,
+                method=request.method,
+                path=request.url.path,
+                path_params=request.path_params,
+                request_id=request_id_of(request),
+            ),
+            what="denied attempt",
+            context=f"user={actor_id} permission={self.permission.value}",
+        )
         raise ApiError(403, "FORBIDDEN", "Not allowed for your role.")
 
 
 def require(permission: Permission) -> RequirePermission:
     return RequirePermission(permission)
+
+
+async def save_refusal(
+    session: AsyncSession,
+    build: Callable[[], AuditEntry],
+    *,
+    what: str,
+    context: str,
+) -> None:
+    """Saves the audit entry of a refused request; never raises.
+
+    The request's own session is rolled back first: nothing of the refused
+    work may be saved, and the rollback returns its one connection. A second
+    session would hold two connections per refused request and could drain
+    the pool under a burst of them. `build` runs inside the protection, so
+    even a broken entry cannot turn the refusal into a 500. Read every value
+    of a loaded row before calling: the rollback expires them.
+    """
+    try:
+        await session.rollback()
+        session.add(build())
+        await session.commit()
+    except Exception as error:
+        # Refusing stays the answer even if the entry cannot be saved: a
+        # broken audit must never turn a "no" into a "yes".
+        logger.error("%s not saved (%s): %s", what, describe(error), context)

@@ -1,4 +1,5 @@
-"""The incident feed, card, history and escalations (SRS §8.4).
+"""The incident feed, card, history and escalations (SRS §8.4), and the
+operator actions take, confirm, reject and close (§8.5).
 
 The response models list exactly what may leave the server. Never included:
 the camera's source address (it can hold a password, §8.3) or settings, the
@@ -6,15 +7,16 @@ clip's storage location (playback only via a signed link, §13.6), snapshot
 references (identification, §11) and embeddings (§9.4).
 """
 
+import functools
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import AwareDatetime, BaseModel
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
-from app.api.deps import SessionDep, require
-from app.api.errors import ApiError, validation_error
+from app.api.deps import SessionDep, require, save_refusal
+from app.api.errors import ApiError, request_id_of, validation_error
 from app.auth.permissions import Permission
 from app.db.models import Incident, User
 from app.domain.incident import (
@@ -27,7 +29,8 @@ from app.domain.incident import (
     TimerKind,
 )
 from app.domain.state_machine import Action, allowed_actions
-from app.services import incident_queries
+from app.services import incident_actions, incident_queries
+from app.services.incident_actions import ActionFailed, ActionRequest
 from app.services.incident_queries import (
     CameraRef,
     CardData,
@@ -95,6 +98,8 @@ class IncidentCard(IncidentSummary):
     timers: list[TimerOut]
     clip: ClipOut | None
     measures: str | None
+    # Why it was confirmed or rejected, in the operator's words (T6, T7).
+    decision_note: str | None
     in_progress_at: datetime | None
     confirmed_at: datetime | None
     rejected_at: datetime | None
@@ -262,6 +267,7 @@ def _card(found: CardData, user: User) -> IncidentCard:
             else None
         ),
         measures=incident.measures,
+        decision_note=incident.decision_note,
         in_progress_at=incident.in_progress_at,
         confirmed_at=incident.confirmed_at,
         rejected_at=incident.rejected_at,
@@ -272,3 +278,152 @@ def _card(found: CardData, user: User) -> IncidentCard:
             allowed_actions(user.role, incident.status, incident.incident_type)
         ),
     )
+
+
+# Actions (SRS §8.5). Each body carries the status the client saw: a
+# different stored status gives 409 STATUS_CHANGED instead of overwriting
+# what someone else just did (§8.1).
+
+# Enough for a description; a limit, so a huge body cannot fill the table.
+MAX_TEXT = 4000
+
+
+def _storable(value: str | None) -> str | None:
+    # Postgres text cannot hold U+0000: saving it would fail with a 500 and
+    # no audit entry, so it is refused here as a bad request.
+    if value is not None and "\x00" in value:
+        raise ValueError("text must not contain U+0000")
+    return value
+
+
+Text = Annotated[str | None, Field(max_length=MAX_TEXT), AfterValidator(_storable)]
+
+
+class _ActionBody(BaseModel):
+    # A field under the wrong name (e.g. "reason" sent to /confirm) is a
+    # 400, not silently dropped with the operator's words in it.
+    model_config = ConfigDict(extra="forbid")
+
+    expected_status: IncidentStatus
+
+
+class TakeRequest(_ActionBody):
+    pass
+
+
+class ConfirmRequest(_ActionBody):
+    note: Text = None
+
+
+class RejectRequest(_ActionBody):
+    # Required, but checked by the service, so a missing reason is audited
+    # as a failed attempt like a missing measure (REASON_REQUIRED).
+    reason: Text = None
+
+
+class CloseRequest(_ActionBody):
+    # Missing or blank gives 400 MEASURES_REQUIRED (SRS §8.5), not a plain
+    # validation error, and the attempt is audited.
+    measures: Text = None
+
+
+@router.post("/{incident_id}/take")
+async def take(
+    incident_id: uuid.UUID,
+    body: TakeRequest,
+    request: Request,
+    session: SessionDep,
+    user: Annotated[User, Depends(require(Permission.INCIDENT_TAKE))],
+) -> IncidentCard:
+    """T5: the operator takes it into work; the escalation stops."""
+    action = ActionRequest(Action.TAKE_INTO_WORK, body.expected_status)
+    return await _act(incident_id, action, request, session, user)
+
+
+@router.post("/{incident_id}/confirm")
+async def confirm(
+    incident_id: uuid.UUID,
+    body: ConfirmRequest,
+    request: Request,
+    session: SessionDep,
+    user: Annotated[User, Depends(require(Permission.INCIDENT_CONFIRM))],
+) -> IncidentCard:
+    """T6: a real incident."""
+    action = ActionRequest(Action.CONFIRM, body.expected_status, body.note)
+    return await _act(incident_id, action, request, session, user)
+
+
+@router.post("/{incident_id}/reject")
+async def reject(
+    incident_id: uuid.UUID,
+    body: RejectRequest,
+    request: Request,
+    session: SessionDep,
+    user: Annotated[User, Depends(require(Permission.INCIDENT_REJECT))],
+) -> IncidentCard:
+    """T7: a false alarm, with the reason."""
+    action = ActionRequest(Action.REJECT, body.expected_status, body.reason)
+    return await _act(incident_id, action, request, session, user)
+
+
+@router.post("/{incident_id}/close")
+async def close(
+    incident_id: uuid.UUID,
+    body: CloseRequest,
+    request: Request,
+    session: SessionDep,
+    user: Annotated[User, Depends(require(Permission.INCIDENT_CLOSE))],
+) -> IncidentCard:
+    """T8: the Head of Security closes it, with the measures taken."""
+    action = ActionRequest(Action.CLOSE, body.expected_status, body.measures)
+    return await _act(incident_id, action, request, session, user)
+
+
+async def _act(
+    incident_id: uuid.UUID,
+    action: ActionRequest,
+    request: Request,
+    session: SessionDep,
+    user: User,
+) -> IncidentCard:
+    # Read before a rollback, which expires the loaded user.
+    actor_id, actor_role = user.id, user.role
+    request_id = request_id_of(request)
+    try:
+        await incident_actions.perform(
+            session,
+            incident_id,
+            action,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            now=datetime.now(UTC),
+            request_id=request_id,
+        )
+    except ActionFailed as failure:
+        await save_refusal(
+            session,
+            # partial, not a lambda: it captures `failure` now. Python deletes
+            # an `except ... as` name when the block ends.
+            functools.partial(
+                incident_actions.failed_entry,
+                incident_id=incident_id,
+                request=action,
+                failure=failure,
+                actor_id=actor_id,
+                actor_role=actor_role,
+                request_id=request_id,
+            ),
+            what="failed attempt",
+            context=f"incident={incident_id} code={failure.code}",
+        )
+        details = (
+            {"current_status": failure.current.value}
+            if failure.current is not None
+            else None
+        )
+        raise ApiError(failure.status, failure.code, failure.message, details) from None
+    await session.commit()
+    found = await incident_queries.card(session, incident_id)
+    if found is None:  # deleted right after the commit: not in this system
+        raise _not_found()
+    return _card(found, user)

@@ -281,8 +281,23 @@ async def test_card_has_its_parts_and_no_secrets(
     ]
     assert body["severity"] == "MEDIUM"
     assert body["clip"] is None
+    assert body["decision_note"] is None
     assert SECRET_SOURCE not in response.text
     assert "snapshots/secret.jpg" not in response.text
+
+
+async def test_card_shows_the_decision_note(
+    client: AsyncClient, db_session: AsyncSession, headers_for: Headers, make: Make
+) -> None:
+    incident = await make(status=IncidentStatus.FALSE_ALARM)
+    incident.decision_note = "A cat, not a person."
+    await db_session.flush()
+
+    response = await client.get(
+        f"{FEED}/{incident.id}", headers=await headers_for(Role.HEAD_OF_SECURITY)
+    )
+
+    assert response.json()["decision_note"] == "A cat, not a person."
 
 
 @pytest.mark.parametrize(

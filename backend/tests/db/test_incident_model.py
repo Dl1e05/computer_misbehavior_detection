@@ -472,3 +472,17 @@ async def test_incidents_without_an_episode_never_clash(
         [make_fight(camera_id, episode_id=None), make_fight(camera_id, episode_id=None)]
     )
     await db_session.flush()
+
+
+async def test_decision_note_is_optional_free_text(
+    db_session: AsyncSession, camera_id: uuid.UUID
+) -> None:
+    without = make_incident(camera_id)
+    with_note = make_incident(camera_id, decision_note="A cat, not a person.")
+    db_session.add_all([without, with_note])
+    await db_session.flush()
+    await db_session.refresh(without)
+    await db_session.refresh(with_note)
+
+    assert without.decision_note is None
+    assert with_note.decision_note == "A cat, not a person."

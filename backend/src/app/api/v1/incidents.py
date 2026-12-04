@@ -95,6 +95,8 @@ class IncidentCard(IncidentSummary):
     timers: list[TimerOut]
     clip: ClipOut | None
     measures: str | None
+    # Why it was confirmed or rejected, in the operator's words (T6, T7).
+    decision_note: str | None
     in_progress_at: datetime | None
     confirmed_at: datetime | None
     rejected_at: datetime | None
@@ -262,6 +264,7 @@ def _card(found: CardData, user: User) -> IncidentCard:
             else None
         ),
         measures=incident.measures,
+        decision_note=incident.decision_note,
         in_progress_at=incident.in_progress_at,
         confirmed_at=incident.confirmed_at,
         rejected_at=incident.rejected_at,

@@ -110,7 +110,12 @@ class Incident(EntityMixin, Base):
     confidence: Mapped[float | None]
     # Where the fire is; other types have boxes on their participants.
     bbox: Mapped[list[float] | None] = mapped_column(ARRAY(Float))
+    # Measures taken, written at closing (T8, SRS §5.7).
     measures: Mapped[str | None]
+    # The operator's words with a decision: the note on confirming (T6) or
+    # the reason for a false alarm (T7). Free text, so kept here and not in
+    # the audit's reason column, which holds codes and no personal data.
+    decision_note: Mapped[str | None]
     clip_state: Mapped[ClipState] = mapped_column(
         server_default=ClipState.PENDING.value
     )

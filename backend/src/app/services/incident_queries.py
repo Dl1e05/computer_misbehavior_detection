@@ -1,4 +1,4 @@
-"""Reading incidents for the API: the feed (SRS §8.4, BE-FR-20).
+"""Reading incidents for the API: the feed and the card (SRS §8.4).
 
 The feed is sorted by severity (Critical first), then newest first, then by
 id, so two incidents at the same moment still have a fixed order. Pages use
@@ -18,11 +18,12 @@ from typing import Any
 from sqlalchemy import Select, and_, case, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Camera, Incident
+from app.db.models import Camera, Clip, Incident, Participant, Timer, Zone
 from app.domain.incident import (
     SEVERITY_RANK,
     IncidentStatus,
     IncidentType,
+    TimerState,
 )
 
 
@@ -160,3 +161,56 @@ def _decode(cursor: str) -> _Position:
     ):
         raise InvalidCursor("cursor is not valid")
     return position
+
+
+@dataclass(frozen=True)
+class CardData:
+    """Everything the card shows about one incident (BE-FR-21)."""
+
+    incident: Incident
+    camera: Camera
+    zone: Zone | None
+    participants: list[Participant]
+    # Only the timers still running: a fired or cancelled one is history.
+    pending_timers: list[Timer]
+    clip: Clip | None
+
+
+async def card(session: AsyncSession, incident_id: uuid.UUID) -> CardData | None:
+    """The card of this incident, or None if there is no such incident."""
+    found = (
+        await session.execute(
+            select(Incident, Camera)
+            .join(Camera, Camera.id == Incident.camera_id)
+            .where(Incident.id == incident_id)
+        )
+    ).first()
+    if found is None:
+        return None
+    incident, camera = found
+    zone = (
+        await session.get(Zone, incident.zone_id)
+        if incident.zone_id is not None
+        else None
+    )
+    participants = await session.scalars(
+        select(Participant)
+        .where(Participant.incident_id == incident_id)
+        # Stable order for the UI: by run, then by track.
+        .order_by(Participant.run_id, Participant.track_id)
+    )
+    timers = await session.scalars(
+        select(Timer)
+        .where(Timer.incident_id == incident_id, Timer.state == TimerState.PENDING)
+        .order_by(Timer.deadline_at)
+    )
+    # At most one: clips.incident_id is unique (BE-FR-48).
+    clip = await session.scalar(select(Clip).where(Clip.incident_id == incident_id))
+    return CardData(
+        incident=incident,
+        camera=camera,
+        zone=zone,
+        participants=list(participants),
+        pending_timers=list(timers),
+        clip=clip,
+    )

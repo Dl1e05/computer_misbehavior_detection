@@ -23,6 +23,7 @@ from app.domain.state_machine import (
     TransitionResult,
     check_transition,
 )
+from app.services.realtime import MessageType, announce
 
 # The time each status is entered at (SRS §12.2).
 _ENTERED_AT = {
@@ -141,6 +142,7 @@ async def perform(
         )
     )
     await session.flush()
+    await announce(session, MessageType.INCIDENT_UPDATED, incident)
     return incident
 
 

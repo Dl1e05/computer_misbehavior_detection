@@ -13,6 +13,7 @@ from app.db.models import AuditEntry, Escalation, Incident, Timer
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import IncidentStatus, TimerKind, TimerState
 from app.domain.state_machine import Actor, TransitionResult, check_transition
+from app.services.realtime import MessageType, announce
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +106,7 @@ async def _fire_one(
             if allowed is not TransitionResult.ALLOWED:
                 raise ValueError(f"{incident.incident_type} cannot time out")
             incident.status = IncidentStatus.NOT_CONFIRMED
+            await announce(session, MessageType.SUSPICION_RESOLVED, incident)
             session.add(
                 _timer_entry(
                     incident,
@@ -119,6 +121,7 @@ async def _fire_one(
         else:
             # Escalation: no status change, the incident stays NEW (SRS §5.3)
             session.add(Escalation(incident_id=incident.id, level=1, raised_at=now))
+            await announce(session, MessageType.ESCALATION_RAISED, incident)
             session.add(
                 _timer_entry(
                     incident,

@@ -31,6 +31,7 @@ from app.domain.incident import (
 )
 from app.domain.state_machine import Actor, TransitionResult, check_transition
 from app.mqtt.events import MlEvent
+from app.services.realtime import MessageType, announce
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,7 @@ async def create_from_detection(
         ]
     )
     await session.flush()
+    await announce(session, MessageType.INCIDENT_CREATED, incident)
     return incident
 
 
@@ -136,7 +138,7 @@ async def handle_suspicion(
     if fight is None:
         if await _was_alarmed(session, camera.id, event.episode_id):
             raise InvalidTransition("suspicion for a fight that already ended")
-        return await _create_suspected(
+        suspected = await _create_suspected(
             session,
             event,
             camera=camera,
@@ -144,6 +146,8 @@ async def handle_suspicion(
             received_at=received_at,
             timings=timings,
         )
+        await announce(session, MessageType.SUSPICION_CREATED, suspected)
+        return suspected
     if fight.status is IncidentStatus.SUSPECTED:
         # A repeated suspicion changes nothing; the timer keeps its deadline.
         return fight
@@ -170,10 +174,16 @@ async def handle_confirmation(
             received_at=received_at,
             timings=timings,
         )
-    elif fight.status is not IncidentStatus.SUSPECTED:
+        await _confirm(session, fight, event, received_at=received_at, timings=timings)
+        # The screen never saw this suspicion: only the alarm.
+        await announce(session, MessageType.INCIDENT_CREATED, fight)
+        return fight
+    if fight.status is not IncidentStatus.SUSPECTED:
         # Already confirmed: a repeat. Attaching its data comes with 10d.
         return fight
     await _confirm(session, fight, event, received_at=received_at, timings=timings)
+    await announce(session, MessageType.SUSPICION_RESOLVED, fight)
+    await announce(session, MessageType.INCIDENT_CREATED, fight)
     return fight
 
 

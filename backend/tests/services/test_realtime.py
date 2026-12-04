@@ -85,6 +85,12 @@ async def new_incident(session: AsyncSession) -> Incident:
     return incident
 
 
+def about(heard: list[dict[str, Any]], incident: Incident) -> list[dict[str, Any]]:
+    """The messages about this incident only: the channel is shared, so
+    another test committing at the same time must not disturb this one."""
+    return [message for message in heard if message["incident_id"] == str(incident.id)]
+
+
 async def settle() -> None:
     # Notifications travel on another connection; give them a moment.
     await asyncio.sleep(0.2)
@@ -97,11 +103,11 @@ async def test_message_is_delivered_after_commit(
         incident = await new_incident(session)
         await announce(session, MessageType.INCIDENT_CREATED, incident)
         await settle()
-        assert heard == []  # not before the commit
+        assert about(heard, incident) == []  # not before the commit
         await session.commit()
     await settle()
 
-    (message,) = heard
+    (message,) = about(heard, incident)
     assert message["type"] == "incident.created"
     assert message["incident_id"] == str(incident.id)
     assert message["status"] == "NEW"
@@ -120,7 +126,7 @@ async def test_rolled_back_change_is_never_announced(
         await session.rollback()
     await settle()
 
-    assert heard == []
+    assert about(heard, incident) == []
 
 
 async def test_message_carries_no_content(
@@ -133,9 +139,10 @@ async def test_message_carries_no_content(
         await session.commit()
     await settle()
 
-    (message,) = heard
+    (message,) = about(heard, incident)
     assert set(message) == {
         "type",
+        "message_id",
         "incident_id",
         "version",
         "status",
@@ -164,8 +171,27 @@ async def test_delivery_log_has_one_row_per_role(
     assert row.kind is NotificationKind.ESCALATION
     assert row.payload_ref == "escalation.raised"
     assert row.delivered_at is None
-    (message,) = heard
+    (message,) = about(heard, incident)
     assert message["notifications"] == {"HEAD_OF_SECURITY": str(row.id)}
+
+
+async def test_messages_of_one_change_share_the_version_not_the_id(
+    sessions: Sessions, heard: list[dict[str, Any]]
+) -> None:
+    # T3 sends two messages without changing the incident in between. A
+    # client must key "seen already" on message_id: on version alone it
+    # would drop the alarm of a confirmed fight.
+    async with sessions() as session:
+        incident = await new_incident(session)
+        await announce(session, MessageType.SUSPICION_RESOLVED, incident)
+        await announce(session, MessageType.INCIDENT_CREATED, incident)
+        await session.commit()
+    await settle()
+
+    resolved, created = about(heard, incident)
+    assert resolved["version"] == created["version"]
+    assert resolved["message_id"] != created["message_id"]
+    assert created["sound"] is True
 
 
 @pytest.mark.parametrize(

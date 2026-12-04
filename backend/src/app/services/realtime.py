@@ -9,9 +9,19 @@ role may see it (13b).
 
 The payload names the change, never its content: no biometric data, no
 snapshots, no identities (§9.4). The client reads details over REST.
+
+Two fields for the client, with different jobs:
+- message_id: new for every message. The key for "seen this already", e.g.
+  after a reconnect.
+- version: the incident's state. Several messages can carry the same one
+  (T3 sends suspicion.resolved and incident.created; an escalation does not
+  change the incident). So a client ignores a LOWER version, as an older
+  state, never an equal one: dropping equal versions would lose the alarm
+  of a confirmed fight, or an escalation.
 """
 
 import json
+import uuid
 from enum import StrEnum
 
 from sqlalchemy import text
@@ -55,9 +65,16 @@ _NEEDS = {
 }
 
 
+# Worked out once: the permission table does not change while running.
+_AUDIENCE = {
+    message_type: sorted(role for role in Role if has_permission(role, needs))
+    for message_type, needs in _NEEDS.items()
+}
+
+
 def audience(message_type: MessageType) -> list[Role]:
     """The roles that may receive this message, in a fixed order."""
-    return sorted(role for role in Role if has_permission(role, _NEEDS[message_type]))
+    return list(_AUDIENCE[message_type])
 
 
 async def announce(
@@ -80,6 +97,7 @@ async def announce(
     await session.flush()
     payload = {
         "type": message_type.value,
+        "message_id": str(uuid.uuid4()),
         "incident_id": str(incident.id),
         "version": incident.version,
         "status": incident.status.value,

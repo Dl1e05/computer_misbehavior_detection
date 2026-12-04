@@ -1,7 +1,10 @@
 """Reading incidents for the API: feed, card, history, escalations (§8.4).
 
 The feed is sorted by severity (Critical first), then newest first, then by
-id, so two incidents at the same moment still have a fixed order. Pages use
+id, so two incidents at the same moment still have a fixed order. "Newest"
+is the time BE received the event, not the ML clock's occurred_at: BE's
+clock is the authority (SRS §6.1), and a late or skewed event must not push
+a fresh alarm off the first page. Pages use
 a cursor (keyset pagination): "everything after this incident in this
 order", never "skip the first N". With "skip N", an alarm arriving while
 someone scrolls would push one incident onto the next page twice.
@@ -28,7 +31,7 @@ from app.db.models import (
     Timer,
     Zone,
 )
-from app.domain.audit import AuditObjectType
+from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import (
     SEVERITY_RANK,
     IncidentStatus,
@@ -56,9 +59,22 @@ class FeedFilters:
 
 
 @dataclass(frozen=True)
+class CameraRef:
+    """The camera columns the API shows; never the source address (it can
+    hold a password, §8.3) or settings, which are then not even loaded."""
+
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+_CAMERA_COLUMNS = (Camera.id, Camera.code, Camera.name)
+
+
+@dataclass(frozen=True)
 class FeedRow:
     incident: Incident
-    camera: Camera
+    camera: CameraRef
 
 
 @dataclass(frozen=True)
@@ -93,19 +109,24 @@ async def feed(
     found = (
         await session.execute(
             statement.order_by(
-                _RANK, Incident.occurred_at.desc(), Incident.id.desc()
+                _RANK, Incident.created_received_at.desc(), Incident.id.desc()
             ).limit(limit + 1)
         )
     ).all()
-    rows = [FeedRow(incident=incident, camera=camera) for incident, camera in found]
+    rows = [
+        FeedRow(incident=incident, camera=CameraRef(id=id_, code=code, name=name))
+        for incident, id_, code, name in found
+    ]
     if len(rows) <= limit:
         return FeedResult(rows=rows, next_cursor=None)
     rows = rows[:limit]
     return FeedResult(rows=rows, next_cursor=_encode(rows[-1].incident))
 
 
-def _filtered(filters: FeedFilters) -> Select[Incident, Camera]:
-    statement = select(Incident, Camera).join(Camera, Camera.id == Incident.camera_id)
+def _filtered(filters: FeedFilters) -> Select[Incident, uuid.UUID, str, str]:
+    statement = select(Incident, *_CAMERA_COLUMNS).join(
+        Camera, Camera.id == Incident.camera_id
+    )
     if filters.statuses is not None:
         statement = statement.where(Incident.status.in_(filters.statuses))
     if filters.incident_types is not None:
@@ -124,7 +145,7 @@ class _Position:
     """Where a page ended: the sort key of its last incident."""
 
     rank: int
-    occurred_at: datetime
+    received_at: datetime
     id: uuid.UUID
 
 
@@ -132,12 +153,13 @@ def _after(position: _Position) -> Any:
     # "After" in the feed order: a higher rank (less severe); or the same
     # rank and older; or the same rank and moment and a smaller id. Spelled
     # out, because the order mixes ascending and descending.
+    received = Incident.created_received_at
     return or_(
         _RANK > position.rank,
-        and_(_RANK == position.rank, Incident.occurred_at < position.occurred_at),
+        and_(_RANK == position.rank, received < position.received_at),
         and_(
             _RANK == position.rank,
-            Incident.occurred_at == position.occurred_at,
+            received == position.received_at,
             Incident.id < position.id,
         ),
     )
@@ -146,7 +168,7 @@ def _after(position: _Position) -> Any:
 def _encode(incident: Incident) -> str:
     position = {
         "rank": SEVERITY_RANK[incident.severity],
-        "occurred_at": incident.occurred_at.isoformat(),
+        "received_at": incident.created_received_at.isoformat(),
         "id": str(incident.id),
     }
     return base64.urlsafe_b64encode(json.dumps(position).encode()).decode()
@@ -157,19 +179,32 @@ def _decode(cursor: str) -> _Position:
     # that is not exactly what _encode makes is refused, not guessed at.
     try:
         loaded = json.loads(base64.urlsafe_b64decode(cursor.encode()))
-        rank = loaded["rank"]
-        occurred_at = datetime.fromisoformat(loaded["occurred_at"])
-        position = _Position(
-            rank=rank, occurred_at=occurred_at, id=uuid.UUID(loaded["id"])
-        )
-    except (ValueError, TypeError, KeyError, binascii.Error) as error:
+    except (ValueError, binascii.Error) as error:
         raise InvalidCursor("cursor is not valid") from error
+    # Types first: e.g. uuid.UUID(123) fails with AttributeError, not
+    # ValueError, so checking the type up front is simpler than catching
+    # every way a wrong type can fail.
+    if not isinstance(loaded, dict):
+        raise InvalidCursor("cursor is not valid")
+    rank, received, id_ = (
+        loaded.get("rank"),
+        loaded.get("received_at"),
+        loaded.get("id"),
+    )
     if (
         not isinstance(rank, int)
         or isinstance(rank, bool)
         or rank not in SEVERITY_RANK.values()
-        or occurred_at.utcoffset() is None
+        or not isinstance(received, str)
+        or not isinstance(id_, str)
     ):
+        raise InvalidCursor("cursor is not valid")
+    try:
+        received_at = datetime.fromisoformat(received)
+        position = _Position(rank=rank, received_at=received_at, id=uuid.UUID(id_))
+    except ValueError as error:
+        raise InvalidCursor("cursor is not valid") from error
+    if received_at.utcoffset() is None:
         raise InvalidCursor("cursor is not valid")
     return position
 
@@ -179,7 +214,7 @@ class CardData:
     """Everything the card shows about one incident (BE-FR-21)."""
 
     incident: Incident
-    camera: Camera
+    camera: CameraRef
     zone: Zone | None
     participants: list[Participant]
     # Only the timers still running: a fired or cancelled one is history.
@@ -191,14 +226,15 @@ async def card(session: AsyncSession, incident_id: uuid.UUID) -> CardData | None
     """The card of this incident, or None if there is no such incident."""
     found = (
         await session.execute(
-            select(Incident, Camera)
+            select(Incident, *_CAMERA_COLUMNS)
             .join(Camera, Camera.id == Incident.camera_id)
             .where(Incident.id == incident_id)
         )
     ).first()
     if found is None:
         return None
-    incident, camera = found
+    incident, camera_id, code, name = found
+    camera = CameraRef(id=camera_id, code=code, name=name)
     zone = (
         await session.get(Zone, incident.zone_id)
         if incident.zone_id is not None
@@ -257,24 +293,39 @@ async def history(session: AsyncSession, incident_id: uuid.UUID) -> list[StatusC
             AuditEntry.object_type == AuditObjectType.INCIDENT,
             AuditEntry.object_id == str(incident_id),
             AuditEntry.action.in_(_STATUS_ACTIONS),
+            # Only what happened: a refused attempt is audited too (BE-FR-18),
+            # but changed nothing.
+            AuditEntry.result == AuditResult.SUCCESS,
         )
         # id, not time: two changes in one transaction share occurred_at
         # (T1 and T3 of an unannounced fight), the id keeps their order.
         .order_by(AuditEntry.id)
     )
-    return [
-        StatusChange(
-            at=entry.occurred_at,
-            from_status=_status(entry.access_context.get("from_status")),
-            to_status=IncidentStatus(entry.access_context["to_status"]),
-            actor_role=entry.actor_role,
+    changes: list[StatusChange] = []
+    for entry in entries:
+        to_status = _status(entry.access_context.get("to_status"))
+        # An entry without a readable target status is left out rather than
+        # making the whole history fail.
+        if to_status is None:
+            continue
+        changes.append(
+            StatusChange(
+                at=entry.occurred_at,
+                from_status=_status(entry.access_context.get("from_status")),
+                to_status=to_status,
+                actor_role=entry.actor_role,
+            )
         )
-        for entry in entries
-    ]
+    return changes
 
 
 def _status(value: object) -> IncidentStatus | None:
-    return IncidentStatus(value) if isinstance(value, str) else None
+    if not isinstance(value, str):
+        return None
+    try:
+        return IncidentStatus(value)
+    except ValueError:
+        return None
 
 
 async def escalations(

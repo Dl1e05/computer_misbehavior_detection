@@ -392,6 +392,46 @@ async def test_history_lists_status_changes_in_order(
     ]
 
 
+async def test_history_shows_only_what_happened(
+    client: AsyncClient, db_session: AsyncSession, headers_for: Headers, make: Make
+) -> None:
+    # A refused attempt is audited too (BE-FR-18) but changed nothing; a
+    # broken entry is left out instead of failing the whole history.
+    incident = await make(status=IncidentStatus.NEW)
+    refused = status_entry(incident, "NEW", "CLOSED", Role.OPERATOR)
+    refused.result = AuditResult.FAILED
+    no_target = status_entry(incident, "NEW", "IN_PROGRESS", Role.OPERATOR)
+    no_target.access_context = {"from_status": "NEW"}
+    unknown_target = status_entry(incident, "NEW", "IN_PROGRESS", Role.OPERATOR)
+    unknown_target.access_context = {"from_status": "NEW", "to_status": "OPEN"}
+    db_session.add_all(
+        [status_entry(incident, None, "NEW", None), refused, no_target, unknown_target]
+    )
+    await db_session.flush()
+
+    response = await client.get(
+        f"{FEED}/{incident.id}/history", headers=await headers_for(Role.OPERATOR)
+    )
+
+    assert response.status_code == 200
+    assert [entry["to_status"] for entry in response.json()] == ["NEW"]
+
+
+async def test_bad_cursor_error_matches_other_validation_errors(
+    client: AsyncClient, headers_for: Headers
+) -> None:
+    # One shape for every 400 VALIDATION_ERROR, wherever it is found.
+    operator = await headers_for(Role.OPERATOR)
+    from_cursor = await client.get(FEED, headers=operator, params={"cursor": "x"})
+    from_limit = await client.get(FEED, headers=operator, params={"limit": 0})
+
+    cursor_error = from_cursor.json()["error"]
+    limit_error = from_limit.json()["error"]
+    assert cursor_error["message"] == limit_error["message"]
+    assert cursor_error["details"] == {"fields": ["query.cursor"]}
+    assert limit_error["details"] == {"fields": ["query.limit"]}
+
+
 async def test_escalations_are_for_head_of_security(
     client: AsyncClient, db_session: AsyncSession, headers_for: Headers, make: Make
 ) -> None:

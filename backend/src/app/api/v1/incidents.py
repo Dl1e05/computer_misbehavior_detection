@@ -14,9 +14,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import AwareDatetime, BaseModel
 
 from app.api.deps import SessionDep, require
-from app.api.errors import ApiError
+from app.api.errors import ApiError, validation_error
 from app.auth.permissions import Permission
-from app.db.models import Camera, Incident, User
+from app.db.models import Incident, User
 from app.domain.incident import (
     ClipRecordState,
     ClipState,
@@ -28,7 +28,12 @@ from app.domain.incident import (
 )
 from app.domain.state_machine import Action, allowed_actions
 from app.services import incident_queries
-from app.services.incident_queries import CardData, FeedFilters, InvalidCursor
+from app.services.incident_queries import (
+    CameraRef,
+    CardData,
+    FeedFilters,
+    InvalidCursor,
+)
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
@@ -156,12 +161,7 @@ async def feed(
     try:
         page = await incident_queries.feed(session, filters, limit=limit, cursor=cursor)
     except InvalidCursor:
-        raise ApiError(
-            400,
-            "VALIDATION_ERROR",
-            "Request is invalid.",
-            {"fields": ["query.cursor"]},
-        ) from None
+        raise validation_error(["query.cursor"]) from None
     return FeedPage(
         items=[_summary(row.incident, row.camera) for row in page.rows],
         next_cursor=page.next_cursor,
@@ -215,11 +215,11 @@ def _not_found() -> ApiError:
     return ApiError(404, "NOT_FOUND", "Incident not found.")
 
 
-def _summary(incident: Incident, camera: Camera) -> IncidentSummary:
+def _summary(incident: Incident, camera: CameraRef) -> IncidentSummary:
     return IncidentSummary(**_summary_fields(incident, camera))
 
 
-def _summary_fields(incident: Incident, camera: Camera) -> dict[str, object]:
+def _summary_fields(incident: Incident, camera: CameraRef) -> dict[str, object]:
     return {
         "id": incident.id,
         "incident_type": incident.incident_type,

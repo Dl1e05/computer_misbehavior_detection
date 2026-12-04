@@ -32,7 +32,11 @@ def make(
         *,
         status: IncidentStatus = IncidentStatus.NEW,
         camera: uuid.UUID | None = None,
+        received_minutes: float | None = None,
     ) -> Incident:
+        """`minutes`: when it happened (ML clock); received: when BE got it,
+        the same moment unless given."""
+        received = minutes if received_minutes is None else received_minutes
         incident = Incident(
             incident_type=incident_type,
             severity=severity_for(incident_type),
@@ -41,7 +45,7 @@ def make(
             # zone_intrusion needs a zone (database CHECK).
             zone_id=zone_id if incident_type is IncidentType.ZONE_INTRUSION else None,
             occurred_at=T0 + timedelta(minutes=minutes),
-            created_received_at=T0 + timedelta(minutes=minutes),
+            created_received_at=T0 + timedelta(minutes=received),
             model_version="test-model-1",
         )
         db_session.add(incident)
@@ -69,6 +73,40 @@ async def test_critical_first_then_newest(db_session: AsyncSession, make: Make) 
     new_fight = await make(IncidentType.FIGHT, 3)
 
     assert await ids(db_session) == [new_fight.id, old_fire.id, fall.id, zone.id]
+
+
+async def test_newest_means_received_last_not_happened_last(
+    db_session: AsyncSession, make: Make
+) -> None:
+    # A fire whose camera clock is 10 minutes behind: it happened "earlier"
+    # by its own clock but arrived last. It is the newest alarm (SRS §6.1).
+    on_time = await make(IncidentType.FIRE, 5)
+    late = await make(IncidentType.FIRE, -5, received_minutes=6)
+
+    assert await ids(db_session) == [late.id, on_time.id]
+
+
+async def test_time_filter_uses_when_it_happened(
+    db_session: AsyncSession, make: Make
+) -> None:
+    # "Incidents between 9:00 and 9:10" means when they happened, whenever
+    # they arrived. Each one is on the other side of the window by its
+    # received time, so both ends of the range are checked.
+    happened_inside = await make(IncidentType.FALL, 5, received_minutes=-30)
+    await make(IncidentType.FALL, 30, received_minutes=5)
+
+    window = FeedFilters(occurred_from=T0, occurred_to=T0 + timedelta(minutes=10))
+    assert await ids(db_session, window) == [happened_inside.id]
+
+
+async def test_feed_loads_no_camera_secrets(
+    db_session: AsyncSession, make: Make
+) -> None:
+    # The source address can hold a password (§8.3): not even loaded.
+    await make(IncidentType.FALL, 1)
+    (row,) = (await feed(db_session, ALL, limit=10)).rows
+    assert not hasattr(row.camera, "source_ref")
+    assert not hasattr(row.camera, "access_settings")
 
 
 async def test_same_moment_still_has_a_fixed_order(
@@ -244,7 +282,14 @@ def encoded(value: object) -> str:
     return base64.urlsafe_b64encode(json.dumps(value).encode()).decode()
 
 
-GOOD = {"rank": 1, "occurred_at": T0.isoformat(), "id": str(uuid.uuid4())}
+GOOD = {"rank": 1, "received_at": T0.isoformat(), "id": str(uuid.uuid4())}
+
+
+async def test_well_formed_cursor_is_accepted(db_session: AsyncSession) -> None:
+    # The bad cursors below are GOOD with one thing changed: GOOD itself
+    # must pass, or they would all fail for the same wrong reason.
+    result = await feed(db_session, ALL, limit=2, cursor=encoded(GOOD))
+    assert result.rows == []
 
 
 @pytest.mark.parametrize(
@@ -257,11 +302,16 @@ GOOD = {"rank": 1, "occurred_at": T0.isoformat(), "id": str(uuid.uuid4())}
         pytest.param(encoded(GOOD | {"rank": 7}), id="unknown severity"),
         pytest.param(encoded(GOOD | {"rank": True}), id="bool as rank"),
         pytest.param(encoded(GOOD | {"rank": "1"}), id="text as rank"),
-        pytest.param(encoded(GOOD | {"occurred_at": "yesterday"}), id="bad time"),
+        pytest.param(encoded(GOOD | {"received_at": "yesterday"}), id="bad time"),
         pytest.param(
-            encoded(GOOD | {"occurred_at": "2026-12-01T09:00:00"}), id="no time zone"
+            encoded(GOOD | {"received_at": "2026-12-01T09:00:00"}), id="no time zone"
         ),
+        pytest.param(encoded(GOOD | {"received_at": 1733043600}), id="time as number"),
         pytest.param(encoded(GOOD | {"id": "x"}), id="bad id"),
+        # uuid.UUID(123) fails with AttributeError, not ValueError: a 500
+        # before the fix.
+        pytest.param(encoded(GOOD | {"id": 123}), id="id as number"),
+        pytest.param(encoded(GOOD | {"id": ["x"]}), id="id as list"),
     ],
 )
 async def test_bad_cursor_is_refused(db_session: AsyncSession, cursor: str) -> None:

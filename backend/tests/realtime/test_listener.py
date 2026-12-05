@@ -19,23 +19,15 @@ from app.db.models import Camera, Incident, Notification
 from app.db.session import build_engine, create_session_factory
 from app.domain.camera import CameraSourceType
 from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
+from app.realtime import listener as listener_module
 from app.realtime.hub import Client, Hub
 from app.realtime.listener import Listener, listen_dsn
-from app.services.realtime import MessageType, announce
+from app.services.realtime import MessageType, announce, announce_logout
 
 DELIVERED_AT = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
 TIMEOUT = 10.0
+SESSION = "hash-of-the-operator-session"
 Sessions = async_sessionmaker[AsyncSession]
-
-
-class FakeSender:
-    def __init__(self) -> None:
-        self.sent: list[dict[str, Any]] = []
-        self.arrived = asyncio.Event()
-
-    async def send_json(self, data: Any) -> None:
-        self.sent.append(data)
-        self.arrived.set()
 
 
 @pytest.fixture
@@ -58,11 +50,11 @@ async def sessions(migrated_db: Settings) -> AsyncIterator[Sessions]:
 @pytest.fixture
 async def operator(
     sessions: Sessions, migrated_db: Settings
-) -> AsyncIterator[tuple[FakeSender, Listener]]:
+) -> AsyncIterator[tuple[Client, Listener]]:
     """A running listener with one connected Operator client."""
     hub = Hub()
-    sender = FakeSender()
-    hub.add(Client(sender=sender, user_id=uuid.uuid4(), role=Role.OPERATOR))
+    client = Client(user_id=uuid.uuid4(), role=Role.OPERATOR, session=SESSION)
+    hub.add(client)
     listener = Listener(
         hub, listen_dsn(migrated_db), sessions, clock=lambda: DELIVERED_AT
     )
@@ -70,7 +62,7 @@ async def operator(
     try:
         async with asyncio.timeout(TIMEOUT):
             await listener.connected.wait()
-        yield sender, listener
+        yield client, listener
     finally:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
@@ -111,20 +103,44 @@ async def change(
         return incident
 
 
-async def arrival(sender: FakeSender) -> dict[str, Any]:
+async def arrival(client: Client) -> dict[str, Any]:
+    """The next message queued for the client."""
     async with asyncio.timeout(TIMEOUT):
-        await sender.arrived.wait()
-    sender.arrived.clear()
-    return sender.sent[-1]
+        return await client.outbox.get()
+
+
+async def kill_listener_connection(settings: Settings) -> None:
+    """What the listener sees when the database restarts."""
+    owner = create_async_engine(settings.migration_database_url)
+    try:
+        async with owner.begin() as connection:
+            killed = await connection.scalar(
+                text(
+                    "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
+                    "WHERE query LIKE 'LISTEN%'"
+                )
+            )
+    finally:
+        await owner.dispose()
+    assert killed == 1
+
+
+async def reconnected(listener: Listener, before: int) -> None:
+    # A counter, not `connected` being cleared: the reconnect can be quicker
+    # than any check for the short moment in between.
+    async with asyncio.timeout(TIMEOUT):
+        while listener.connections == before:  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+        await listener.connected.wait()
 
 
 async def test_committed_change_reaches_the_client(
-    sessions: Sessions, operator: tuple[FakeSender, Listener]
+    sessions: Sessions, operator: tuple[Client, Listener]
 ) -> None:
-    sender, _ = operator
+    client, _ = operator
     incident = await change(sessions)
 
-    message = await arrival(sender)
+    message = await arrival(client)
 
     assert message["type"] == "incident.created"
     assert message["payload"]["incident_id"] == str(incident.id)
@@ -132,12 +148,12 @@ async def test_committed_change_reaches_the_client(
 
 
 async def test_delivery_is_logged_for_the_roles_reached(
-    sessions: Sessions, operator: tuple[FakeSender, Listener]
+    sessions: Sessions, operator: tuple[Client, Listener]
 ) -> None:
     # Only an Operator is connected: the Head of Security's row stays open.
-    sender, _ = operator
+    client, _ = operator
     await change(sessions)
-    await arrival(sender)
+    await arrival(client)
 
     async def logged() -> dict[Role, datetime | None]:
         async with sessions() as session:
@@ -154,60 +170,104 @@ async def test_delivery_is_logged_for_the_roles_reached(
 
 
 async def test_rolled_back_change_never_arrives(
-    sessions: Sessions, operator: tuple[FakeSender, Listener]
+    sessions: Sessions, operator: tuple[Client, Listener]
 ) -> None:
-    sender, _ = operator
+    client, _ = operator
     await change(sessions, commit=False)
     committed = await change(sessions)
 
     # The committed one arrives; the rolled-back one, sent first, never.
-    message = await arrival(sender)
+    message = await arrival(client)
     assert message["payload"]["incident_id"] == str(committed.id)
-    assert len(sender.sent) == 1
+    assert client.outbox.empty()
 
 
 async def test_message_not_understood_is_skipped(
-    sessions: Sessions, operator: tuple[FakeSender, Listener]
+    sessions: Sessions, operator: tuple[Client, Listener]
 ) -> None:
-    sender, _ = operator
+    client, _ = operator
     async with sessions() as session:
         await session.execute(text("SELECT pg_notify('realtime', 'not json')"))
         await session.execute(text("SELECT pg_notify('realtime', '[1, 2]')"))
         await session.commit()
     incident = await change(sessions)
 
-    message = await arrival(sender)
+    message = await arrival(client)
     assert message["payload"]["incident_id"] == str(incident.id)
 
 
-async def test_listener_comes_back_after_its_connection_is_killed(
+async def test_listener_comes_back_and_tells_clients_to_resync(
     sessions: Sessions,
-    operator: tuple[FakeSender, Listener],
+    operator: tuple[Client, Listener],
     migrated_db: Settings,
 ) -> None:
-    # A database restart, as seen by the listener.
-    sender, listener = operator
+    # Changes committed while it was away were not heard: clients refetch.
+    client, listener = operator
     before = listener.connections
-    owner = create_async_engine(migrated_db.migration_database_url)
-    try:
-        async with owner.begin() as connection:
-            killed = await connection.scalar(
-                text(
-                    "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
-                    "WHERE query LIKE 'LISTEN%'"
-                )
-            )
-    finally:
-        await owner.dispose()
-    assert killed == 1
 
-    # A counter, not `connected` being cleared: the reconnect can be quicker
-    # than any check for the short moment in between.
-    async with asyncio.timeout(TIMEOUT):
-        while listener.connections == before:  # noqa: ASYNC110
-            await asyncio.sleep(0.01)
-        await listener.connected.wait()
+    await kill_listener_connection(migrated_db)
+    await reconnected(listener, before)
     incident = await change(sessions)
 
-    message = await arrival(sender)
+    resync = await arrival(client)
+    assert resync["type"] == "resync"
+    assert resync["sequence"] == 1
+    message = await arrival(client)
     assert message["payload"]["incident_id"] == str(incident.id)
+    assert message["sequence"] == 2
+
+
+async def test_logout_closes_that_session_at_once(
+    sessions: Sessions, operator: tuple[Client, Listener]
+) -> None:
+    client, _ = operator
+    async with sessions() as session:
+        await announce_logout(session, "another-session")
+        await announce_logout(session, SESSION)
+        await session.commit()
+
+    async with asyncio.timeout(TIMEOUT):
+        await client.closing.wait()
+    assert client.close_code == 4401
+
+
+async def test_logout_rolled_back_closes_nothing(
+    sessions: Sessions, operator: tuple[Client, Listener]
+) -> None:
+    client, _ = operator
+    async with sessions() as session:
+        await announce_logout(session, SESSION)
+        await session.rollback()
+    await change(sessions)
+
+    await arrival(client)
+    assert client.close_code is None
+
+
+async def test_listener_survives_a_bug(
+    sessions: Sessions,
+    operator: tuple[Client, Listener],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A dead listener would end every alarm: a bug is logged, it goes on.
+    client, listener = operator
+    monkeypatch.setattr(listener_module, "FIRST_DELAY", 0.01)
+    before = listener.connections
+    real = listener.handle
+    calls = 0
+
+    async def broken_once(payload: str) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("a bug")
+        await real(payload)
+
+    monkeypatch.setattr(listener, "handle", broken_once)
+    await change(sessions)  # hits the bug
+    await reconnected(listener, before)
+    incident = await change(sessions)
+
+    messages = [await arrival(client), await arrival(client)]
+    assert [m["type"] for m in messages] == ["resync", "incident.created"]
+    assert messages[1]["payload"]["incident_id"] == str(incident.id)

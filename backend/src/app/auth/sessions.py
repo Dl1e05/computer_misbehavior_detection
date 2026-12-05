@@ -23,6 +23,7 @@ from app.auth.passwords import hash_password, verify_password
 from app.config import Settings
 from app.db.models import AuditEntry, AuthSession, User
 from app.domain.audit import AuditObjectType, AuditResult, audit_context
+from app.services.realtime import announce_logout
 
 # The longest login accepted anywhere (API body, create_user).
 MAX_LOGIN_LENGTH = 128
@@ -238,6 +239,8 @@ async def logout(
     auth_session.revoked_at = now
     session.add(_user_entry(user, action="auth.logout", request_id=request_id))
     await session.flush()
+    # Its realtime sockets close at once, not at the next heartbeat.
+    await announce_logout(session, auth_session.token_hash)
     return True
 
 

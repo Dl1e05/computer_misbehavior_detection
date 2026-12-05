@@ -117,3 +117,24 @@ async def announce(
         text("SELECT pg_notify(:channel, :payload)"),
         {"channel": CHANNEL, "payload": json.dumps(payload)},
     )
+
+
+# Not an incident message: it tells every API process to close the sockets
+# of a login that has ended. It carries the stored HMAC of the token, never
+# the token itself.
+SESSION_REVOKED = "session.revoked"
+
+
+async def announce_logout(session: AsyncSession, session_hash: str) -> None:
+    """Closes that login's realtime sockets at once, once the logout commits.
+
+    A disabled account or a changed role is noticed by the next heartbeat
+    (up to 30 s); an endpoint that changes them must announce here too.
+    """
+    await session.execute(
+        text("SELECT pg_notify(:channel, :payload)"),
+        {
+            "channel": CHANNEL,
+            "payload": json.dumps({"type": SESSION_REVOKED, "session": session_hash}),
+        },
+    )

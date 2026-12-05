@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -40,8 +39,8 @@ def create_app() -> FastAPI:
         finally:
             if listening is not None:
                 listening.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await listening
+                # Whatever the task ended with, the engine is still closed.
+                await asyncio.gather(listening, return_exceptions=True)
             await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)

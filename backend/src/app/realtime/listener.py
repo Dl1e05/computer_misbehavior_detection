@@ -2,11 +2,15 @@
 
 One asyncpg connection LISTENs on the realtime channel (SQLAlchemy has no
 API for LISTEN). Messages arrive only for committed changes. After a lost
-connection the listener reconnects with backoff; messages announced in the
-gap are not replayed, as the SRS expects (§9.5): clients refetch.
+connection the listener reconnects; changes committed in the gap were not
+heard, so every client is told to resync (refetch, §9.5).
+
+It never stops on its own: an unexpected error is logged and it starts
+again, since a dead listener would end every alarm on every screen.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import uuid
@@ -23,7 +27,7 @@ from app.db.errors import describe
 from app.db.models import Notification
 from app.domain.incident import Role
 from app.realtime.hub import Hub
-from app.services.realtime import CHANNEL
+from app.services.realtime import CHANNEL, SESSION_REVOKED
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +36,19 @@ MAX_DELAY = 30.0
 # A connection that died without a word (network) is noticed by a check
 # this often, when nothing else arrives.
 CHECK_EVERY = 30.0
+# The longest a connect, the check or a close may take: without it a
+# silently dead connection blocks until the TCP retry timeout (~15 minutes).
+CHECK_TIMEOUT = 5.0
 
 
 def listen_dsn(settings: Settings) -> str:
     """The app's database login, as asyncpg wants it (no SQLAlchemy driver)."""
     url = settings.database_url.set(drivername="postgresql")
     return url.render_as_string(hide_password=False)
+
+
+class _Lost(Exception):
+    """The listening connection was closed."""
 
 
 class Listener:
@@ -64,24 +75,31 @@ class Listener:
         """Listens until cancelled, reconnecting after every failure."""
         delay = FIRST_DELAY
         while True:
+            before = self.connections
             try:
                 await self._listen()
-                delay = FIRST_DELAY
-            except (OSError, asyncpg.PostgresError, asyncpg.InterfaceError) as error:
-                logger.warning(
-                    "realtime listener lost the database (%s), retry in %.0fs",
-                    describe(error),
-                    delay,
-                )
-                await asyncio.sleep(delay)
-                delay = min(delay * 2, MAX_DELAY)
             except _Lost:
-                # Reconnect at once: it was working until now.
                 logger.warning("realtime listener connection closed, reconnecting")
+            except (
+                OSError,
+                TimeoutError,
+                asyncpg.PostgresError,
+                asyncpg.InterfaceError,
+            ) as error:
+                logger.warning(
+                    "realtime listener lost the database (%s)", describe(error)
+                )
+            except Exception:
+                # A bug: logged with its traceback, and listening goes on.
+                logger.exception("realtime listener failed, restarting")
+            if self.connections > before:
+                # It had been connected: a new problem, so start again quickly.
                 delay = FIRST_DELAY
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, MAX_DELAY)
 
     async def _listen(self) -> None:
-        connection = await asyncpg.connect(self._dsn)
+        connection = await asyncpg.connect(self._dsn, timeout=CHECK_TIMEOUT)
         queue: asyncio.Queue[str] = asyncio.Queue()
         closed = asyncio.Event()
         try:
@@ -92,13 +110,16 @@ class Listener:
             logger.info("realtime listener connected")
             self.connections += 1
             self.connected.set()
+            if self.connections > 1:
+                # Changes committed while it was away were not heard.
+                self._hub.resync(now=self._clock())
             while True:
                 payload = await self._next(queue, closed, connection)
                 await self.handle(payload)
         finally:
             self.connected.clear()
-            if not connection.is_closed():
-                await connection.close()
+            with contextlib.suppress(Exception):
+                await connection.close(timeout=CHECK_TIMEOUT)
 
     async def _next(
         self,
@@ -127,10 +148,10 @@ class Listener:
             if gone in done:
                 raise _Lost
             # Quiet for a while: make sure the connection is still alive.
-            await connection.execute("SELECT 1")
+            await connection.execute("SELECT 1", timeout=CHECK_TIMEOUT)
 
     async def handle(self, payload: str) -> None:
-        """Delivers one announced change and logs who it reached."""
+        """Passes one announced message on, and logs who it reached."""
         try:
             announced = json.loads(payload)
             if not isinstance(announced, dict):
@@ -138,8 +159,12 @@ class Listener:
         except ValueError:
             logger.warning("realtime message is not JSON, skipped")
             return
+        if announced.get("type") == SESSION_REVOKED:
+            if isinstance(announced.get("session"), str):
+                self._hub.revoke(announced["session"])
+            return
         now = self._clock()
-        reached = await self._hub.deliver(announced, now=now)
+        reached = self._hub.deliver(announced, now=now)
         await self._mark_delivered(announced, reached, now)
 
     async def _mark_delivered(
@@ -159,12 +184,8 @@ class Listener:
                 )
                 await session.commit()
         except Exception as error:
-            # The message reached the clients; only the log entry is missing.
+            # The message is on its way; only the log entry is missing.
             logger.error("delivery not logged (%s)", describe(error))
-
-
-class _Lost(Exception):
-    """The listening connection was closed."""
 
 
 def _notification_ids(announced: dict[str, Any], reached: set[Role]) -> list[uuid.UUID]:

@@ -5,6 +5,7 @@ thread of its own; `client.portal` runs async database work inside it.
 """
 
 import asyncio
+import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -15,6 +16,7 @@ import pytest
 from anyio.from_thread import BlockingPortal
 from fastapi import FastAPI
 from sqlalchemy import text, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.testclient import TestClient, WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
@@ -27,6 +29,7 @@ from app.db.models import Camera, Incident, User
 from app.domain.camera import CameraSourceType
 from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
 from app.main import create_app
+from app.realtime.hub import Client
 from app.services.realtime import MessageType, announce
 
 PASSWORD = "correct-horse-battery"
@@ -262,15 +265,22 @@ def test_answering_client_stays(client: TestClient) -> None:
             socket.send_json({"type": "pong"})
 
 
-def test_logout_ends_the_socket(client: TestClient) -> None:
+def test_logout_ends_the_socket_at_once(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No heartbeat during the test: only the logout announcement can close it.
+    monkeypatch.setattr(realtime_api, "HEARTBEAT_EVERY", 60)
     token = token_for(client, Role.OPERATOR)
     with client.websocket_connect(URL) as socket:
         socket.send_json({"type": "auth", "token": token})
         socket.receive_json()  # ready
 
+        started = time.monotonic()
         client.post("/api/v1/auth/logout", headers={"Authorization": f"Bearer {token}"})
 
         assert closed_with(socket) == 4401
+        # At once: not by the heartbeat a minute later.
+        assert time.monotonic() - started < 5
 
 
 def test_disabled_user_is_disconnected(client: TestClient) -> None:
@@ -316,3 +326,98 @@ def test_client_messages_that_are_not_json_are_ignored(client: TestClient) -> No
         incident_id = change(client, MessageType.INCIDENT_CREATED)
 
         assert next_message(socket)["payload"]["incident_id"] == incident_id
+
+
+def test_failure_inside_a_connection_closes_it_with_1011(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Logged and closed with a code, never lost as "exception never retrieved".
+    async def broken(*_: Any) -> None:
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(realtime_api, "_read", broken)
+    token = token_for(client, Role.OPERATOR)
+    with client.websocket_connect(URL) as socket:
+        socket.send_json({"type": "auth", "token": token})
+        # It may close even before "ready" is out: read whatever comes.
+        assert closed_with(socket) == 1011
+
+
+# The writer and the heartbeat alone: a slow browser or a database outage
+# cannot be made through the test client.
+
+
+class StuckSocket:
+    """A socket whose sends never finish, or fail."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        self._fail = fail
+
+    async def send_json(self, data: Any) -> None:
+        if self._fail:
+            raise RuntimeError("Cannot call send once a close message has been sent")
+        await asyncio.sleep(3600)
+
+
+def a_client() -> Client:
+    return Client(user_id=uuid.uuid4(), role=Role.OPERATOR, session="hash")
+
+
+async def test_too_slow_client_is_closed_not_left_behind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(realtime_api, "SEND_TIMEOUT", 0.05)
+    client = a_client()
+    client.push({"type": "ping"})
+
+    async with asyncio.timeout(2):
+        await realtime_api._write(StuckSocket(), client)  # type: ignore[arg-type]
+    assert client.close_code == 4429
+
+
+async def test_writer_stops_quietly_when_the_client_has_gone() -> None:
+    client = a_client()
+    client.push({"type": "ping"})
+
+    async with asyncio.timeout(2):
+        await realtime_api._write(StuckSocket(fail=True), client)  # type: ignore[arg-type]
+    assert client.close_code is None
+
+
+async def test_writer_stops_when_asked_to_close() -> None:
+    client = a_client()
+    client.close(4401)
+
+    async with asyncio.timeout(2):
+        await realtime_api._write(StuckSocket(), client)  # type: ignore[arg-type]
+
+
+async def test_database_outage_skips_one_login_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A short outage must not disconnect every operator.
+    monkeypatch.setattr(realtime_api, "HEARTBEAT_EVERY", 0.01)
+    checks = 0
+
+    async def flaky(*_: Any) -> tuple[uuid.UUID, Role]:
+        nonlocal checks
+        checks += 1
+        if checks == 1:
+            raise OperationalError("SELECT", {}, ConnectionResetError())
+        return uuid.uuid4(), Role.HEAD_OF_SECURITY
+
+    monkeypatch.setattr(realtime_api, "_user", flaky)
+    client = a_client()
+    pongs = realtime_api._Pongs()
+    beating = asyncio.create_task(
+        realtime_api._heartbeat(client, None, "token", pongs)  # type: ignore[arg-type]
+    )
+    try:
+        async with asyncio.timeout(2):
+            assert await client.outbox.get() == {"type": "ping"}  # check skipped
+            pongs.unanswered = 0
+            assert await client.outbox.get() == {"type": "ping"}  # checked
+    finally:
+        beating.cancel()
+    assert client.close_code is None
+    assert client.role is Role.HEAD_OF_SECURITY

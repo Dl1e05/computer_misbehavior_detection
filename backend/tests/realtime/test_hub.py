@@ -1,6 +1,9 @@
-"""The hub: who gets which message, and what it looks like (SRS §9)."""
+"""The hub: who gets which message, and what it looks like (SRS §9).
 
-import asyncio
+The hub only queues; each connection's writer sends (tested end to end in
+test_websocket.py). So here every check reads the clients' queues.
+"""
+
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -12,22 +15,6 @@ from app.realtime import hub as hub_module
 from app.realtime.hub import PAYLOAD_FIELDS, Client, Hub
 
 NOW = datetime(2026, 12, 5, 9, 0, 0, 123000, tzinfo=UTC)
-
-
-class FakeSender:
-    """Records what it was sent; can be made to fail or hang."""
-
-    def __init__(self, *, fail: bool = False, hang: bool = False) -> None:
-        self.sent: list[dict[str, Any]] = []
-        self._fail = fail
-        self._hang = hang
-
-    async def send_json(self, data: Any) -> None:
-        if self._fail:
-            raise ConnectionResetError
-        if self._hang:
-            await asyncio.sleep(3600)
-        self.sent.append(data)
 
 
 def announced(message_type: str = "incident.created", **changes: Any) -> dict[str, Any]:
@@ -46,10 +33,20 @@ def announced(message_type: str = "incident.created", **changes: Any) -> dict[st
     } | changes
 
 
-def connect(hub: Hub, role: Role, sender: FakeSender | None = None) -> FakeSender:
-    sender = sender or FakeSender()
-    hub.add(Client(sender=sender, user_id=uuid.uuid4(), role=role))
-    return sender
+def connect(hub: Hub, role: Role, session: str = "") -> Client:
+    client = Client(
+        user_id=uuid.uuid4(), role=role, session=session or uuid.uuid4().hex
+    )
+    hub.add(client)
+    return client
+
+
+def queued(client: Client) -> list[dict[str, Any]]:
+    """Everything waiting in the client's queue (and empties it)."""
+    messages = []
+    while not client.outbox.empty():
+        messages.append(client.outbox.get_nowait())
+    return messages
 
 
 @pytest.fixture
@@ -69,32 +66,32 @@ def hub() -> Hub:
         ("escalation.raised", {Role.HEAD_OF_SECURITY}),
     ],
 )
-async def test_each_role_gets_only_what_it_may_see(
+def test_each_role_gets_only_what_it_may_see(
     hub: Hub, message_type: str, receivers: set[Role]
 ) -> None:
-    senders = {role: connect(hub, role) for role in Role}
+    clients = {role: connect(hub, role) for role in Role}
 
-    reached = await hub.deliver(announced(message_type), now=NOW)
+    reached = hub.deliver(announced(message_type), now=NOW)
 
     assert reached == receivers
-    got = {role for role, sender in senders.items() if sender.sent}
+    got = {role for role, client in clients.items() if queued(client)}
     assert got == receivers
     # Never anything about incidents for the Administrator.
-    assert senders[Role.ADMINISTRATOR].sent == []
+    assert queued(clients[Role.ADMINISTRATOR]) == []
 
 
 # What it looks like (§9.2)
 
 
-async def test_message_is_built_from_an_allow_list(hub: Hub) -> None:
+def test_message_is_built_from_an_allow_list(hub: Hub) -> None:
     # The announced payload also holds every role's delivery-log ids: an
     # operator must not see the Head of Security's.
-    sender = connect(hub, Role.OPERATOR)
+    client = connect(hub, Role.OPERATOR)
     message = announced(secret="must not travel")
 
-    await hub.deliver(message, now=NOW)
+    hub.deliver(message, now=NOW)
 
-    (envelope,) = sender.sent
+    (envelope,) = queued(client)
     assert set(envelope) == {
         "type",
         "schema_version",
@@ -106,69 +103,94 @@ async def test_message_is_built_from_an_allow_list(hub: Hub) -> None:
     assert envelope["schema_version"] == "1.0"
     assert envelope["server_time"] == "2026-12-05T09:00:00.123000Z"
     assert envelope["payload"] == {name: message[name] for name in PAYLOAD_FIELDS}
-    assert "notifications" not in envelope["payload"]
-    assert "secret" not in envelope["payload"]
 
 
-async def test_sequence_counts_per_connection(hub: Hub) -> None:
+def test_sequence_counts_per_connection(hub: Hub) -> None:
     # A gap tells the client it missed something and should refetch (§9.5).
     operator = connect(hub, Role.OPERATOR)
     head = connect(hub, Role.HEAD_OF_SECURITY)
 
-    await hub.deliver(announced("incident.created"), now=NOW)
-    await hub.deliver(announced("escalation.raised"), now=NOW)  # HOS only
-    await hub.deliver(announced("incident.updated"), now=NOW)
+    hub.deliver(announced("incident.created"), now=NOW)
+    hub.deliver(announced("escalation.raised"), now=NOW)  # HOS only
+    hub.deliver(announced("incident.updated"), now=NOW)
 
-    assert [m["sequence"] for m in operator.sent] == [1, 2]
-    assert [m["sequence"] for m in head.sent] == [1, 2, 3]
-
-
-# Broken clients
+    assert [m["sequence"] for m in queued(operator)] == [1, 2]
+    assert [m["sequence"] for m in queued(head)] == [1, 2, 3]
 
 
-async def test_failing_client_is_dropped_and_others_still_get_it(hub: Hub) -> None:
-    broken = connect(hub, Role.OPERATOR, FakeSender(fail=True))
-    healthy = connect(hub, Role.OPERATOR)
-
-    reached = await hub.deliver(announced(), now=NOW)
-
-    assert reached == {Role.OPERATOR}
-    assert len(healthy.sent) == 1
-    assert [c.sender for c in hub.clients] == [healthy]
-    del broken
+# Clients that cannot keep up
 
 
-async def test_slow_client_cannot_hold_up_the_others(
+def test_full_queue_closes_that_client_only(
     hub: Hub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(hub_module, "SEND_TIMEOUT", 0.05)
-    connect(hub, Role.OPERATOR, FakeSender(hang=True))
-    healthy = connect(hub, Role.HEAD_OF_SECURITY)
+    monkeypatch.setattr(hub_module, "QUEUE_SIZE", 2)
+    slow = connect(hub, Role.OPERATOR)
+    fast = connect(hub, Role.HEAD_OF_SECURITY)
 
-    async with asyncio.timeout(2):
-        reached = await hub.deliver(announced(), now=NOW)
+    for _ in range(2):
+        hub.deliver(announced(), now=NOW)
+        queued(fast)  # its writer keeps up
+    # The third does not fit: the slow one is closed, never left behind.
+    reached = hub.deliver(announced(), now=NOW)
 
     assert reached == {Role.HEAD_OF_SECURITY}
-    assert len(healthy.sent) == 1
-    assert len(hub.clients) == 1
+    assert slow.close_code == 4429
+    assert len(queued(fast)) == 1
+    assert fast.close_code is None
 
 
-async def test_role_reached_only_if_some_client_got_it(hub: Hub) -> None:
-    # For the delivery log: a role whose every client failed was not reached.
-    connect(hub, Role.OPERATOR, FakeSender(fail=True))
-    connect(hub, Role.HEAD_OF_SECURITY)
+def test_closing_client_gets_nothing_more(hub: Hub) -> None:
+    client = connect(hub, Role.OPERATOR)
+    client.close(4401)
 
-    assert await hub.deliver(announced(), now=NOW) == {Role.HEAD_OF_SECURITY}
+    assert hub.deliver(announced(), now=NOW) == set()
+    assert queued(client) == []
 
 
-async def test_role_change_takes_effect(hub: Hub) -> None:
-    # The heartbeat re-reads the user and updates the role (step 3).
-    sender = connect(hub, Role.OPERATOR)
-    (client,) = hub.clients
+def test_role_change_takes_effect(hub: Hub) -> None:
+    # The heartbeat re-reads the user and updates the role.
+    client = connect(hub, Role.OPERATOR)
     client.role = Role.ADMINISTRATOR
 
-    assert await hub.deliver(announced(), now=NOW) == set()
-    assert sender.sent == []
+    assert hub.deliver(announced(), now=NOW) == set()
+    assert queued(client) == []
+
+
+# Resync and logout
+
+
+def test_resync_reaches_every_client_in_sequence(hub: Hub) -> None:
+    # After a listener reconnect, even the Administrator: it refetches too.
+    operator = connect(hub, Role.OPERATOR)
+    admin = connect(hub, Role.ADMINISTRATOR)
+    hub.deliver(announced(), now=NOW)
+
+    hub.resync(now=NOW)
+
+    assert [(m["type"], m["sequence"]) for m in queued(operator)] == [
+        ("incident.created", 1),
+        ("resync", 2),
+    ]
+    assert queued(admin) == [
+        {
+            "type": "resync",
+            "schema_version": "1.0",
+            "sequence": 1,
+            "server_time": "2026-12-05T09:00:00.123000Z",
+        }
+    ]
+
+
+def test_logout_closes_only_that_session(hub: Hub) -> None:
+    # The same user on two devices: only the one that logged out closes.
+    phone = connect(hub, Role.OPERATOR, session="hash-phone")
+    desk = connect(hub, Role.OPERATOR, session="hash-desk")
+
+    hub.revoke("hash-phone")
+
+    assert phone.close_code == 4401
+    assert desk.close_code is None
 
 
 # Messages it does not understand
@@ -182,11 +204,9 @@ async def test_role_change_takes_effect(hub: Hub) -> None:
         pytest.param({}, id="empty"),
     ],
 )
-async def test_message_not_understood_is_skipped(
-    hub: Hub, message: dict[str, Any]
-) -> None:
-    sender = connect(hub, Role.OPERATOR)
+def test_message_not_understood_is_skipped(hub: Hub, message: dict[str, Any]) -> None:
+    client = connect(hub, Role.OPERATOR)
 
-    assert await hub.deliver(message, now=NOW) == set()
-    assert sender.sent == []
-    assert len(hub.clients) == 1
+    assert hub.deliver(message, now=NOW) == set()
+    assert queued(client) == []
+    assert client.close_code is None

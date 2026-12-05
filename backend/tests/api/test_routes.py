@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI
 from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute, iter_route_contexts
+from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts
 
 from app.api.deps import CurrentUser, RequirePermission, require
 from app.auth.permissions import Permission
@@ -73,6 +73,24 @@ def test_every_api_route_has_a_permission_check() -> None:
 def test_the_lists_name_only_routes_that_exist() -> None:
     # A renamed route must not leave a stale entry open in these lists.
     assert PUBLIC | ANY_USER <= set(routes(create_app()))
+
+
+# WebSockets cannot use require(): the token comes as the first message (not
+# in the URL), so each one checks it itself and is listed here on purpose.
+SELF_CHECKED_WEBSOCKETS = {"/api/v1/realtime"}
+
+
+def websocket_paths(app: FastAPI) -> set[str]:
+    return {
+        context.path or ""
+        for context in iter_route_contexts(app.routes)
+        if isinstance(context.original_route, APIWebSocketRoute)
+    }
+
+
+def test_every_websocket_is_listed_on_purpose() -> None:
+    # A new WebSocket fails here until someone decides how it checks logins.
+    assert websocket_paths(create_app()) == SELF_CHECKED_WEBSOCKETS
 
 
 def test_a_forgotten_check_is_found() -> None:

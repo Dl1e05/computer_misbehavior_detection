@@ -187,6 +187,7 @@ HEARTBEAT = parse_heartbeat(
             "node_id": "ml-node-1",
             "run_id": "run-1",
             "status": "online",
+            "sent_at": "2026-12-05T09:00:00.000Z",
         }
     ).encode()
 )

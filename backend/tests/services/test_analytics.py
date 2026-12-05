@@ -110,7 +110,11 @@ async def test_next_heartbeat_refreshes_but_changes_nothing(
 
     applied = await apply(
         db_session,
-        online(model_version="fight-1.4.0", dropped_stale=5, sent_at=None),
+        online(
+            model_version="fight-1.4.0",
+            dropped_stale=5,
+            sent_at="2026-12-05T09:00:04.900Z",
+        ),
         at=LATER,
     )
 
@@ -118,7 +122,7 @@ async def test_next_heartbeat_refreshes_but_changes_nothing(
     stored = await node(db_session)
     assert stored.status_changed_at == NOW
     assert stored.last_seen_at == LATER
-    assert stored.last_sent_at is None
+    assert stored.last_sent_at == datetime(2026, 12, 5, 9, 0, 4, 900000, tzinfo=UTC)
     assert stored.model_version == "fight-1.4.0"
     assert stored.dropped_stale == 5
 
@@ -299,6 +303,55 @@ async def test_cameras_not_reported_keep_their_status(
     await apply(db_session, online(cameras=cameras(cam_01="offline")))
 
     assert (await camera_row(db_session, "cam-02")).status is CameraStatus.ONLINE
+
+
+@pytest.mark.parametrize(
+    "now_reported",
+    [
+        pytest.param(cameras(cam_02="online"), id="list-changed"),
+        pytest.param([], id="list-empty"),
+    ],
+)
+async def test_a_camera_no_longer_listed_goes_offline(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    now_reported: list[dict[str, Any]],
+) -> None:
+    # Disabled, or moved to another node: nobody watches its stream now.
+    await make_camera("cam-01")
+    await make_camera("cam-02")
+    await apply(db_session, online(cameras=cameras(cam_01="online", cam_02="online")))
+
+    applied = await apply(db_session, online(cameras=now_reported), at=LATER)
+
+    assert applied.cameras["cam-01"] is CameraStatus.OFFLINE
+    stored = await camera_row(db_session, "cam-01")
+    # Last seen when it was last listed online.
+    assert (stored.status, stored.last_seen_at) == (CameraStatus.OFFLINE, NOW)
+
+
+async def test_a_dropped_camera_already_offline_is_no_change(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    await make_camera("cam-01")
+    await apply(db_session, online(cameras=cameras(cam_01="offline")))
+
+    applied = await apply(db_session, online(cameras=[]), at=LATER)
+
+    assert applied == NOTHING
+
+
+async def test_a_camera_listed_again_comes_back(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    await make_camera("cam-01")
+    await apply(db_session, online(cameras=cameras(cam_01="online")))
+    await apply(db_session, online(cameras=[]), at=LATER)
+    back = LATER + timedelta(seconds=5)
+
+    applied = await apply(db_session, online(cameras=cameras(cam_01="online")), at=back)
+
+    assert applied.cameras == {"cam-01": CameraStatus.ONLINE}
 
 
 async def test_cameras_keep_their_status_when_the_node_is_lost(

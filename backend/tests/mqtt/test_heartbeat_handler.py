@@ -25,6 +25,7 @@ def payload(**changes: Any) -> bytes:
             "node_id": "ml-node-1",
             "run_id": "run-1",
             "status": "online",
+            "sent_at": "2026-12-05T09:00:00.000Z",
             "model_version": SECRET,
         }
         | changes

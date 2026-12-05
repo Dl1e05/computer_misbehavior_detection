@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import AnalyticsNode, Camera
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraStatus
-from app.mqtt.heartbeat import CameraReport, Heartbeat, ReportedStatus
+from app.mqtt.heartbeat import Heartbeat, ReportedStatus
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +105,6 @@ async def _online(
     node.model_version = heartbeat.model_version
     node.cameras = [camera.model_dump(mode="json") for camera in heartbeat.cameras]
     node.dropped_stale = heartbeat.dropped_stale
-    await session.flush()
 
     cameras = await _set_camera_status(session, heartbeat, reported_before, received_at)
     return HeartbeatApplied(node_status=node_status, cameras=cameras)
@@ -117,24 +116,21 @@ async def _set_camera_status(
     reported_before: Collection[str],
     received_at: datetime,
 ) -> dict[str, CameraStatus]:
-    reported = {camera.camera_id: camera for camera in heartbeat.cameras}
-    if not reported:
-        return {}
-    known = set(
-        await session.scalars(select(Camera.code).where(Camera.code.in_(reported)))
-    )
-    unknown = sorted(set(reported) - known)
-    if unknown and set(reported) != set(reported_before):
-        # Logged when the node's list changes, not every 5 s. The codes
-        # passed the ID format check, so they are safe to log.
-        logger.warning(
-            "heartbeat names unknown cameras: node=%s cameras=%s",
-            heartbeat.node_id,
-            ",".join(unknown),
-        )
+    reported = {camera.camera_id: camera.status for camera in heartbeat.cameras}
+    if set(reported) != set(reported_before):
+        # Checked when the node's list changes, not every 5 s.
+        await _log_unknown(session, heartbeat.node_id, reported)
 
-    online = _codes(reported.values(), ReportedStatus.ONLINE, known)
-    offline = _codes(reported.values(), ReportedStatus.OFFLINE, known)
+    # Unknown codes need no filter: an UPDATE of them changes no row.
+    online = sorted(
+        code for code, status in reported.items() if status is ReportedStatus.ONLINE
+    )
+    offline = sorted(
+        {code for code, status in reported.items() if status is ReportedStatus.OFFLINE}
+        # No longer listed (disabled, or moved to another node): nobody
+        # watches its stream now.
+        | (set(reported_before) - set(reported))
+    )
     changed: dict[str, CameraStatus] = {}
     if online:
         await session.execute(_camera_update(online).values(last_seen_at=received_at))
@@ -144,14 +140,22 @@ async def _set_camera_status(
     return changed
 
 
-def _codes(
-    cameras: Collection[CameraReport], status: ReportedStatus, known: set[str]
-) -> list[str]:
-    return sorted(
-        camera.camera_id
-        for camera in cameras
-        if camera.status is status and camera.camera_id in known
+async def _log_unknown(
+    session: AsyncSession, node_id: str, reported: Collection[str]
+) -> None:
+    if not reported:
+        return
+    known = set(
+        await session.scalars(select(Camera.code).where(Camera.code.in_(reported)))
     )
+    unknown = sorted(set(reported) - known)
+    if unknown:
+        # The codes passed the ID format check, so they are safe to log.
+        logger.warning(
+            "heartbeat names unknown cameras: node=%s cameras=%s",
+            node_id,
+            ",".join(unknown),
+        )
 
 
 def _camera_update(codes: list[str]) -> Update:
@@ -183,8 +187,9 @@ async def mark_silent_nodes_lost(
 ) -> list[str]:
     """Marks online nodes without a heartbeat for longer than silence as lost.
 
-    Returns their node_ids. The caller commits. now is our clock, the same
-    as the heartbeats' received_at.
+    Returns their node_ids. The caller commits. now is the timers worker's
+    clock and last_seen_at the events worker's: two processes, compared
+    as one clock because both run on the same host (compose).
     """
     result = await session.execute(
         update(AnalyticsNode)

@@ -10,7 +10,7 @@ A heartbeat that fails these checks is logged and dropped, never kept as a
 dead letter: the next one comes 5 s later and says the same.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Annotated, Self
 
@@ -26,28 +26,21 @@ from pydantic import (
 
 from app.domain.analytics import node_id_valid
 from app.mqtt.events import schema_supported
+from app.mqtt.limits import INT32_MAX, storable_time, without_nul
 
 HEARTBEAT_TOPICS = "videoanalytics/v1/ml/+/heartbeat"
 _TOPIC_PREFIX = "videoanalytics/v1/ml/"
 _TOPIC_SUFFIX = "/heartbeat"
 
-# Limits that keep one row small. ML has a handful of cameras and rules; a
-# list far longer than these is a fault, not a large site.
+# A site has a handful of cameras; a list far longer is a fault. Refused:
+# which cameras to keep would be a guess.
 MAX_CAMERAS = 256
+# Rules are only shown for diagnostics, so text past these is cut, never
+# refused: refusing would drop every heartbeat and show a working node as
+# lost. ML's rule states hold free text, e.g. a weights file path.
 MAX_RULES = 32
 MAX_RULE_NAME = 64
 MAX_RULE_STATE = 256
-_INT32_MAX = 2**31 - 1
-# Saved by the database driver as -infinity, which comes back without a
-# timezone.
-_MIN_TIME = datetime.min.replace(tzinfo=UTC)
-
-
-def _without_nul(value: str) -> str:
-    # Postgres text and jsonb cannot store U+0000.
-    if "\x00" in value:
-        raise ValueError("text must not contain U+0000")
-    return value
 
 
 def _valid_id(value: str) -> str:
@@ -56,21 +49,39 @@ def _valid_id(value: str) -> str:
     return value
 
 
-def _real_time(value: datetime) -> datetime:
-    if value == _MIN_TIME:
+def _utc_time(value: datetime) -> datetime:
+    # ML's contract: UTC with Z, as for events. Other offsets could also
+    # overflow the database driver near the smallest and largest times.
+    if value.utcoffset() != timedelta(0):
+        raise ValueError("must be UTC")
+    if not storable_time(value):
         raise ValueError("not a real time")
     return value
+
+
+def _cut_rules(rules: dict[str, str]) -> dict[str, str]:
+    # The first MAX_RULES in ML's order, each name and state cut to length,
+    # U+0000 removed (Postgres jsonb cannot store it); a name left empty is
+    # dropped.
+    kept: dict[str, str] = {}
+    for name, state in rules.items():
+        if len(kept) == MAX_RULES:
+            break
+        short_name = name.replace("\x00", "")[:MAX_RULE_NAME]
+        if short_name:
+            kept[short_name] = state.replace("\x00", "")[:MAX_RULE_STATE]
+    return kept
 
 
 def _at_most_int32(value: int) -> int:
     # A count since ML started, kept for diagnostics in a 32-bit column. A
     # larger one is capped, not refused: refusing would drop every heartbeat
     # from then on and show analytics as lost.
-    return min(value, _INT32_MAX)
+    return min(value, INT32_MAX)
 
 
 Id = Annotated[str, AfterValidator(_valid_id)]
-Text = Annotated[str, AfterValidator(_without_nul)]
+Text = Annotated[str, AfterValidator(without_nul)]
 
 
 class ReportedStatus(StrEnum):
@@ -92,10 +103,9 @@ class CameraReport(BaseModel):
     camera_id: Id
     status: ReportedStatus
     # Each detection rule and its state: {"fight": "on", "fire": "off: ..."}
-    rules: dict[
-        Annotated[Text, Field(min_length=1, max_length=MAX_RULE_NAME)],
-        Annotated[Text, Field(max_length=MAX_RULE_STATE)],
-    ] = Field(default_factory=dict, max_length=MAX_RULES)
+    rules: Annotated[dict[str, str], AfterValidator(_cut_rules)] = Field(
+        default_factory=dict
+    )
 
 
 class Heartbeat(BaseModel):
@@ -106,8 +116,8 @@ class Heartbeat(BaseModel):
     # Changes on every ML start.
     run_id: Id
     status: ReportedStatus
-    # ML's clock; None in the Last Will.
-    sent_at: Annotated[AwareDatetime, AfterValidator(_real_time)] | None = None
+    # ML's clock. Required when online; the Last Will has none.
+    sent_at: Annotated[AwareDatetime, AfterValidator(_utc_time)] | None = None
     model_version: Annotated[Text, Field(max_length=128)] | None = None
     cameras: list[CameraReport] = Field(default_factory=list, max_length=MAX_CAMERAS)
     dropped_stale: (
@@ -118,6 +128,9 @@ class Heartbeat(BaseModel):
     def _checks(self) -> Self:
         if not schema_supported(self.schema_version):
             raise ValueError("unsupported schema version")
+        if self.status is ReportedStatus.ONLINE and self.sent_at is None:
+            # ML's contract (invalid/heartbeat_online_without_time.json).
+            raise ValueError("an online heartbeat needs sent_at")
         codes = [camera.camera_id for camera in self.cameras]
         if len(codes) != len(set(codes)):
             # Which of the two would be right is unknown.

@@ -77,17 +77,23 @@ async def consume(
     the connection is lost.
     """
     await client.subscribe(EVENT_TOPICS, qos=1)
-    # QoS 1 so the Last Will (QoS 1) is not downgraded; heartbeats are QoS 0
-    # and the broker does not keep those for us while we are offline.
-    await client.subscribe(HEARTBEAT_TOPICS, qos=1)
+    # QoS 0: the broker keeps nothing of it for us while we are offline. A
+    # kept Last Will would arrive after a restart with the time of arrival,
+    # and could mark a node lost that has restarted since. A node that died
+    # meanwhile is marked lost by the heartbeat timeout instead.
+    await client.subscribe(HEARTBEAT_TOPICS, qos=0)
     async for message in client.messages:
         received_at = datetime.now(UTC)
         topic = str(message.topic)
         if message.topic.matches(HEARTBEAT_TOPICS):
-            await heartbeats.handle(topic, message.payload, received_at)
-            # Always acknowledged: a heartbeat is never sent again. Not
-            # progress either, so the retry delay stays.
+            saved = await heartbeats.handle(topic, message.payload, received_at)
+            # Acknowledged even if not saved: a heartbeat is never sent again.
             acknowledge(client, message)
+            if saved:
+                # Progress, like a saved event: without it a site with few
+                # events would keep the longest retry delay, longer than the
+                # heartbeat timeout, after every reconnect.
+                on_saved()
             continue
         ack = await handler.handle(topic, message.payload, received_at)
         if ack is Ack.RETRY:

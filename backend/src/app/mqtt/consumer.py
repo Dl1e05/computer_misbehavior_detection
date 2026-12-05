@@ -162,18 +162,19 @@ class HeartbeatMessageHandler:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
-    async def handle(self, topic: str, payload: bytes, received_at: datetime) -> None:
+    async def handle(self, topic: str, payload: bytes, received_at: datetime) -> bool:
+        """True if the heartbeat was saved."""
         try:
             heartbeat = parse_heartbeat(payload)
         except InvalidHeartbeat as error:
             logger.warning("heartbeat dropped, %s: topic=%s", error, topic)
-            return
+            return False
         if node_of(topic) != heartbeat.node_id:
             # Another node's name in the topic: which one is right is unknown.
             logger.warning(
                 "heartbeat dropped, node_id differs from the topic: topic=%s", topic
             )
-            return
+            return False
         try:
             async with self._session_factory() as session:
                 applied = await apply_heartbeat(
@@ -188,10 +189,11 @@ class HeartbeatMessageHandler:
                 # As for events: SQL errors would print the parameters.
                 exc_info=not isinstance(error, StatementError),
             )
-            return
+            return False
         if applied.node_status is not None:
             logger.info(
                 "analytics node %s is %s", heartbeat.node_id, applied.node_status
             )
         for code, status in sorted(applied.cameras.items()):
             logger.info("camera %s is %s", code, status)
+        return True

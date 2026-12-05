@@ -98,6 +98,45 @@ def test_a_huge_dropped_count_is_capped_not_refused() -> None:
     assert parsed.dropped_stale == 2**31 - 1
 
 
+def test_the_last_will_needs_no_time_but_a_given_one_is_checked() -> None:
+    will = {"schema_version": "1.0", "node_id": "n", "run_id": "r", "status": "offline"}
+    assert parse_heartbeat(json.dumps(will).encode()).sent_at is None
+    with pytest.raises(InvalidHeartbeat, match="sent_at"):
+        parse_heartbeat(json.dumps(will | {"sent_at": "2026-11-21T05:15:32"}).encode())
+
+
+def test_largest_storable_time_is_accepted() -> None:
+    parsed = parse_heartbeat(heartbeat(sent_at="9999-12-31T23:59:59.999998Z"))
+    assert parsed.sent_at is not None
+
+
+def test_long_rules_are_cut_not_refused() -> None:
+    # Rules are diagnostics; refusing them would show a working node as lost.
+    # ML's fire rule state holds a weights file path of any length.
+    rules = {
+        "fire": "off: no weights " + "/very/long/path" * 40,
+        "n" * (MAX_RULE_NAME + 10): "on",
+        "with\x00nul": "a\x00b",
+        "": "dropped: no name",
+        "\x00": "dropped too",
+    }
+    parsed = parse_heartbeat(heartbeat(cameras=[camera(rules=rules)]))
+
+    assert parsed.cameras[0].rules == {
+        "fire": ("off: no weights " + "/very/long/path" * 40)[:MAX_RULE_STATE],
+        "n" * MAX_RULE_NAME: "on",
+        "withnul": "ab",
+    }
+
+
+def test_only_the_first_rules_are_kept() -> None:
+    rules = {f"r{i:02}": "on" for i in range(MAX_RULES + 5)}
+
+    parsed = parse_heartbeat(heartbeat(cameras=[camera(rules=rules)]))
+
+    assert list(parsed.cameras[0].rules) == [f"r{i:02}" for i in range(MAX_RULES)]
+
+
 def test_limits_themselves_are_accepted() -> None:
     rules = {f"r{i}": "x" * MAX_RULE_STATE for i in range(MAX_RULES - 1)}
     rules["n" * MAX_RULE_NAME] = "on"
@@ -107,6 +146,7 @@ def test_limits_themselves_are_accepted() -> None:
     parsed = parse_heartbeat(heartbeat(cameras=cameras, model_version="m" * 128))
 
     assert len(parsed.cameras) == MAX_CAMERAS
+    assert parsed.cameras[-1].rules == rules
 
 
 @pytest.mark.parametrize(
@@ -127,6 +167,19 @@ def test_limits_themselves_are_accepted() -> None:
         pytest.param(
             heartbeat(sent_at="0001-01-01T00:00:00Z"), "sent_at", id="min-time"
         ),
+        pytest.param(
+            heartbeat(sent_at="9999-12-31T23:59:59.999999Z"), "sent_at", id="max-time"
+        ),
+        # Not UTC: ML's contract says Z. Near year 1 such an offset would
+        # also overflow the database driver.
+        pytest.param(
+            heartbeat(sent_at="2026-11-21T10:15:32.480+05:00"), "sent_at", id="offset"
+        ),
+        pytest.param(
+            heartbeat(sent_at="0001-01-01T00:30:00+01:00"), "sent_at", id="offset-min"
+        ),
+        # ML's contract: invalid/heartbeat_online_without_time.json
+        pytest.param(heartbeat(sent_at=None), "message", id="online-no-time"),
         pytest.param(heartbeat(model_version="m" * 129), "model_version", id="mv"),
         pytest.param(heartbeat(model_version="a\x00b"), "model_version", id="nul"),
         pytest.param(heartbeat(dropped_stale=-1), "dropped_stale", id="negative"),
@@ -159,33 +212,6 @@ def test_limits_themselves_are_accepted() -> None:
             "cameras.0.rules",
             id="rule-not-text",
         ),
-        pytest.param(
-            heartbeat(cameras=[camera(rules={"": "on"})]),
-            "cameras.0.rules",
-            id="rule-name-empty",
-        ),
-        pytest.param(
-            heartbeat(cameras=[camera(rules={"n" * (MAX_RULE_NAME + 1): "on"})]),
-            "cameras.0.rules",
-            id="rule-name-long",
-        ),
-        pytest.param(
-            heartbeat(cameras=[camera(rules={"fire": "x" * (MAX_RULE_STATE + 1)})]),
-            "cameras.0.rules",
-            id="rule-state-long",
-        ),
-        pytest.param(
-            heartbeat(cameras=[camera(rules={"fire": "a\x00"})]),
-            "cameras.0.rules",
-            id="rule-state-nul",
-        ),
-        pytest.param(
-            heartbeat(
-                cameras=[camera(rules={f"r{i}": "on" for i in range(MAX_RULES + 1)})]
-            ),
-            "cameras.0.rules",
-            id="too-many-rules",
-        ),
     ],
 )
 def test_invalid_heartbeats_are_refused(raw: bytes, field: str) -> None:
@@ -198,11 +224,9 @@ def test_invalid_heartbeats_are_refused(raw: bytes, field: str) -> None:
     "raw",
     [
         heartbeat(model_version="m" * 120 + SECRET),
-        heartbeat(cameras=[camera(rules={"fire": SECRET + "\x00"})]),
         # Pydantic puts a dict key in the error path.
         heartbeat(cameras=[camera(rules={SECRET: True})]),
-        heartbeat(cameras=[camera(rules={SECRET + "\x00": "on"})]),
-        heartbeat(cameras=[camera(rules={SECRET * 10: "on"})]),
+        heartbeat(sent_at=None, model_version=SECRET),
         heartbeat(node_id=SECRET + " "),
     ],
 )

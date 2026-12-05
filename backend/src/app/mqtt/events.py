@@ -87,6 +87,12 @@ class EventLimits:
             raise ValueError("max_future must be >= 0")
 
 
+def schema_supported(value: str) -> bool:
+    """V3: any minor version of a supported major version, e.g. "1.2"."""
+    match = _SCHEMA_VERSION.fullmatch(value)
+    return match is not None and int(match.group(1)) in SUPPORTED_SCHEMA_MAJORS
+
+
 def _fail(code: FailureCode, message: str) -> PydanticCustomError:
     return PydanticCustomError(code.value, message)
 
@@ -189,8 +195,7 @@ class MlEvent(BaseModel):
     @classmethod
     def _supported_schema(cls, value: str) -> str:
         # V3: any minor version of a supported major version.
-        match = _SCHEMA_VERSION.fullmatch(value)
-        if match is None or int(match.group(1)) not in SUPPORTED_SCHEMA_MAJORS:
+        if not schema_supported(value):
             # No value in the message: it goes to logs (see Rejection).
             raise _fail(FailureCode.UNSUPPORTED_SCHEMA, "unsupported schema version")
         return value

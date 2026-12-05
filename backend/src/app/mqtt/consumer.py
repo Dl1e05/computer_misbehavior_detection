@@ -1,5 +1,7 @@
 """One MQTT event message in, one acknowledgement decision out (SRS §7.1, §7.5).
 
+Heartbeats have a handler of their own at the end.
+
 The broker sends an unacknowledged message again only after a reconnect. So
 ACK means "saved, acknowledge it", and RETRY means "nothing was saved: do not
 acknowledge, reconnect, and get it again".
@@ -19,6 +21,8 @@ from app.db.errors import describe, is_database_unavailable
 from app.db.models import DeadLetter
 from app.domain.event import FailureCode
 from app.mqtt.events import EventLimits
+from app.mqtt.heartbeat import InvalidHeartbeat, node_of, parse_heartbeat
+from app.services.analytics import apply_heartbeat
 from app.services.incidents import IncidentTimings
 from app.services.ingest import ingest_event, load_object, storable_payload
 
@@ -145,3 +149,49 @@ class EventMessageHandler:
             payload_hash,
         )
         return Ack.ACK
+
+
+class HeartbeatMessageHandler:
+    """Applies ML heartbeats (SRS §15 F1); never raises.
+
+    Unlike events, a heartbeat that fails is never retried: it is dropped,
+    and the next one comes 5 s later. If even the Last Will fails to save,
+    the heartbeat timeout marks the node lost a few seconds later.
+    """
+
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def handle(self, topic: str, payload: bytes, received_at: datetime) -> None:
+        try:
+            heartbeat = parse_heartbeat(payload)
+        except InvalidHeartbeat as error:
+            logger.warning("heartbeat dropped, %s: topic=%s", error, topic)
+            return
+        if node_of(topic) != heartbeat.node_id:
+            # Another node's name in the topic: which one is right is unknown.
+            logger.warning(
+                "heartbeat dropped, node_id differs from the topic: topic=%s", topic
+            )
+            return
+        try:
+            async with self._session_factory() as session:
+                applied = await apply_heartbeat(
+                    session, heartbeat, received_at=received_at
+                )
+                await session.commit()
+        except Exception as error:
+            logger.error(
+                "heartbeat not saved (%s): node=%s",
+                describe(error),
+                heartbeat.node_id,
+                # As for events: SQL errors would print the parameters.
+                exc_info=not isinstance(error, StatementError),
+            )
+            return
+        if applied.node_status is not None:
+            logger.info(
+                "analytics node %s is %s", heartbeat.node_id, applied.node_status
+            )
+        for code, status in sorted(applied.cameras.items()):
+            logger.info("camera %s is %s", code, status)

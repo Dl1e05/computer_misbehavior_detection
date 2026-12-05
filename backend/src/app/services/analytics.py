@@ -1,0 +1,178 @@
+"""Applying ML heartbeats: node state and camera status (SRS §13.3, §15 F1).
+
+Until there is a media server contract, the cameras' status comes from what
+the ML node reports for each camera: whether its stream is coming in.
+
+Nothing here commits; the caller does.
+"""
+
+import logging
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from sqlalchemy import Update, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models import AnalyticsNode, Camera
+from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
+from app.domain.camera import CameraStatus
+from app.mqtt.heartbeat import CameraReport, Heartbeat, ReportedStatus
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class HeartbeatApplied:
+    """What a heartbeat changed; only changes are announced (task 15b)."""
+
+    # The node's new status, if it changed or the node is new.
+    node_status: AnalyticsNodeStatus | None = None
+    # Cameras whose status changed, by code.
+    cameras: Mapping[str, CameraStatus] = field(default_factory=dict)
+
+
+NOTHING = HeartbeatApplied()
+
+
+async def apply_heartbeat(
+    session: AsyncSession, heartbeat: Heartbeat, *, received_at: datetime
+) -> HeartbeatApplied:
+    """Saves one heartbeat; received_at is OUR clock, never ML's sent_at."""
+    node = await session.scalar(
+        select(AnalyticsNode)
+        .where(AnalyticsNode.node_id == heartbeat.node_id)
+        # The timers worker marks nodes lost at the same time; locked, the
+        # two cannot overwrite each other.
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if heartbeat.status is ReportedStatus.OFFLINE:
+        applied = _went_offline(node, heartbeat, received_at)
+    else:
+        applied = await _online(session, node, heartbeat, received_at)
+    await session.flush()
+    return applied
+
+
+def _went_offline(
+    node: AnalyticsNode | None, heartbeat: Heartbeat, received_at: datetime
+) -> HeartbeatApplied:
+    """The Last Will: the node's connection to the broker ended."""
+    if node is None:
+        return NOTHING  # a node never seen online has nothing to lose
+    if node.run_id != heartbeat.run_id:
+        # The will of an earlier run, delivered late: the current run lives.
+        logger.info("old Last Will ignored: node=%s", node.node_id)
+        return NOTHING
+    if node.status is AnalyticsNodeStatus.LOST:
+        return NOTHING  # already lost by timeout; that reason stays
+    node.status = AnalyticsNodeStatus.LOST
+    node.lost_reason = AnalyticsLossReason.NODE_OFFLINE
+    node.status_changed_at = received_at
+    # The cameras keep their last status: with the node gone nobody knows
+    # it, and "analytics lost" is shown on its own.
+    return HeartbeatApplied(node_status=AnalyticsNodeStatus.LOST)
+
+
+async def _online(
+    session: AsyncSession,
+    node: AnalyticsNode | None,
+    heartbeat: Heartbeat,
+    received_at: datetime,
+) -> HeartbeatApplied:
+    reported_before = (
+        {camera["camera_id"] for camera in node.cameras} if node else set()
+    )
+    node_status = None
+    if node is None:
+        node = AnalyticsNode(
+            node_id=heartbeat.node_id,
+            status=AnalyticsNodeStatus.ONLINE,
+            status_changed_at=received_at,
+        )
+        session.add(node)
+        node_status = AnalyticsNodeStatus.ONLINE
+    elif node.status is not AnalyticsNodeStatus.ONLINE:
+        node.status = AnalyticsNodeStatus.ONLINE
+        node.lost_reason = None
+        node.status_changed_at = received_at
+        node_status = AnalyticsNodeStatus.ONLINE
+    # A new run_id is a restarted node: from now on only its will counts.
+    node.run_id = heartbeat.run_id
+    node.last_seen_at = received_at
+    node.last_sent_at = heartbeat.sent_at
+    node.model_version = heartbeat.model_version
+    node.cameras = [camera.model_dump(mode="json") for camera in heartbeat.cameras]
+    node.dropped_stale = heartbeat.dropped_stale
+    await session.flush()
+
+    cameras = await _set_camera_status(session, heartbeat, reported_before, received_at)
+    return HeartbeatApplied(node_status=node_status, cameras=cameras)
+
+
+async def _set_camera_status(
+    session: AsyncSession,
+    heartbeat: Heartbeat,
+    reported_before: Collection[str],
+    received_at: datetime,
+) -> dict[str, CameraStatus]:
+    reported = {camera.camera_id: camera for camera in heartbeat.cameras}
+    if not reported:
+        return {}
+    known = set(
+        await session.scalars(select(Camera.code).where(Camera.code.in_(reported)))
+    )
+    unknown = sorted(set(reported) - known)
+    if unknown and set(reported) != set(reported_before):
+        # Logged when the node's list changes, not every 5 s. The codes
+        # passed the ID format check, so they are safe to log.
+        logger.warning(
+            "heartbeat names unknown cameras: node=%s cameras=%s",
+            heartbeat.node_id,
+            ",".join(unknown),
+        )
+
+    online = _codes(reported.values(), ReportedStatus.ONLINE, known)
+    offline = _codes(reported.values(), ReportedStatus.OFFLINE, known)
+    changed: dict[str, CameraStatus] = {}
+    if online:
+        await session.execute(_camera_update(online).values(last_seen_at=received_at))
+        changed |= await _change_status(session, online, CameraStatus.ONLINE)
+    if offline:
+        changed |= await _change_status(session, offline, CameraStatus.OFFLINE)
+    return changed
+
+
+def _codes(
+    cameras: Collection[CameraReport], status: ReportedStatus, known: set[str]
+) -> list[str]:
+    return sorted(
+        camera.camera_id
+        for camera in cameras
+        if camera.status is status and camera.camera_id in known
+    )
+
+
+def _camera_update(codes: list[str]) -> Update:
+    # A plain UPDATE, not a change to a loaded Camera: the ORM would step the
+    # version, and an Administrator's edit (expected_version) would fail
+    # with 409 every 5 s. updated_at stays too: status is not an edit.
+    return (
+        update(Camera)
+        .where(Camera.code.in_(codes))
+        .values(updated_at=Camera.updated_at)
+        .execution_options(synchronize_session=False)
+    )
+
+
+async def _change_status(
+    session: AsyncSession, codes: list[str], status: CameraStatus
+) -> dict[str, CameraStatus]:
+    result = await session.execute(
+        _camera_update(codes)
+        .where(Camera.status != status)
+        .values(status=status)
+        .returning(Camera.code)
+    )
+    return dict.fromkeys(result.scalars(), status)

@@ -6,7 +6,6 @@ carry a password in), the access settings, and the credentials reference
 the server, not even to the Administrator.
 """
 
-import functools
 import uuid
 from datetime import datetime
 from typing import Annotated, Any
@@ -14,15 +13,17 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import SessionDep, require, save_refusal
-from app.api.errors import ApiError, request_id_of
+from app.api.changes import actor_of, refuse
+from app.api.deps import SessionDep, require
+from app.api.errors import ApiError
 from app.api.validators import StorableStr, trimmed
 from app.auth.permissions import Permission
 from app.db.models import Camera, User
+from app.domain.audit import AuditObjectType
 from app.domain.camera import CameraSourceType, CameraStatus
 from app.services import cameras
+from app.services.changes import ChangeFailed
 
 router = APIRouter(prefix="/cameras", tags=["cameras"])
 
@@ -151,46 +152,11 @@ class CameraUpdate(BaseModel):
         }
 
 
-def _actor(user: User, request: Request) -> cameras.Actor:
-    # Read now: a refusal's rollback expires the loaded user.
-    return cameras.Actor(id=user.id, role=user.role, request_id=request_id_of(request))
-
-
-async def _refuse(
-    session: AsyncSession,
-    failure: cameras.CameraChangeFailed,
-    *,
-    action: str,
-    actor: cameras.Actor,
-    camera_id: uuid.UUID | None = None,
-    code: str | None = None,
-) -> ApiError:
-    await save_refusal(
-        session,
-        functools.partial(
-            cameras.failed_entry,
-            action=action,
-            camera_id=camera_id,
-            failure=failure,
-            actor=actor,
-            code=code,
-        ),
-        what="refused camera change",
-        context=f"camera={camera_id or code} code={failure.code}",
-    )
-    details = (
-        {"current_version": failure.current_version}
-        if failure.current_version is not None
-        else None
-    )
-    return ApiError(failure.status, failure.code, failure.message, details)
-
-
 @router.post("", status_code=201)
 async def create_camera(
     body: CameraCreate, request: Request, session: SessionDep, user: ManageCameras
 ) -> CameraOut:
-    actor = _actor(user, request)
+    actor = actor_of(user, request)
     new = cameras.NewCamera(
         code=body.code,
         name=body.name,
@@ -200,9 +166,15 @@ async def create_camera(
     )
     try:
         camera = await cameras.create(session, new, actor=actor)
-    except cameras.CameraChangeFailed as failure:
-        raise await _refuse(
-            session, failure, action=cameras.CREATE, actor=actor, code=body.code
+    except ChangeFailed as failure:
+        raise await refuse(
+            session,
+            failure,
+            action=cameras.CREATE,
+            object_type=AuditObjectType.CAMERA,
+            object_id=None,
+            actor=actor,
+            code=body.code,
         ) from None
     out = camera_out(camera)
     await session.commit()
@@ -217,7 +189,7 @@ async def update_camera(
     session: SessionDep,
     user: ManageCameras,
 ) -> CameraOut:
-    actor = _actor(user, request)
+    actor = actor_of(user, request)
     try:
         camera = await cameras.update(
             session,
@@ -226,9 +198,14 @@ async def update_camera(
             changes=body.changes(),
             actor=actor,
         )
-    except cameras.CameraChangeFailed as failure:
-        raise await _refuse(
-            session, failure, action=cameras.UPDATE, actor=actor, camera_id=camera_id
+    except ChangeFailed as failure:
+        raise await refuse(
+            session,
+            failure,
+            action=cameras.UPDATE,
+            object_type=AuditObjectType.CAMERA,
+            object_id=camera_id,
+            actor=actor,
         ) from None
     out = camera_out(camera)
     await session.commit()

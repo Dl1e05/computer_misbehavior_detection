@@ -16,10 +16,16 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AuditEntry, Camera, CameraSecret
-from app.domain.audit import AuditObjectType, AuditResult, audit_context
+from app.db.models import Camera, CameraSecret
+from app.domain.audit import AuditObjectType
 from app.domain.camera import CameraSourceType, secret_ref_valid, source_problem
-from app.domain.incident import Role
+from app.services.changes import (
+    Actor,
+    ChangeFailed,
+    not_found,
+    success_entry,
+    version_changed,
+)
 
 CREATE = "camera.create"
 UPDATE = "camera.update"
@@ -27,31 +33,6 @@ UPDATE = "camera.update"
 # What a change may touch. `code` is not here: ML events name the camera by
 # it, so changing it would orphan every event in flight.
 CHANGEABLE = frozenset({"name", "source_type", "source_ref", "secret_ref", "enabled"})
-
-
-class CameraChangeFailed(Exception):
-    """The change was refused; nothing was saved."""
-
-    def __init__(
-        self,
-        status: int,
-        code: str,
-        message: str,
-        *,
-        current_version: int | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.status = status
-        self.code = code
-        self.message = message
-        self.current_version = current_version
-
-
-@dataclass(frozen=True)
-class Actor:
-    id: uuid.UUID
-    role: Role
-    request_id: str | None
 
 
 @dataclass(frozen=True)
@@ -64,7 +45,7 @@ class NewCamera:
 
 
 async def create(session: AsyncSession, new: NewCamera, *, actor: Actor) -> Camera:
-    """Adds the camera, or raises CameraChangeFailed. The caller commits."""
+    """Adds the camera, or raises ChangeFailed. The caller commits."""
     _check_source(new.source_type, new.source_ref)
     _check_secret_ref(new.secret_ref)
     if await session.scalar(select(Camera.id).where(Camera.code == new.code)):
@@ -86,8 +67,9 @@ async def create(session: AsyncSession, new: NewCamera, *, actor: Actor) -> Came
     if new.secret_ref is not None:
         session.add(CameraSecret(camera_id=camera.id, secret_ref=new.secret_ref))
     session.add(
-        _entry(
+        success_entry(
             CREATE,
+            AuditObjectType.CAMERA,
             camera.id,
             actor,
             code=camera.code,
@@ -107,7 +89,7 @@ async def update(
     changes: dict[str, Any],
     actor: Actor,
 ) -> Camera:
-    """Applies the changes, or raises CameraChangeFailed. The caller commits.
+    """Applies the changes, or raises ChangeFailed. The caller commits.
 
     `changes` holds only the fields the client sent; a `secret_ref` of None
     removes the reference.
@@ -124,14 +106,9 @@ async def update(
         .execution_options(populate_existing=True)
     )
     if camera is None:
-        raise CameraChangeFailed(404, "NOT_FOUND", "Camera not found.")
+        raise not_found("Camera")
     if camera.version != expected_version:
-        raise CameraChangeFailed(
-            409,
-            "VERSION_CHANGED",
-            "The camera was changed by someone else.",
-            current_version=camera.version,
-        )
+        raise version_changed(camera.version, "camera")
     source_type = changes.get("source_type", camera.source_type)
     source_ref = changes.get("source_ref", camera.source_ref)
     if "source_type" in changes or "source_ref" in changes:
@@ -158,8 +135,9 @@ async def update(
         # steps, so every saved change shows in it.
         camera.updated_at = func.now()
     session.add(
-        _entry(
+        success_entry(
             UPDATE,
+            AuditObjectType.CAMERA,
             camera.id,
             actor,
             changed=changed,
@@ -195,14 +173,12 @@ def _check_source(source_type: CameraSourceType, source_ref: str) -> None:
     problem = source_problem(source_type, source_ref)
     if problem is not None:
         # The message never repeats the address: it may hold a password.
-        raise CameraChangeFailed(
-            400, problem.value, "The camera source is not accepted."
-        )
+        raise ChangeFailed(400, problem.value, "The camera source is not accepted.")
 
 
 def _check_secret_ref(secret_ref: str | None) -> None:
     if secret_ref is not None and not secret_ref_valid(secret_ref):
-        raise CameraChangeFailed(
+        raise ChangeFailed(
             400,
             "INVALID_SECRET_REF",
             "secret_ref must name a variable, e.g. CAM_LOBBY_PASSWORD, "
@@ -210,43 +186,5 @@ def _check_secret_ref(secret_ref: str | None) -> None:
         )
 
 
-def _code_taken() -> CameraChangeFailed:
-    return CameraChangeFailed(409, "CODE_TAKEN", "A camera with this code exists.")
-
-
-def _entry(
-    action: str, camera_id: uuid.UUID, actor: Actor, **context: Any
-) -> AuditEntry:
-    return AuditEntry(
-        actor_id=actor.id,
-        actor_role=actor.role,
-        action=action,
-        object_type=AuditObjectType.CAMERA,
-        object_id=str(camera_id),
-        result=AuditResult.SUCCESS,
-        access_context=audit_context(actor.request_id, **context),
-    )
-
-
-def failed_entry(
-    *,
-    action: str,
-    camera_id: uuid.UUID | None,
-    failure: CameraChangeFailed,
-    actor: Actor,
-    code: str | None = None,
-) -> AuditEntry:
-    """The audit entry of a refused change: DENIED for an unknown camera,
-    FAILED for a rule (bad source, stale version, code taken)."""
-    return AuditEntry(
-        actor_id=actor.id,
-        actor_role=actor.role,
-        action=action,
-        object_type=AuditObjectType.CAMERA,
-        object_id=str(camera_id) if camera_id is not None else None,
-        result=AuditResult.DENIED
-        if failure.status in (403, 404)
-        else AuditResult.FAILED,
-        reason=failure.code,
-        access_context=audit_context(actor.request_id, code=code),
-    )
+def _code_taken() -> ChangeFailed:
+    return ChangeFailed(409, "CODE_TAKEN", "A camera with this code exists.")

@@ -9,7 +9,7 @@ Nothing here commits; the caller does.
 import logging
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import Update, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -176,3 +176,32 @@ async def _change_status(
         .returning(Camera.code)
     )
     return dict.fromkeys(result.scalars(), status)
+
+
+async def mark_silent_nodes_lost(
+    session: AsyncSession, *, now: datetime, silence: timedelta
+) -> list[str]:
+    """Marks online nodes without a heartbeat for longer than silence as lost.
+
+    Returns their node_ids. The caller commits. now is our clock, the same
+    as the heartbeats' received_at.
+    """
+    result = await session.execute(
+        update(AnalyticsNode)
+        # One statement: a heartbeat saving at this moment holds the row's
+        # lock, and Postgres checks this WHERE again on the row it saved,
+        # so a node that has just spoken is not marked lost.
+        .where(
+            AnalyticsNode.status == AnalyticsNodeStatus.ONLINE,
+            AnalyticsNode.last_seen_at < now - silence,
+        )
+        .values(
+            status=AnalyticsNodeStatus.LOST,
+            lost_reason=AnalyticsLossReason.HEARTBEAT_TIMEOUT,
+            status_changed_at=now,
+        )
+        .returning(AnalyticsNode.node_id)
+        .execution_options(synchronize_session=False)
+    )
+    # Cameras keep their last status, as for the Last Will.
+    return sorted(result.scalars())

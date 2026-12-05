@@ -1,6 +1,7 @@
 """The timer worker loop against a real database (SRS §6.5)."""
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
@@ -10,10 +11,17 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import Settings
-from app.db.models import Camera, Escalation, Incident, Timer
+from app.db.models import AnalyticsNode, Camera, Escalation, Incident, Timer
 from app.db.session import build_engine, create_session_factory
+from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraSourceType
 from app.domain.incident import IncidentStatus, IncidentType, Severity, TimerKind
+from app.mqtt.heartbeat import parse_heartbeat
+from app.services.analytics import (
+    HeartbeatApplied,
+    apply_heartbeat,
+    mark_silent_nodes_lost,
+)
 from app.services.timers import fire_due_timers
 from app.workers import timers as worker
 
@@ -34,7 +42,7 @@ async def sessions(
         try:
             async with owner.begin() as connection:
                 await connection.execute(
-                    text("TRUNCATE cameras, audit_entries CASCADE")
+                    text("TRUNCATE cameras, audit_entries, analytics_nodes CASCADE")
                 )
         finally:
             await owner.dispose()
@@ -167,3 +175,133 @@ async def test_worker_tries_a_broken_timer_only_once(
         await asyncio.gather(task, return_exceptions=True)
 
     assert tries == 1
+
+
+# Silent ML nodes (SRS §15 F1)
+
+SILENCE = timedelta(seconds=15)
+HEARTBEAT = parse_heartbeat(
+    json.dumps(
+        {
+            "schema_version": "1.0",
+            "node_id": "ml-node-1",
+            "run_id": "run-1",
+            "status": "online",
+        }
+    ).encode()
+)
+
+
+async def add_silent_node(sessions: async_sessionmaker[AsyncSession]) -> None:
+    async with sessions() as session:
+        await apply_heartbeat(
+            session, HEARTBEAT, received_at=datetime.now(UTC) - timedelta(minutes=1)
+        )
+        await session.commit()
+
+
+async def node(sessions: async_sessionmaker[AsyncSession]) -> AnalyticsNode:
+    async with sessions() as session:
+        stored = await session.get(AnalyticsNode, "ml-node-1")
+    assert stored is not None
+    return stored
+
+
+async def run_until_lost(
+    settings: Settings, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    task = asyncio.create_task(worker.run(settings))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while (await node(sessions)).status is not AnalyticsNodeStatus.LOST:  # noqa: ASYNC110
+                await asyncio.sleep(0.05)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_worker_marks_a_silent_node_lost(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.05)
+    await add_silent_node(sessions)
+
+    await run_until_lost(migrated_db, sessions)
+
+    assert (await node(sessions)).lost_reason is AnalyticsLossReason.HEARTBEAT_TIMEOUT
+    assert "analytics node ml-node-1 lost: no heartbeat for 15s" in caplog.text
+
+
+async def test_heartbeat_check_survives_a_database_outage(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    failures = 2
+
+    async def down_twice(*args: object, **kwargs: object) -> list[str]:
+        nonlocal failures
+        if failures:
+            failures -= 1
+            raise OperationalError("UPDATE ...", {}, Exception("connection lost"))
+        return await mark_silent_nodes_lost(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr("app.workers.timers.mark_silent_nodes_lost", down_twice)
+    await add_silent_node(sessions)
+
+    await run_until_lost(migrated_db, sessions)
+
+    warnings = [r for r in caplog.records if "not reachable" in r.getMessage()]
+    assert len(warnings) == 2
+
+
+async def test_a_heartbeat_being_saved_wins_over_the_check(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    # The node was silent, but its heartbeat is saving right now (row
+    # locked). The check waits for it and then finds the node alive.
+    await add_silent_node(sessions)
+    async with sessions() as heartbeat:
+        await apply_heartbeat(heartbeat, HEARTBEAT, received_at=datetime.now(UTC))
+        check = asyncio.create_task(worker.check_heartbeats(sessions, SILENCE))
+        await asyncio.sleep(0.3)
+        assert not check.done()  # really waiting on the heartbeat's lock
+        await heartbeat.commit()
+
+    assert await asyncio.wait_for(check, TIMEOUT) == []
+    assert (await node(sessions)).status is AnalyticsNodeStatus.ONLINE
+
+
+async def test_a_heartbeat_after_the_check_brings_the_node_back(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    # The other order: the check holds the row, the heartbeat waits, then
+    # sees the node lost and reports it online again (a change to announce).
+    await add_silent_node(sessions)
+    async with sessions() as check:
+        lost = await mark_silent_nodes_lost(
+            check, now=datetime.now(UTC), silence=SILENCE
+        )
+        assert lost == ["ml-node-1"]
+
+        async def save_heartbeat() -> HeartbeatApplied:
+            async with sessions() as session:
+                applied = await apply_heartbeat(
+                    session, HEARTBEAT, received_at=datetime.now(UTC)
+                )
+                await session.commit()
+                return applied
+
+        heartbeat = asyncio.create_task(save_heartbeat())
+        await asyncio.sleep(0.3)
+        assert not heartbeat.done()
+        await check.commit()
+
+    applied = await asyncio.wait_for(heartbeat, TIMEOUT)
+    assert applied.node_status is AnalyticsNodeStatus.ONLINE
+    assert (await node(sessions)).status is AnalyticsNodeStatus.ONLINE

@@ -1,5 +1,7 @@
 """Timer worker: fires due timers every second (SRS §6.5).
 
+On the same tick it marks ML nodes lost whose heartbeat stopped (SRS §15 F1).
+
 Run: python -m app.workers.timers
 
 One instance is enough. More are safe (SKIP LOCKED: no timer fires twice) but
@@ -10,7 +12,9 @@ import asyncio
 import logging
 import signal
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, get_settings
 from app.db.errors import describe, is_database_unavailable
@@ -19,6 +23,7 @@ from app.db.session import (
     create_session_factory,
     wait_for_database,
 )
+from app.services.analytics import mark_silent_nodes_lost
 from app.services.timers import fire_due_timers
 
 logger = logging.getLogger(__name__)
@@ -28,11 +33,30 @@ TICK = 1.0  # seconds (SRS §6.5)
 MAX_DELAY = 30.0
 
 
+async def check_heartbeats(
+    sessions: async_sessionmaker[AsyncSession], silence: timedelta
+) -> list[str]:
+    """Marks silent ML nodes lost, in one transaction; returns their ids."""
+    async with sessions() as session:
+        lost = await mark_silent_nodes_lost(
+            session, now=datetime.now(UTC), silence=silence
+        )
+        await session.commit()
+    for node_id in lost:
+        logger.warning(
+            "analytics node %s lost: no heartbeat for %.0fs",
+            node_id,
+            silence.total_seconds(),
+        )
+    return lost
+
+
 async def run(settings: Settings) -> None:
     engine = build_engine(settings)
     try:
         await wait_for_database(engine, first_delay=TICK, max_delay=MAX_DELAY)
         sessions = create_session_factory(engine)
+        heartbeat_timeout = timedelta(seconds=settings.ml_heartbeat_timeout_seconds)
         # Timers that failed in this process; tried again after a restart.
         broken: set[uuid.UUID] = set()
         delay = TICK
@@ -41,9 +65,11 @@ async def run(settings: Settings) -> None:
                 fired = await fire_due_timers(
                     sessions, datetime.now(UTC), broken=broken
                 )
+                await check_heartbeats(sessions, heartbeat_timeout)
             except Exception as error:
                 # Errors of single timers are handled inside; anything else
-                # is a bug and stops the worker loudly.
+                # (in the heartbeat check too) is a bug and stops the worker
+                # loudly.
                 if not is_database_unavailable(error):
                     raise
                 logger.warning(

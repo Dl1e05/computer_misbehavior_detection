@@ -14,7 +14,12 @@ from app.db.models import AnalyticsNode, Camera
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraStatus
 from app.mqtt.heartbeat import parse_heartbeat
-from app.services.analytics import NOTHING, HeartbeatApplied, apply_heartbeat
+from app.services.analytics import (
+    NOTHING,
+    HeartbeatApplied,
+    apply_heartbeat,
+    mark_silent_nodes_lost,
+)
 
 MakeCamera = Callable[[str], Awaitable[Camera]]
 
@@ -345,3 +350,90 @@ async def test_unknown_cameras_are_logged_again_when_the_list_changes(
         )
 
     assert len(caplog.records) == 2
+
+
+# Silent nodes (the timers worker)
+
+SILENCE = timedelta(seconds=15)
+
+
+async def add_node(
+    session: AsyncSession, node_id: str, seen: datetime, status: str = "online"
+) -> None:
+    message = online() | {"node_id": node_id}
+    await apply(session, message, at=seen)
+    if status == "offline":
+        await apply(session, will() | {"node_id": node_id}, at=seen)
+
+
+async def silent_lost(session: AsyncSession, now: datetime) -> list[str]:
+    return await mark_silent_nodes_lost(session, now=now, silence=SILENCE)
+
+
+async def test_a_silent_node_is_lost(db_session: AsyncSession) -> None:
+    await add_node(db_session, "ml-node-1", NOW)
+    check = NOW + SILENCE + timedelta(milliseconds=1)
+
+    assert await silent_lost(db_session, check) == ["ml-node-1"]
+
+    stored = await node(db_session)
+    assert stored.status is AnalyticsNodeStatus.LOST
+    assert stored.lost_reason is AnalyticsLossReason.HEARTBEAT_TIMEOUT
+    assert stored.status_changed_at == check
+    # What the node last said stays, for diagnostics.
+    assert stored.last_seen_at == NOW
+    assert stored.model_version == "fight-1.3.0"
+
+
+async def test_a_node_within_the_silence_stays_online(
+    db_session: AsyncSession,
+) -> None:
+    await add_node(db_session, "ml-node-1", NOW)
+
+    # Exactly the limit is not yet longer than it.
+    assert await silent_lost(db_session, NOW + SILENCE) == []
+    assert (await node(db_session)).status is AnalyticsNodeStatus.ONLINE
+
+
+async def test_only_silent_online_nodes_are_marked(db_session: AsyncSession) -> None:
+    old = NOW - timedelta(minutes=5)
+    await add_node(db_session, "node-c", old)
+    await add_node(db_session, "node-a", old)
+    await add_node(db_session, "node-fresh", NOW)
+    await add_node(db_session, "node-gone", old, status="offline")
+
+    assert await silent_lost(db_session, NOW + timedelta(seconds=1)) == [
+        "node-a",
+        "node-c",
+    ]
+
+    db_session.expire_all()
+    gone = await db_session.get(AnalyticsNode, "node-gone")
+    assert gone is not None
+    # Already lost: its reason and time stay.
+    assert gone.lost_reason is AnalyticsLossReason.NODE_OFFLINE
+    assert gone.status_changed_at == old
+    fresh = await db_session.get(AnalyticsNode, "node-fresh")
+    assert fresh is not None
+    assert fresh.status is AnalyticsNodeStatus.ONLINE
+
+
+async def test_a_lost_node_is_not_marked_again(db_session: AsyncSession) -> None:
+    await add_node(db_session, "ml-node-1", NOW)
+    first = NOW + timedelta(seconds=16)
+    await silent_lost(db_session, first)
+
+    assert await silent_lost(db_session, first + timedelta(seconds=1)) == []
+    assert (await node(db_session)).status_changed_at == first
+
+
+async def test_silence_keeps_the_cameras_status(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    await make_camera("cam-01")
+    await apply(db_session, online(cameras=cameras(cam_01="online")))
+
+    await silent_lost(db_session, NOW + timedelta(minutes=1))
+
+    stored = await camera_row(db_session, "cam-01")
+    assert (stored.status, stored.last_seen_at) == (CameraStatus.ONLINE, NOW)

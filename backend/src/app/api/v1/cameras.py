@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from app.api.changes import actor_of, refuse
 from app.api.deps import SessionDep, require
-from app.api.errors import ApiError
+from app.api.errors import not_found
 from app.api.validators import StorableStr, trimmed
 from app.auth.permissions import Permission
 from app.db.models import Camera, User
@@ -88,7 +88,7 @@ async def camera_status(
 ) -> CameraStatusOut:
     camera = await session.get(Camera, camera_id)
     if camera is None:
-        raise ApiError(404, "NOT_FOUND", "Camera not found.")
+        raise not_found("Camera")
     return CameraStatusOut(
         camera_id=camera.id, status=camera.status, last_seen_at=camera.last_seen_at
     )

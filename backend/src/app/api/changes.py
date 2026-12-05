@@ -44,7 +44,15 @@ async def refuse(
             **context,
         ),
         what=f"refused {action}",
-        context=f"{object_type.value}={object_id} code={failure.code}",
+        # The extra details too (e.g. the code of a camera not yet created):
+        # without them a lost entry could not be traced. Never secrets here.
+        context=" ".join(
+            [
+                f"{object_type.value}={object_id}",
+                *(f"{key}={value}" for key, value in context.items()),
+                f"reason={failure.code}",
+            ]
+        ),
     )
     details = (
         {"current_version": failure.current_version}

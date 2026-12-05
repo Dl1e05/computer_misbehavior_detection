@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Camera, Zone
 from app.domain.audit import AuditObjectType
-from app.domain.zone import polygon_valid
+from app.domain.zone import MAX_POINTS, MIN_POINTS, polygon_valid
 from app.services.changes import (
     Actor,
     ChangeFailed,
@@ -115,5 +115,6 @@ def _check_polygon(polygon: list[list[float]]) -> None:
         raise ChangeFailed(
             400,
             "INVALID_POLYGON",
-            "A zone needs 3 to 100 points [x, y] within 0..1 that enclose an area.",
+            f"A zone needs {MIN_POINTS} to {MAX_POINTS} points [x, y] within 0..1 "
+            "that enclose an area.",
         )

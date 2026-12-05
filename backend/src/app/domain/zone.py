@@ -14,9 +14,11 @@ MIN_AREA = 1e-6
 def polygon_valid(polygon: Sequence[Sequence[float]]) -> bool:
     """Points [x, y], each a real number within 0..1, enclosing some area.
 
-    The count and the pair shape are checked by the request model; here the
-    values, so a refused polygon is audited. NaN and Infinity are refused:
-    Python's JSON reader takes them, Postgres JSONB does not.
+    The request model checks the shape too (pairs, at most MAX_POINTS), on
+    purpose twice: this rule guards every way into the table (dev scripts,
+    later imports), not only the API. The values are checked only here, so a
+    refused polygon is audited. NaN and Infinity are refused: Python's JSON
+    reader takes them, Postgres JSONB does not.
     """
     if not MIN_POINTS <= len(polygon) <= MAX_POINTS:
         return False

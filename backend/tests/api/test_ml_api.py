@@ -1,9 +1,11 @@
 """The ML service's read endpoint (SRS §8.3, BE-FR-63)."""
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Camera, Zone
@@ -136,3 +138,66 @@ async def test_zones_follow_their_cameras_order(
 async def test_nothing_configured(client: AsyncClient) -> None:
     response = await client.get(URL, headers=ML)
     assert response.json() == {"cameras": [], "zones": []}
+
+
+async def test_camera_switched_on_during_the_request(
+    client: AsyncClient,
+    make_camera: MakeCamera,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An admin switches a camera on right after the endpoint's first query.
+    # The answer must still be one consistent picture: every zone with its
+    # camera, never a 500.
+    on = await make_camera("cam-01")
+    off = await make_camera("cam-02")
+    off.enabled = False
+    await add_zone(db_session, on, "Hall")
+    await add_zone(db_session, off, "Gate")
+    real_execute, real_scalars = AsyncSession.execute, AsyncSession.scalars
+    switched = False
+
+    async def switch_on_once() -> None:
+        nonlocal switched
+        if not switched:
+            switched = True
+            await real_execute(
+                db_session,
+                update(Camera).where(Camera.id == off.id).values(enabled=True),
+            )
+
+    async def execute(self: AsyncSession, *args: Any, **kwargs: Any) -> Any:
+        result = await real_execute(self, *args, **kwargs)
+        await switch_on_once()
+        return result
+
+    async def scalars(self: AsyncSession, *args: Any, **kwargs: Any) -> Any:
+        result = await real_scalars(self, *args, **kwargs)
+        await switch_on_once()
+        return result
+
+    monkeypatch.setattr(AsyncSession, "execute", execute)
+    monkeypatch.setattr(AsyncSession, "scalars", scalars)
+
+    response = await client.get(URL, headers=ML)
+
+    assert switched
+    assert response.status_code == 200
+    body = response.json()
+    listed = {camera["camera_id"] for camera in body["cameras"]}
+    assert {zone["camera_id"] for zone in body["zones"]} <= listed
+
+
+async def test_camera_without_active_zones_is_listed(
+    client: AsyncClient, make_camera: MakeCamera, db_session: AsyncSession
+) -> None:
+    # ML may watch it for the other detectors (fire, falls, fights).
+    camera = await make_camera("cam-01")
+    await add_zone(db_session, camera, "Old", active=False)
+
+    body = (await client.get(URL, headers=ML)).json()
+
+    assert body == {
+        "cameras": [{"camera_id": "cam-01", "name": "Camera cam-01"}],
+        "zones": [],
+    }

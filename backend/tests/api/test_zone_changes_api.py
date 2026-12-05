@@ -185,6 +185,15 @@ async def test_nan_in_a_polygon_is_a_400_not_a_500(
         pytest.param({"name": "X", "polygon": [[0.1, 0.1]] * 101}, "body.polygon"),
         pytest.param({"name": "X", "polygon": [["a", "b"]] * 3}, "body.polygon.0.0"),
         pytest.param({"name": "   ", "polygon": SQUARE}, "body.name"),
+        # Strict numbers: lax mode would save these as 1.0, 0.0 and 0.5.
+        pytest.param(
+            {"name": "X", "polygon": [[True, False], [True, True], [False, True]]},
+            "body.polygon.0.0",
+        ),
+        pytest.param(
+            {"name": "X", "polygon": [["0.5", "0.1"], [0.9, 0.1], [0.5, 0.8]]},
+            "body.polygon.0.0",
+        ),
         pytest.param({"name": "X", "polygon": SQUARE, "version": 5}, "body.version"),
     ],
 )
@@ -199,6 +208,16 @@ async def test_malformed_zone_is_a_validation_error(
 
     assert response.status_code == 400
     assert field in response.json()["error"]["details"]["fields"]
+
+
+async def test_whole_numbers_are_coordinates(
+    live_client: AsyncClient, admin: dict[str, str], camera_id: uuid.UUID
+) -> None:
+    # JSON 0 and 1 are numbers like 0.0 and 1.0: strict mode still takes them.
+    zone = await created(
+        live_client, admin, camera_id, polygon=[[0, 0], [1, 0], [1, 1]]
+    )
+    assert zone["polygon"] == [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]
 
 
 # Changing

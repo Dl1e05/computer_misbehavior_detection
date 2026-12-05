@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.api.changes import actor_of, refuse
 from app.api.deps import SessionDep, require
-from app.api.errors import ApiError
+from app.api.errors import not_found
 from app.api.validators import StorableStr, trimmed
 from app.auth.permissions import Permission
 from app.db.models import Camera, User, Zone
@@ -48,14 +48,10 @@ def zone_out(zone: Zone) -> ZoneOut:
         id=zone.id,
         camera_id=zone.camera_id,
         name=zone.name,
-        polygon=[list(point) for point in zone.polygon],
+        polygon=zone.polygon,
         active=zone.active,
         version=zone.version,
     )
-
-
-def camera_not_found() -> ApiError:
-    return ApiError(404, "NOT_FOUND", "Camera not found.")
 
 
 @router.get("/cameras/{camera_id}/zones")
@@ -64,7 +60,7 @@ async def list_zones(
 ) -> ZoneList:
     """The camera's zones, inactive ones too, by name."""
     if await session.get(Camera, camera_id) is None:
-        raise camera_not_found()
+        raise not_found("Camera")
     found = await session.scalars(
         select(Zone).where(Zone.camera_id == camera_id).order_by(Zone.name, Zone.id)
     )
@@ -79,7 +75,10 @@ Name = Annotated[StorableStr, Field(max_length=200), AfterValidator(trimmed)]
 # The shape only: pairs, and at most MAX_POINTS (a limit for the table). The
 # values (within 0..1, real numbers, some area, at least 3 points) are the
 # service's rule, so a refused polygon is audited (INVALID_POLYGON).
-Point = Annotated[list[float], Field(min_length=2, max_length=2)]
+# Strict: real numbers only. Lax mode would quietly take true as 1.0 and
+# "0.5" as 0.5; whole numbers (0, 1) still pass.
+Coordinate = Annotated[float, Field(strict=True)]
+Point = Annotated[list[Coordinate], Field(min_length=2, max_length=2)]
 Polygon = Annotated[list[Point], Field(max_length=MAX_POINTS)]
 
 

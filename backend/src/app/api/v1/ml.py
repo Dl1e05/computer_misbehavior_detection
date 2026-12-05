@@ -11,7 +11,7 @@ import uuid
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import and_, select
 
 from app.api.deps import SessionDep, require_ml_service
 from app.db.models import Camera, Zone
@@ -45,33 +45,33 @@ class MlCamerasZones(BaseModel):
 
 @router.get("/cameras-zones", dependencies=MlService)
 async def cameras_zones(session: SessionDep) -> MlCamerasZones:
-    """Enabled cameras, and the active zones of those cameras only."""
-    cameras = list(
-        await session.scalars(
-            select(Camera).where(Camera.enabled).order_by(Camera.code)
-        )
-    )
-    code_of = {camera.id: camera.code for camera in cameras}
-    zones = await session.scalars(
-        select(Zone)
-        .join(Camera, Camera.id == Zone.camera_id)
-        .where(Zone.active, Camera.enabled)
-        # Grouped by camera code, the same order as `cameras`.
+    """Enabled cameras, and the active zones of those cameras only.
+
+    One query: cameras and zones from the same moment. Two queries would
+    each see the database as it is then, so a camera switched on in between
+    would bring zones without their camera.
+    """
+    rows = await session.execute(
+        select(Camera.code, Camera.name, Zone)
+        .outerjoin(Zone, and_(Zone.camera_id == Camera.id, Zone.active))
+        .where(Camera.enabled)
+        # Zones grouped by camera code, the same order as `cameras`.
         .order_by(Camera.code, Zone.name, Zone.id)
     )
-    return MlCamerasZones(
-        cameras=[
-            MlCameraOut(camera_id=camera.code, name=camera.name) for camera in cameras
-        ],
-        zones=[
-            MlZoneOut(
-                zone_id=zone.id,
-                camera_id=code_of[zone.camera_id],
-                polygon=[list(point) for point in zone.polygon],
-                version=zone.version,
-                active=zone.active,
-                name=zone.name,
+    cameras: list[MlCameraOut] = []
+    zones: list[MlZoneOut] = []
+    for code, name, zone in rows:
+        if not cameras or cameras[-1].camera_id != code:
+            cameras.append(MlCameraOut(camera_id=code, name=name))
+        if zone is not None:  # a camera without active zones
+            zones.append(
+                MlZoneOut(
+                    zone_id=zone.id,
+                    camera_id=code,
+                    polygon=zone.polygon,
+                    version=zone.version,
+                    active=zone.active,
+                    name=zone.name,
+                )
             )
-            for zone in zones
-        ],
-    )
+    return MlCamerasZones(cameras=cameras, zones=zones)

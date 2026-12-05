@@ -1,3 +1,4 @@
+from app.db.models.analytics import AnalyticsNode as AnalyticsNode
 from app.db.models.audit import AuditEntry as AuditEntry
 from app.db.models.camera import Camera as Camera
 from app.db.models.camera import CameraSecret as CameraSecret

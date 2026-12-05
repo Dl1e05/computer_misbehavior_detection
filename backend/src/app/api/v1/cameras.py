@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.api.deps import SessionDep, require
+from app.api.errors import ApiError
 from app.auth.permissions import Permission
 from app.db.models import Camera, User
 from app.domain.camera import CameraSourceType, CameraStatus
@@ -43,6 +44,14 @@ class CameraList(BaseModel):
     items: list[CameraOut]
 
 
+class CameraStatusOut(BaseModel):
+    """The connection only (ТЗ §3.3); `enabled` is in the camera list."""
+
+    camera_id: uuid.UUID
+    status: CameraStatus
+    last_seen_at: datetime | None
+
+
 def camera_out(camera: Camera) -> CameraOut:
     # Field by field, never model_validate(camera): a column added to Camera
     # later must not reach a response by itself.
@@ -66,3 +75,15 @@ async def list_cameras(session: SessionDep, user: ViewCameras) -> CameraList:
     """
     cameras = await session.scalars(select(Camera).order_by(Camera.code))
     return CameraList(items=[camera_out(camera) for camera in cameras])
+
+
+@router.get("/{camera_id}/status")
+async def camera_status(
+    camera_id: uuid.UUID, session: SessionDep, user: ViewCameras
+) -> CameraStatusOut:
+    camera = await session.get(Camera, camera_id)
+    if camera is None:
+        raise ApiError(404, "NOT_FOUND", "Camera not found.")
+    return CameraStatusOut(
+        camera_id=camera.id, status=camera.status, last_seen_at=camera.last_seen_at
+    )

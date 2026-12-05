@@ -1,5 +1,6 @@
 """Cameras over HTTP (SRS §8.3)."""
 
+import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
@@ -99,3 +100,77 @@ async def test_no_cameras_is_an_empty_list(
 ) -> None:
     response = await client.get(CAMERAS, headers=await headers_for(Role.OPERATOR))
     assert response.json() == {"items": []}
+
+
+# The status of one camera
+
+
+@pytest.mark.parametrize(
+    "role", [Role.OPERATOR, Role.HEAD_OF_SECURITY, Role.ADMINISTRATOR]
+)
+async def test_status_of_a_camera(
+    client: AsyncClient,
+    headers_for: Headers,
+    make_camera: MakeCamera,
+    db_session: AsyncSession,
+    role: Role,
+) -> None:
+    camera = await make_camera("cam-01")
+    camera.status = CameraStatus.ERROR
+    camera.last_seen_at = LAST_SEEN
+    camera.source_ref = SECRET_SOURCE
+    await db_session.flush()
+
+    response = await client.get(
+        f"{CAMERAS}/{camera.id}/status", headers=await headers_for(role)
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "camera_id": str(camera.id),
+        "status": "error",
+        "last_seen_at": "2026-12-05T08:59:00Z",
+    }
+
+
+async def test_never_seen_camera_has_no_last_seen(
+    client: AsyncClient, headers_for: Headers, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+
+    response = await client.get(
+        f"{CAMERAS}/{camera.id}/status", headers=await headers_for(Role.OPERATOR)
+    )
+
+    assert response.json() == {
+        "camera_id": str(camera.id),
+        "status": "offline",
+        "last_seen_at": None,
+    }
+
+
+async def test_status_of_an_unknown_camera_is_404(
+    client: AsyncClient, headers_for: Headers
+) -> None:
+    response = await client.get(
+        f"{CAMERAS}/{uuid.uuid4()}/status", headers=await headers_for(Role.OPERATOR)
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+async def test_status_with_a_bad_camera_id_is_a_validation_error(
+    client: AsyncClient, headers_for: Headers
+) -> None:
+    response = await client.get(
+        f"{CAMERAS}/cam-01/status", headers=await headers_for(Role.OPERATOR)
+    )
+    assert response.status_code == 400
+
+
+async def test_status_needs_a_login(
+    client: AsyncClient, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    response = await client.get(f"{CAMERAS}/{camera.id}/status")
+    assert response.status_code == 401

@@ -1,5 +1,7 @@
 """Event worker: receives ML events over MQTT and saves them (SRS §7.1).
 
+Also receives the ML nodes' heartbeats on the same connection (SRS §15 F1).
+
 Run one instance: python -m app.workers.events
 
 A separate process, not part of the API: several API workers would share one
@@ -24,7 +26,9 @@ from app.db.session import (
 from app.mqtt.consumer import (
     Ack,
     EventMessageHandler,
+    HeartbeatMessageHandler,
 )
+from app.mqtt.heartbeat import HEARTBEAT_TOPICS
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +68,7 @@ def acknowledge(client: aiomqtt.Client, message: aiomqtt.Message) -> None:
 async def consume(
     client: aiomqtt.Client,
     handler: EventMessageHandler,
+    heartbeats: HeartbeatMessageHandler,
     on_saved: Callable[[], None],
 ) -> None:
     """Saves and acknowledges messages one at a time, in arrival order.
@@ -72,9 +77,25 @@ async def consume(
     the connection is lost.
     """
     await client.subscribe(EVENT_TOPICS, qos=1)
+    # QoS 0: the broker keeps nothing of it for us while we are offline. A
+    # kept Last Will would arrive after a restart with the time of arrival,
+    # and could mark a node lost that has restarted since. A node that died
+    # meanwhile is marked lost by the heartbeat timeout instead.
+    await client.subscribe(HEARTBEAT_TOPICS, qos=0)
     async for message in client.messages:
         received_at = datetime.now(UTC)
-        ack = await handler.handle(str(message.topic), message.payload, received_at)
+        topic = str(message.topic)
+        if message.topic.matches(HEARTBEAT_TOPICS):
+            saved = await heartbeats.handle(topic, message.payload, received_at)
+            # Acknowledged even if not saved: a heartbeat is never sent again.
+            acknowledge(client, message)
+            if saved:
+                # Progress, like a saved event: without it a site with few
+                # events would keep the longest retry delay, longer than the
+                # heartbeat timeout, after every reconnect.
+                on_saved()
+            continue
+        ack = await handler.handle(topic, message.payload, received_at)
         if ack is Ack.RETRY:
             raise _NotSaved
         acknowledge(client, message)
@@ -90,7 +111,9 @@ async def run(settings: Settings) -> None:
     engine = build_engine(settings)
     try:
         await wait_for_database(engine, first_delay=FIRST_DELAY, max_delay=MAX_DELAY)
-        handler = EventMessageHandler(create_session_factory(engine), settings)
+        sessions = create_session_factory(engine)
+        handler = EventMessageHandler(sessions, settings)
+        heartbeats = HeartbeatMessageHandler(sessions)
         delay = FIRST_DELAY
 
         def saved() -> None:
@@ -103,7 +126,7 @@ async def run(settings: Settings) -> None:
             try:
                 async with new_client(settings) as client:
                     logger.info("connected to the MQTT broker")
-                    await consume(client, handler, saved)
+                    await consume(client, handler, heartbeats, saved)
             except aiomqtt.MqttError as error:
                 logger.warning(
                     "MQTT connection lost (%s), retry in %.0fs", error, delay

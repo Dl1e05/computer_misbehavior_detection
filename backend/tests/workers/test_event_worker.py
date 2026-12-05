@@ -11,7 +11,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 import aiomqtt
 import pytest
@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import (
 from testcontainers.community.mqtt import MosquittoContainer
 
 from app.config import Settings, get_settings
-from app.db.models import Camera, Incident, ProcessedEvent
+from app.db.models import AnalyticsNode, Camera, Incident, ProcessedEvent
 from app.db.session import (
     UnsafeDatabaseRoleError,
     build_engine,
@@ -33,12 +33,15 @@ from app.db.session import (
     create_session_factory,
     wait_for_database,
 )
-from app.domain.camera import CameraSourceType
-from app.mqtt.consumer import Ack, EventMessageHandler
+from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
+from app.domain.camera import CameraSourceType, CameraStatus
+from app.mqtt.consumer import Ack, EventMessageHandler, HeartbeatMessageHandler
+from app.mqtt.heartbeat import HEARTBEAT_TOPICS
 from app.services.ingest import IngestOutcome, ingest_event
 from app.workers import events as worker
 
 TOPIC = "videoanalytics/v1/cameras/cam-01/events"
+HEARTBEAT_TOPIC = "videoanalytics/v1/ml/ml-node-1/heartbeat"
 # Long enough for a slow CI machine; a passing test returns much earlier.
 TIMEOUT = 15.0
 
@@ -79,7 +82,7 @@ async def _empty_tables(settings: Settings) -> None:
             await connection.execute(
                 text(
                     "TRUNCATE cameras, audit_entries, dead_letters, "
-                    "processed_events CASCADE"
+                    "processed_events, analytics_nodes CASCADE"
                 )
             )
     finally:
@@ -139,7 +142,9 @@ def fall() -> bytes:
     ).encode()
 
 
-async def publish(settings: Settings, *payloads: bytes) -> None:
+async def publish(
+    settings: Settings, *payloads: bytes, topic: str = TOPIC, qos: int = 1
+) -> None:
     """Publishes like ML: QoS 1, returns once the broker has each message."""
     async with aiomqtt.Client(
         settings.mqtt_host,
@@ -147,7 +152,7 @@ async def publish(settings: Settings, *payloads: bytes) -> None:
         identifier=f"ml-{uuid.uuid4().hex[:8]}",
     ) as client:
         for payload in payloads:
-            await client.publish(TOPIC, payload, qos=1)
+            await client.publish(topic, payload, qos=qos)
 
 
 class Worker:
@@ -328,6 +333,216 @@ async def test_retry_delay_grows_and_resets_after_progress(
     assert pauses[2] > pauses[0] + 0.2  # 0.4 s against 0.1 s
     after_progress = tries[second][1] - tries[second][0]
     assert after_progress < pauses[2] - 0.15
+
+
+# Heartbeats
+
+
+def heartbeat(status: str = "online") -> bytes:
+    message: dict[str, Any] = {
+        "schema_version": "1.0",
+        "node_id": "ml-node-1",
+        "run_id": "run-1",
+        "status": status,
+    }
+    if status == "online":
+        message["sent_at"] = "2026-12-05T09:00:00.000Z"
+        message["cameras"] = [{"camera_id": "cam-01", "status": "online"}]
+    return json.dumps(message).encode()
+
+
+async def node_status(
+    sessions: async_sessionmaker[AsyncSession],
+) -> AnalyticsNode | None:
+    async with sessions() as session:
+        return await session.get(AnalyticsNode, "ml-node-1")
+
+
+async def node_is(
+    sessions: async_sessionmaker[AsyncSession], status: AnalyticsNodeStatus
+) -> None:
+    async def reached() -> bool:
+        node = await node_status(sessions)
+        return node is not None and node.status is status
+
+    await wait_until(reached)
+
+
+async def connect_with_will(settings: Settings, will: bytes) -> asyncio.StreamWriter:
+    """Connects like ML with a Last Will (MQTT 3.1.1 CONNECT, by hand).
+
+    By hand because an MQTT client library always says goodbye properly,
+    and then the broker sends no will. Closing this socket does not.
+    """
+
+    def text(value: bytes) -> bytes:
+        return len(value).to_bytes(2, "big") + value
+
+    # Flags: will retain 0, will QoS 1 (0x08), will flag (0x04), clean (0x02).
+    body = (
+        text(b"MQTT")
+        + bytes([4, 0x0E])
+        + (60).to_bytes(2, "big")
+        + text(f"ml-will-{uuid.uuid4().hex[:8]}".encode())
+        + text(HEARTBEAT_TOPIC.encode())
+        + text(will)
+    )
+    # Remaining length: 7 bits per byte, the high bit says "more follows".
+    length, size = b"", len(body)
+    while True:
+        size, digit = divmod(size, 128)
+        length += bytes([digit | (0x80 if size else 0)])
+        if not size:
+            break
+    reader, writer = await asyncio.open_connection(
+        settings.mqtt_host, settings.mqtt_port
+    )
+    writer.write(b"\x10" + length + body)
+    await writer.drain()
+    connack = await asyncio.wait_for(reader.readexactly(4), TIMEOUT)
+    assert connack == bytes([0x20, 2, 0, 0]), connack  # accepted
+    return writer
+
+
+async def test_heartbeat_updates_the_node_and_its_cameras(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    running: Worker,
+    outcomes: list[str],
+) -> None:
+    await running.start()
+    # Like ML: heartbeats at QoS 0, events at QoS 1, on one connection.
+    await publish(settings, heartbeat(), topic=HEARTBEAT_TOPIC, qos=0)
+    await publish(settings, fall())
+
+    await node_is(sessions, AnalyticsNodeStatus.ONLINE)
+    await processed(sessions, 1)
+    async with sessions() as session:
+        camera = await session.scalar(select(Camera).where(Camera.code == "cam-01"))
+    assert camera is not None
+    assert camera.status is CameraStatus.ONLINE
+    assert outcomes == ["accepted"]
+
+
+@pytest.fixture
+def handled(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
+    """Every heartbeat payload the worker handles, in order."""
+    real = HeartbeatMessageHandler.handle
+    seen: list[bytes] = []
+
+    async def recording(
+        self: HeartbeatMessageHandler,
+        topic: str,
+        payload: bytes,
+        received_at: datetime,
+    ) -> bool:
+        seen.append(payload)
+        return await real(self, topic, payload, received_at)
+
+    monkeypatch.setattr(HeartbeatMessageHandler, "handle", recording)
+    return seen
+
+
+async def test_last_will_marks_the_node_lost_once(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    running: Worker,
+    handled: list[bytes],
+) -> None:
+    await running.start()
+    await publish(settings, heartbeat(), topic=HEARTBEAT_TOPIC, qos=0)
+    await node_is(sessions, AnalyticsNodeStatus.ONLINE)
+
+    ml = await connect_with_will(settings, heartbeat("offline"))
+    ml.transport.abort()  # the connection dies without a DISCONNECT
+    await node_is(sessions, AnalyticsNodeStatus.LOST)
+
+    node = await node_status(sessions)
+    assert node is not None
+    assert node.lost_reason is AnalyticsLossReason.NODE_OFFLINE
+    # The will came at QoS 1 and was acknowledged: a restart does not get it
+    # again.
+    await running.stop()
+    await running.start()
+    await asyncio.sleep(1)
+    assert handled == [heartbeat(), heartbeat("offline")]
+
+
+async def test_last_will_sent_while_the_worker_was_down_is_not_kept(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    running: Worker,
+    handled: list[bytes],
+) -> None:
+    # Kept, it would arrive after the restart with the time of arrival and
+    # could mark lost a node that has restarted since. A node that really
+    # died is marked lost by the heartbeat timeout (timers worker).
+    await running.start()
+    await publish(settings, heartbeat(), topic=HEARTBEAT_TOPIC, qos=0)
+    await node_is(sessions, AnalyticsNodeStatus.ONLINE)
+    await running.stop()
+
+    ml = await connect_with_will(settings, heartbeat("offline"))
+    ml.transport.abort()
+    await asyncio.sleep(0.5)  # the broker notices the dead connection
+    await running.start()
+    await publish(settings, fall())
+    # The event comes after anything the broker kept for us.
+    await processed(sessions, 1)
+
+    assert handled == [heartbeat()]
+    node = await node_status(sessions)
+    assert node is not None
+    assert node.status is AnalyticsNodeStatus.ONLINE
+
+
+class FakeClient:
+    """Just enough of aiomqtt.Client for consume(): fixed messages."""
+
+    def __init__(self, messages: list[aiomqtt.Message]) -> None:
+        self._messages = messages
+        self.subscribed: list[tuple[str, int]] = []
+        self.acked: list[int] = []
+        self._client = self  # acknowledge() calls client._client.ack
+
+    async def subscribe(self, topic: str, qos: int) -> None:
+        self.subscribed.append((topic, qos))
+
+    def ack(self, mid: int, qos: int) -> None:
+        self.acked.append(mid)
+
+    @property
+    async def messages(self) -> AsyncIterator[aiomqtt.Message]:
+        for message in self._messages:
+            yield message
+
+
+class FakeHeartbeats:
+    async def handle(self, topic: str, payload: bytes, received_at: datetime) -> bool:
+        return payload == b"saved"
+
+
+async def test_a_saved_heartbeat_counts_as_progress() -> None:
+    # On a site with few events the retry delay must still reset, or it
+    # would stay above the heartbeat timeout after every reconnect.
+    client = FakeClient(
+        [
+            aiomqtt.Message(HEARTBEAT_TOPIC, b"saved", 0, False, 1, None),
+            aiomqtt.Message(HEARTBEAT_TOPIC, b"dropped", 0, False, 2, None),
+        ]
+    )
+    progress: list[int] = []
+
+    await worker.consume(
+        cast(aiomqtt.Client, client),
+        cast(EventMessageHandler, None),
+        cast(HeartbeatMessageHandler, FakeHeartbeats()),
+        lambda: progress.append(1),
+    )
+
+    assert progress == [1]
+    assert client.acked == [1, 2]  # both: a heartbeat is never sent again
+    assert (HEARTBEAT_TOPICS, 0) in client.subscribed
 
 
 # Without a broker

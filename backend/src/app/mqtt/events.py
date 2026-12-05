@@ -13,7 +13,7 @@ SRS failure code, so the caller can read the code straight from the error.
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Self
 
 from pydantic import (
@@ -38,6 +38,7 @@ from app.domain.event import (
     FailureCode,
 )
 from app.domain.incident import IncidentType
+from app.mqtt.limits import INT32_MAX, INT64_MAX, storable_time, without_nul
 
 # extra="ignore": V3 accepts any minor version of a supported major one, so
 # a field added in schema 1.1 must not make BE reject the whole event.
@@ -56,16 +57,6 @@ _SCHEMA_VERSION = re.compile(r"([0-9]+)\.([0-9]+)")
 # a participant are checked: anywhere else they are unknown fields, which are
 # ignored and never saved.
 FACE_FIELDS = ("embedding", "embedding_model_version", "snapshot_ref")
-
-# Limits of the Postgres columns for zone_version and track_id: a larger number
-# would fail to save, so the message would never be acknowledged and would come
-# back forever.
-_INT32_MAX = 2**31 - 1
-_INT64_MAX = 2**63 - 1
-
-# The database driver saves exactly this time as -infinity, which comes back
-# without a timezone and cannot be compared with other times.
-_MIN_TIME = datetime.min.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -87,17 +78,14 @@ class EventLimits:
             raise ValueError("max_future must be >= 0")
 
 
+def schema_supported(value: str) -> bool:
+    """V3: any minor version of a supported major version, e.g. "1.2"."""
+    match = _SCHEMA_VERSION.fullmatch(value)
+    return match is not None and int(match.group(1)) in SUPPORTED_SCHEMA_MAJORS
+
+
 def _fail(code: FailureCode, message: str) -> PydanticCustomError:
     return PydanticCustomError(code.value, message)
-
-
-def _without_nul(value: object) -> object:
-    # Postgres text and jsonb cannot store U+0000. A value that fails to save
-    # would roll back the transaction, so the message would never be
-    # acknowledged and would come back forever. Rejecting it here ends that.
-    if isinstance(value, str) and "\x00" in value:
-        raise ValueError("text must not contain U+0000")
-    return value
 
 
 def _limits(info: ValidationInfo) -> EventLimits:
@@ -128,7 +116,7 @@ class Participant(BaseModel):
     model_config = _CONTRACT_CONFIG
 
     # ByteTrack id, counted from 0; unique per camera and run_id.
-    track_id: int = Field(ge=0, le=_INT64_MAX)
+    track_id: int = Field(ge=0, le=INT64_MAX)
     # Detection or track confidence; not an identity score.
     confidence: float = Field(ge=0, le=1)
     bbox: NormalizedBox | None = None
@@ -157,7 +145,7 @@ class MlEvent(BaseModel):
     run_id: str = Field(min_length=1, max_length=128)
     zone_id: str | None = None
     # Version of the zone that ML used; not required, an old one is no fault.
-    zone_version: int | None = Field(default=None, ge=0, le=_INT32_MAX)
+    zone_version: int | None = Field(default=None, ge=0, le=INT32_MAX)
     # Detection pipeline version, e.g. "fight-temporal-1.3.0/yolo26-det-2.0.1".
     model_version: str = Field(min_length=1, max_length=128)
     # Confidence of the whole event; not an identity score.
@@ -174,7 +162,7 @@ class MlEvent(BaseModel):
     @field_validator("*")
     @classmethod
     def _no_nul(cls, value: object) -> object:
-        return _without_nul(value)
+        return without_nul(value)
 
     @field_validator("episode_id")
     @classmethod
@@ -189,8 +177,7 @@ class MlEvent(BaseModel):
     @classmethod
     def _supported_schema(cls, value: str) -> str:
         # V3: any minor version of a supported major version.
-        match = _SCHEMA_VERSION.fullmatch(value)
-        if match is None or int(match.group(1)) not in SUPPORTED_SCHEMA_MAJORS:
+        if not schema_supported(value):
             # No value in the message: it goes to logs (see Rejection).
             raise _fail(FailureCode.UNSUPPORTED_SCHEMA, "unsupported schema version")
         return value
@@ -209,7 +196,7 @@ class MlEvent(BaseModel):
         # V9: RFC 3339 with timezone Z.
         if value.utcoffset() != timedelta(0):
             raise _fail(FailureCode.INVALID_TIMESTAMP, "occurred_at must be UTC")
-        if value == _MIN_TIME:
+        if not storable_time(value):
             raise _fail(FailureCode.INVALID_TIMESTAMP, "occurred_at is not a real time")
         return value
 

@@ -103,3 +103,23 @@ def test_clip_window_may_be_one_sided(pre: int, post: int) -> None:
     settings = make_settings(clip_pre_roll_seconds=pre, clip_post_roll_seconds=post)
     assert settings.clip_pre_roll_seconds == pre
     assert settings.clip_post_roll_seconds == post
+
+
+def test_ml_heartbeat_timeout_defaults_to_three_heartbeats() -> None:
+    # ML sends one every 5 s and calls a node lost after 15 s.
+    assert make_settings().ml_heartbeat_timeout_seconds == 15
+
+
+@pytest.mark.parametrize("seconds", [10, 60])
+def test_ml_heartbeat_timeout_can_be_set(seconds: int) -> None:
+    assert (
+        make_settings(ml_heartbeat_timeout_seconds=seconds).ml_heartbeat_timeout_seconds
+        == seconds
+    )
+
+
+@pytest.mark.parametrize("seconds", [0, 5, 9])
+def test_ml_heartbeat_timeout_allows_a_missed_heartbeat(seconds: int) -> None:
+    # Shorter would show analytics lost after one dropped QoS 0 heartbeat.
+    with pytest.raises(ValidationError, match="ml_heartbeat_timeout_seconds"):
+        make_settings(ml_heartbeat_timeout_seconds=seconds)

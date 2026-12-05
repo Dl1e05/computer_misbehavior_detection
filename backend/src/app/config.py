@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # is only a warning (V10). Proposed value, the SRS sets none.
     event_max_future_seconds: PositiveInt = 60
     signed_link_ttl_seconds: PositiveInt = 60
+    # An ML node with no heartbeat for longer than this is lost (SRS §15 F1).
+    # ML sends one every 5 s; at least two of them may be missed before
+    # analytics shows as lost, since QoS 0 heartbeats can be dropped.
+    ml_heartbeat_timeout_seconds: int = Field(default=15, ge=10)
 
     # Identification
     ident_top_k: PositiveInt = 5

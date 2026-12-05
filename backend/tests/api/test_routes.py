@@ -109,3 +109,11 @@ def test_a_forgotten_check_is_found() -> None:
     app.add_api_route(f"{PREFIX}/checked", checked)
 
     assert unchecked(app) == {("GET", f"{PREFIX}/forgot")}
+
+
+def test_schema_names_are_not_mangled() -> None:
+    # Two response models with the same name get names like
+    # "app__api__v1__cameras__CameraOut", and so do the frontend's types
+    # generated from them. Each model name must be unique.
+    names = create_app().openapi()["components"]["schemas"]
+    assert [name for name in names if "__" in name] == []

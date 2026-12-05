@@ -2,6 +2,7 @@
 and the permission check.
 """
 
+import hmac
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -35,6 +36,20 @@ def bearer_token(
     if credentials is None:
         raise ApiError(401, "UNAUTHENTICATED", "Login required.")
     return credentials.credentials
+
+
+async def require_ml_service(
+    token: Annotated[str, Depends(bearer_token)], settings: SettingsDep
+) -> None:
+    """Lets only the ML service in (SVC-ML, SRS §8.3), never a user.
+
+    Its token is compared in constant time: a byte-by-byte compare would
+    tell an attacker, by its timing, how much of a guess was right. A user's
+    session token is not this token, so it gets the same 401.
+    """
+    expected = settings.ml_service_token.get_secret_value()
+    if not hmac.compare_digest(token.encode(), expected.encode()):
+        raise ApiError(401, "UNAUTHENTICATED", "Login required.")
 
 
 async def current_user(

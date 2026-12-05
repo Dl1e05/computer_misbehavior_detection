@@ -27,6 +27,7 @@ REQUIRED_TEST_ENV = {
     "MQTT_PASSWORD": "test",
     "SESSION_SIGNING_KEY": "test-session-key-0123456789abcdef",
     "CLIP_LINK_SIGNING_KEY": "test-clip-link-key-0123456789abcdef",
+    "ML_SERVICE_TOKEN": "test-ml-service-token-0123456789abcdef",
 }
 
 

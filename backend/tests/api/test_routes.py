@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts
 
-from app.api.deps import CurrentUser, RequirePermission, require
+from app.api.deps import CurrentUser, RequirePermission, require, require_ml_service
 from app.auth.permissions import Permission
 from app.db.models import User
 from app.main import create_app
@@ -27,6 +27,10 @@ PUBLIC = {
 ANY_USER = {
     ("POST", "/api/v1/auth/logout"),
     ("GET", "/api/v1/auth/me"),
+}
+# The ML service, never a user (SVC-ML, SRS §8.3).
+SERVICE = {
+    ("GET", "/api/v1/ml/cameras-zones"),
 }
 
 
@@ -63,7 +67,12 @@ def unchecked(app: FastAPI) -> set[tuple[str, str]]:
         for key, calls in routes(app).items()
         if key not in PUBLIC | ANY_USER
         and not any(isinstance(call, RequirePermission) for call in calls)
+        and not (key in SERVICE and require_ml_service in calls)
     }
+
+
+def service_routes(app: FastAPI) -> set[tuple[str, str]]:
+    return {key for key, calls in routes(app).items() if require_ml_service in calls}
 
 
 def test_every_api_route_has_a_permission_check() -> None:
@@ -72,7 +81,13 @@ def test_every_api_route_has_a_permission_check() -> None:
 
 def test_the_lists_name_only_routes_that_exist() -> None:
     # A renamed route must not leave a stale entry open in these lists.
-    assert PUBLIC | ANY_USER <= set(routes(create_app()))
+    assert PUBLIC | ANY_USER | SERVICE <= set(routes(create_app()))
+
+
+def test_service_routes_are_exactly_the_listed_ones() -> None:
+    # The service token opens only what is listed; a user route given it by
+    # mistake (or a new service route) fails here until decided on purpose.
+    assert service_routes(create_app()) == SERVICE
 
 
 # WebSockets cannot use require(): the token comes as the first message (not

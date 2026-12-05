@@ -13,10 +13,11 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.api.deps import SessionDep, require, save_refusal
 from app.api.errors import ApiError, request_id_of, validation_error
+from app.api.validators import StorableStr
 from app.auth.permissions import Permission
 from app.db.models import Incident, User
 from app.domain.incident import (
@@ -41,7 +42,9 @@ from app.services.incident_queries import (
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
 
-class CameraOut(BaseModel):
+class IncidentCameraOut(BaseModel):
+    """The camera an incident is on (the camera API has the full CameraOut)."""
+
     id: uuid.UUID
     code: str
     name: str
@@ -83,7 +86,7 @@ class IncidentSummary(BaseModel):
     # SRS §8.4: suspicions are in the feed, but marked (they raise no alarm).
     suspected: bool
     occurred_at: datetime
-    camera: CameraOut
+    camera: IncidentCameraOut
     clip_state: ClipState
     # Grows with every change: lets the UI ignore an older copy later.
     version: int
@@ -232,7 +235,7 @@ def _summary_fields(incident: Incident, camera: CameraRef) -> dict[str, object]:
         "status": incident.status,
         "suspected": incident.status is IncidentStatus.SUSPECTED,
         "occurred_at": incident.occurred_at,
-        "camera": CameraOut(id=camera.id, code=camera.code, name=camera.name),
+        "camera": IncidentCameraOut(id=camera.id, code=camera.code, name=camera.name),
         "clip_state": incident.clip_state,
         "version": incident.version,
     }
@@ -288,15 +291,7 @@ def _card(found: CardData, user: User) -> IncidentCard:
 MAX_TEXT = 4000
 
 
-def _storable(value: str | None) -> str | None:
-    # Postgres text cannot hold U+0000: saving it would fail with a 500 and
-    # no audit entry, so it is refused here as a bad request.
-    if value is not None and "\x00" in value:
-        raise ValueError("text must not contain U+0000")
-    return value
-
-
-Text = Annotated[str | None, Field(max_length=MAX_TEXT), AfterValidator(_storable)]
+Text = Annotated[StorableStr, Field(max_length=MAX_TEXT)] | None
 
 
 class _ActionBody(BaseModel):

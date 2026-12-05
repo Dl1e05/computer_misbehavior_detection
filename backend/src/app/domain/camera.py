@@ -1,6 +1,6 @@
 import re
 from enum import StrEnum
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import unquote, urlsplit
 
 
 class CameraSourceType(StrEnum):
@@ -23,10 +23,17 @@ class CameraStatus(StrEnum):
     ERROR = "error"
 
 
-# Query parameters some cameras take a login in, e.g. ?user=admin&password=x.
-_CREDENTIAL_PARAMETERS = frozenset(
-    {"user", "username", "login", "password", "passwd", "pass", "pwd", "token", "key"}
+# Cameras take a login in many places, not only before the host: in the
+# query (?user=admin&password=x), in the path (XMEye:
+# /user=admin&password=x&channel=1.sdp), after ";" or "#", under short names
+# (usr, psw). So any "name=" ANYWHERE whose name looks like a login is
+# refused. A false alarm is a 400 the admin can see; a miss stores a password.
+_LOGIN_NAMES = frozenset(
+    {"user", "usr", "username", "user_name", "userid", "uid", "login", "account"}
+    | {"key", "apikey", "api_key", "sig", "signature"}
 )
+_LOGIN_NAME_PARTS = ("pass", "pwd", "psw", "token", "secret", "auth", "cred")
+_NAME_BEFORE_EQUALS = re.compile(r"([A-Za-z_][A-Za-z0-9_.-]*)\s*=")
 _STREAM_SCHEMES = frozenset({"rtsp", "rtsps"})
 # A secret reference is the NAME of a variable in the media server's
 # environment, e.g. CAM_LOBBY_PASSWORD; never the password itself (§14.4).
@@ -54,21 +61,32 @@ def source_problem(
     # Blank, padded, or U+0000 (which Postgres text cannot hold).
     if not value or value != source_ref or "\x00" in value:
         return SourceProblem.INVALID_SOURCE
+    if _has_login(value):
+        # Checked first, for any type: a login is refused wherever it is.
+        return SourceProblem.CREDENTIALS_IN_SOURCE
+    if source_type is CameraSourceType.FILE:
+        # A path on the media server, not an address.
+        return SourceProblem.INVALID_SOURCE if "://" in value else None
     try:
         parts = urlsplit(value)
-        query = parse_qs(parts.query, keep_blank_values=True)
+        parts.port  # noqa: B018 - read only to check it: "x" or 99999 raises
     except ValueError:
         return SourceProblem.INVALID_SOURCE
-    # Checked first, for any type: a login is refused wherever it is.
-    if "@" in parts.netloc or _CREDENTIAL_PARAMETERS & {k.lower() for k in query}:
-        return SourceProblem.CREDENTIALS_IN_SOURCE
-    if source_type is CameraSourceType.RTSP:
-        if parts.scheme.lower() not in _STREAM_SCHEMES or not parts.hostname:
-            return SourceProblem.INVALID_SOURCE
-    elif "://" in value:
-        # A file is a path on the media server, not an address.
+    if parts.scheme.lower() not in _STREAM_SCHEMES or not parts.hostname:
         return SourceProblem.INVALID_SOURCE
     return None
+
+
+def _has_login(value: str) -> bool:
+    # Also as decoded: %40 is "@", %3D is "=".
+    for text in {value, unquote(value)}:
+        if "@" in text:
+            return True
+        for name in _NAME_BEFORE_EQUALS.findall(text):
+            lowered = name.lower()
+            if lowered in _LOGIN_NAMES or any(p in lowered for p in _LOGIN_NAME_PARTS):
+                return True
+    return False
 
 
 def secret_ref_valid(secret_ref: str) -> bool:

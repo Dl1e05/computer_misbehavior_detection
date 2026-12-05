@@ -28,7 +28,7 @@ MODELS = [
 def test_models_are_found() -> None:
     # Guards the test itself: an empty list would make it pass vacuously.
     assert {model.__name__ for model in MODELS} >= {
-        "CameraOut",
+        "IncidentCameraOut",
         "IncidentCard",
         "ParticipantOut",
         "ClipOut",

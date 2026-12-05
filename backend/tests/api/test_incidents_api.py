@@ -19,7 +19,6 @@ from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import IncidentStatus, IncidentType, Role, severity_for
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
-PASSWORD = "correct-horse-battery"
 FEED = "/api/v1/incidents"
 # A stream address with a password: it must never reach a response.
 SECRET_SOURCE = "rtsp://admin:camera-secret-42@10.0.0.5/stream"

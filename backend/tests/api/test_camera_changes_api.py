@@ -237,6 +237,7 @@ async def test_unknown_field_is_refused_without_its_value(
         pytest.param({"code": "cam lobby"}, "body.code", id="code with a space"),
         pytest.param({"code": ""}, "body.code", id="empty code"),
         pytest.param({"name": ""}, "body.name", id="empty name"),
+        pytest.param({"name": "   "}, "body.name", id="blank name"),
         pytest.param({"name": "Lob\x00by"}, "body.name", id="U+0000 in name"),
         pytest.param({"source_type": "usb"}, "body.source_type", id="unknown type"),
         pytest.param({"source_ref": "x" * 2001}, "body.source_ref", id="too long"),
@@ -276,6 +277,13 @@ async def test_two_admins_adding_the_same_code_at_once(
     assert sorted(r.status_code for r in responses) == [201, 409]
     async with sessions() as session:
         assert len(list(await session.scalars(select(Camera)))) == 1
+
+
+async def test_name_is_saved_without_padding(
+    client: AsyncClient, admin: dict[str, str]
+) -> None:
+    camera = await created(client, admin, name="  Lobby  ")
+    assert camera["name"] == "Lobby"
 
 
 # Changing

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import SessionDep, require, save_refusal
 from app.api.errors import ApiError, request_id_of
+from app.api.validators import StorableStr, trimmed
 from app.auth.permissions import Permission
 from app.db.models import Camera, User
 from app.domain.camera import CameraSourceType, CameraStatus
@@ -76,8 +77,8 @@ async def list_cameras(session: SessionDep, user: ViewCameras) -> CameraList:
 
     No paging: a site has tens of cameras, not thousands.
     """
-    cameras = await session.scalars(select(Camera).order_by(Camera.code))
-    return CameraList(items=[camera_out(camera) for camera in cameras])
+    found = await session.scalars(select(Camera).order_by(Camera.code))
+    return CameraList(items=[camera_out(camera) for camera in found])
 
 
 @router.get("/{camera_id}/status")
@@ -100,16 +101,11 @@ ManageCameras = Annotated[User, Depends(require(Permission.CAMERAS_MANAGE))]
 CODE_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 
 
-def _no_nul(value: str) -> str:
-    # Postgres text cannot hold U+0000: a 400, not a 500.
-    if "\x00" in value:
-        raise ValueError("text must not contain U+0000")
-    return value
-
-
-Name = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_no_nul)]
-# Checked further by the service (no login inside, the right kind of address),
-# so a refused source is audited. Length here: a limit for the table.
+Name = Annotated[StorableStr, Field(max_length=200), AfterValidator(trimmed)]
+# Here only its length (a limit for the table). Whether it may be stored at
+# all (no login inside, the right kind of address) is the service's rule, so
+# that refusal is audited. A malformed body (a 400 VALIDATION_ERROR, as
+# anywhere in this API) is not.
 Source = Annotated[str, Field(min_length=1, max_length=2000)]
 SecretRef = Annotated[str, Field(min_length=1, max_length=128)]
 
@@ -208,7 +204,7 @@ async def create_camera(
         raise await _refuse(
             session, failure, action=cameras.CREATE, actor=actor, code=body.code
         ) from None
-    out = camera_out(camera)  # before the commit, which expires the row
+    out = camera_out(camera)
     await session.commit()
     return out
 

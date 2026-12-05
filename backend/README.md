@@ -20,7 +20,7 @@ API часть проекта computermisbehaviordetection.
    - Два пользователя БД, с **разными** именами и паролями:
      - `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD` — владелец схемы, только для миграций (Alembic);
      - `DB_USER` / `DB_PASSWORD` — ограниченный пользователь приложения: не может менять или удалять Audit (BE-FR-75). Его создаёт `postgres/init/` при первом запуске базы.
-   - Ключи подписи (`SESSION_SIGNING_KEY`, `CLIP_LINK_SIGNING_KEY`) — минимум 32 символа и разные. Сгенерировать:
+   - Ключи подписи (`SESSION_SIGNING_KEY`, `CLIP_LINK_SIGNING_KEY`) и токен ML-сервиса (`ML_SERVICE_TOKEN`) — минимум 32 символа и все разные. Без любого из них не запустятся ни API, ни воркеры, ни `alembic upgrade`. `ML_SERVICE_TOKEN` передаётся ML-команде лично (не в чат и не в репозиторий): с ним ML читает камеры и зоны (`GET /api/v1/ml/cameras-zones`). Сгенерировать каждый:
      ```bash
      uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
      ```

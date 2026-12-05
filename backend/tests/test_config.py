@@ -17,6 +17,7 @@ def make_settings(password: str) -> Settings:
         mqtt_password="test",
         session_signing_key="test-session-key-0123456789abcdef",
         clip_link_signing_key="test-clip-link-key-0123456789abcdef",
+        ml_service_token="test-ml-service-token-0123456789abcdef",
     )
 
 

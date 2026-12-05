@@ -8,6 +8,7 @@ from app.config import Settings
 
 LONG_KEY_A = "a" * 32
 LONG_KEY_B = "b" * 32
+LONG_KEY_C = "c" * 32
 
 
 def make_settings(
@@ -25,6 +26,7 @@ def make_settings(
         "mqtt_password": "test",
         "session_signing_key": session_key,
         "clip_link_signing_key": clip_key,
+        "ml_service_token": LONG_KEY_C,
     }
     return Settings(**(values | overrides))
 
@@ -45,6 +47,20 @@ def test_short_signing_key_is_rejected_without_echoing_it() -> None:
 def test_signing_keys_must_differ() -> None:
     with pytest.raises(ValidationError, match="must differ"):
         make_settings(LONG_KEY_A, LONG_KEY_A)
+
+
+@pytest.mark.parametrize("same_as", [LONG_KEY_A, LONG_KEY_B])
+def test_ml_token_must_differ_from_the_signing_keys(same_as: str) -> None:
+    with pytest.raises(ValidationError, match="must differ"):
+        make_settings(ml_service_token=same_as)
+
+
+def test_short_ml_token_is_rejected_without_echoing_it() -> None:
+    with pytest.raises(ValidationError) as error:
+        make_settings(ml_service_token="short-token")
+
+    assert "ml_service_token" in str(error.value)
+    assert "short-token" not in str(error.value)
 
 
 def test_shell_leftovers_are_removed_from_environment() -> None:

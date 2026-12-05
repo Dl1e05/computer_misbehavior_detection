@@ -72,15 +72,22 @@ class Settings(BaseSettings):
     # and never the same, so a clip link can't pass as a session token.
     session_signing_key: SecretStr = Field(min_length=32)
     clip_link_signing_key: SecretStr = Field(min_length=32)
+    # The ML service's login for its read endpoint (SRS §8.3, SVC-ML): not a
+    # user, so not a session; one shared secret, sent as a Bearer token.
+    ml_service_token: SecretStr = Field(min_length=32)
 
     @model_validator(mode="after")
-    def _signing_keys_differ(self) -> Self:
-        if (
-            self.session_signing_key.get_secret_value()
-            == self.clip_link_signing_key.get_secret_value()
-        ):
+    def _secrets_differ(self) -> Self:
+        # One leaked secret must not open what another one guards.
+        secrets = [
+            self.session_signing_key.get_secret_value(),
+            self.clip_link_signing_key.get_secret_value(),
+            self.ml_service_token.get_secret_value(),
+        ]
+        if len(set(secrets)) != len(secrets):
             raise ValueError(
-                "SESSION_SIGNING_KEY and CLIP_LINK_SIGNING_KEY must differ"
+                "SESSION_SIGNING_KEY, CLIP_LINK_SIGNING_KEY and ML_SERVICE_TOKEN "
+                "must differ"
             )
         return self
 

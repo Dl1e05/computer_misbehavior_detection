@@ -50,7 +50,9 @@ class IncidentCameraOut(BaseModel):
     name: str
 
 
-class ZoneOut(BaseModel):
+class IncidentZoneOut(BaseModel):
+    """The zone an incident is in (the zones API has the full ZoneOut)."""
+
     id: uuid.UUID
     name: str
 
@@ -95,7 +97,7 @@ class IncidentSummary(BaseModel):
 class IncidentCard(IncidentSummary):
     """The card (BE-FR-21): the summary and more."""
 
-    zone: ZoneOut | None
+    zone: IncidentZoneOut | None
     confidence: float | None
     participants: list[ParticipantOut]
     timers: list[TimerOut]
@@ -245,7 +247,9 @@ def _card(found: CardData, user: User) -> IncidentCard:
     incident = found.incident
     return IncidentCard(
         **_summary_fields(incident, found.camera),
-        zone=ZoneOut(id=found.zone.id, name=found.zone.name) if found.zone else None,
+        zone=IncidentZoneOut(id=found.zone.id, name=found.zone.name)
+        if found.zone
+        else None,
         confidence=incident.confidence,
         participants=[
             ParticipantOut(

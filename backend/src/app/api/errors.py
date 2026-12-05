@@ -83,6 +83,11 @@ async def _api_error(request: Request, exc: Exception) -> JSONResponse:
 VALIDATION_MESSAGE = "Request is invalid."
 
 
+def not_found(what: str) -> ApiError:
+    """404 for an object that is not there, e.g. not_found("Camera")."""
+    return ApiError(404, "NOT_FOUND", f"{what} not found.")
+
+
 def validation_error(fields: list[str]) -> ApiError:
     """The same 400 as a request that fails validation, for checks done in
     an endpoint (e.g. a cursor only the service can read)."""

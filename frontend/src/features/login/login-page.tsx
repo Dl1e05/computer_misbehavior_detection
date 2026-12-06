@@ -2,7 +2,7 @@ import { Logo } from '@/shared/ui/logo'
 import { LoginForm } from './login-form'
 import { LoginScene } from './login-scene'
 
-export function LoginPage() {
+export function LoginPage({ incidentId }: { incidentId?: string }) {
   return (
     <div className="flex min-h-screen flex-wrap bg-bg font-sans text-ink">
       <section
@@ -33,7 +33,7 @@ export function LoginPage() {
             <Logo />
           </div>
 
-          <LoginForm />
+          <LoginForm incidentId={incidentId} />
 
           <p className="border-t border-line pt-4 text-[11px] tracking-[.1em] text-muted">
             Crimetor / Защищенное соединение / v1.0

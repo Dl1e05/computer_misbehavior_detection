@@ -1,6 +1,8 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { SESSION_PLACEHOLDER } from '@/app/session-placeholder'
+import { clearSession, useSession } from '@/app/session'
 import { ROLE_LABEL } from '@/entities/user/model'
+import { apiClient } from '@/shared/api/client'
 import { LogoutIcon } from '@/shared/ui/icons/icons'
 import { Logo } from '@/shared/ui/logo'
 import { VisuallyHidden } from '@/shared/ui/visually-hidden'
@@ -27,7 +29,38 @@ function NavRow({ item, counter = 0 }: { item: NavItem; counter?: number }) {
 }
 
 export function Sidebar() {
-  const { user, activeIncidentsCount } = SESSION_PLACEHOLDER
+  const session = useSession()
+  const navigate = useNavigate()
+  const fallback = SESSION_PLACEHOLDER.user
+  const login = session?.user.login
+  const initials = login
+    ? login
+        .split(/[._-]+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toLocaleUpperCase())
+        .join('') || login.slice(0, 2).toLocaleUpperCase()
+    : fallback.initials
+  const user = session
+    ? {
+        name: session.user.login,
+        initials,
+        role: session.user.role,
+        shift: 'Сессия активна',
+      }
+    : fallback
+
+  const logout = () => {
+    if (session) {
+      void apiClient
+        .POST('/api/v1/auth/logout', {
+          headers: { Authorization: `Bearer ${session.token}` },
+        })
+        .catch(() => undefined)
+      clearSession()
+    }
+    void navigate({ to: '/login', search: { returnTo: undefined }, replace: true })
+  }
 
   return (
     <aside className="flex flex-[1_1_240px] flex-col gap-6 border-r border-line bg-panel px-4 py-5">
@@ -44,7 +77,9 @@ export function Sidebar() {
           <NavRow
             key={item.to}
             item={item}
-            counter={item.to === '/incidents' ? activeIncidentsCount : 0}
+            counter={
+              item.to === '/incidents' && !session ? SESSION_PLACEHOLDER.activeIncidentsCount : 0
+            }
           />
         ))}
 
@@ -72,13 +107,25 @@ export function Sidebar() {
             </span>
           </span>
         </div>
-        <Link
-          to="/login"
-          className="flex min-h-10 items-center gap-2.5 px-3 text-[14px] text-nav hover:text-ink"
-        >
-          <LogoutIcon className="flex-none" />
-          <span>Выйти</span>
-        </Link>
+        {session ? (
+          <button
+            type="button"
+            onClick={logout}
+            className="flex min-h-10 cursor-pointer items-center gap-2.5 px-3 text-[14px] text-nav hover:text-ink"
+          >
+            <LogoutIcon className="flex-none" />
+            <span>Выйти</span>
+          </button>
+        ) : (
+          <Link
+            to="/login"
+            search={{ returnTo: undefined }}
+            className="flex min-h-10 items-center gap-2.5 px-3 text-[14px] text-nav hover:text-ink"
+          >
+            <LogoutIcon className="flex-none" />
+            <span>Войти</span>
+          </Link>
+        )}
       </div>
     </aside>
   )

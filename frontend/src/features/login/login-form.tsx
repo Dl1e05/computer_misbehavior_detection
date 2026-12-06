@@ -1,12 +1,15 @@
 import { useState, type SubmitEvent } from 'react'
 import clsx from 'clsx'
+import { useNavigate } from '@tanstack/react-router'
+import { setSession } from '@/app/session'
+import { apiClient } from '@/shared/api/client'
 import { Button } from '@/shared/ui/button'
 import { AlertCircleIcon, EyeIcon, EyeOffIcon } from '@/shared/ui/icons/icons'
 
 const ERROR_ID = 'login-error'
 
 interface LoginFormProps {
-  errorMessage?: string
+  incidentId?: string
 }
 
 function LoginError({ message }: { message: string }) {
@@ -22,8 +25,11 @@ function LoginError({ message }: { message: string }) {
   )
 }
 
-export function LoginForm({ errorMessage }: LoginFormProps) {
+export function LoginForm({ incidentId }: LoginFormProps) {
   const [passwordVisible, setPasswordVisible] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string>()
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const navigate = useNavigate()
   const hasError = Boolean(errorMessage)
 
   const fieldClass = clsx(
@@ -35,9 +41,54 @@ export function LoginForm({ errorMessage }: LoginFormProps) {
     'aria-describedby': hasError ? ERROR_ID : undefined,
   }
 
-  // No auth API yet: the form is not submitted anywhere
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (isSubmitting) return
+
+    const formData = new FormData(event.currentTarget)
+    const login = String(formData.get('login') ?? '')
+    const password = String(formData.get('password') ?? '')
+    setErrorMessage(undefined)
+    setIsSubmitting(true)
+
+    try {
+      const result = await apiClient.POST('/api/v1/auth/login', {
+        body: { login, password },
+      })
+
+      if (result.response.status === 401) {
+        setErrorMessage('Неверный логин или пароль.')
+        return
+      }
+      if (!result.response.ok || result.data === undefined) {
+        setErrorMessage('Не удалось войти. Попробуйте еще раз.')
+        return
+      }
+
+      const accepted = setSession({
+        token: result.data.token,
+        expiresAt: result.data.expires_at,
+        user: result.data.user,
+      })
+      if (!accepted) {
+        setErrorMessage('Сервер вернул недействительную сессию. Попробуйте еще раз.')
+        return
+      }
+
+      if (incidentId) {
+        await navigate({
+          to: '/incidents/$incidentId',
+          params: { incidentId },
+          replace: true,
+        })
+      } else {
+        await navigate({ to: '/incidents', replace: true })
+      }
+    } catch {
+      setErrorMessage('Не удалось связаться с сервером. Попробуйте еще раз.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -62,9 +113,10 @@ export function LoginForm({ errorMessage }: LoginFormProps) {
             <input
               id="login-username"
               type="text"
-              name="username"
+              name="login"
               autoComplete="username"
               placeholder="Например, a.kim"
+              required
               className={fieldClass}
               {...fieldA11y}
             />
@@ -81,6 +133,7 @@ export function LoginForm({ errorMessage }: LoginFormProps) {
                 name="password"
                 autoComplete="current-password"
                 placeholder="Введите пароль"
+                required
                 className={clsx(fieldClass, 'pr-12')}
                 {...fieldA11y}
               />
@@ -95,24 +148,11 @@ export function LoginForm({ errorMessage }: LoginFormProps) {
               </button>
             </div>
           </div>
-
-          <label
-            htmlFor="login-remember"
-            className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px] text-ink-soft"
-          >
-            <input
-              id="login-remember"
-              type="checkbox"
-              name="remember"
-              className="m-0 size-[18px] flex-none accent-accent"
-            />
-            <span>Запомнить это устройство</span>
-          </label>
         </div>
 
         <div className="flex flex-col gap-4">
-          <Button type="submit" size="lg" className="w-full">
-            Войти
+          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? 'Вход...' : 'Войти'}
           </Button>
           <p className="text-[13px] leading-[1.55] text-secondary">
             Забыли пароль или нет доступа? Обратитесь к администратору системы.

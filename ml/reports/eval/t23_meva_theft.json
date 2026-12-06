@@ -1,0 +1,187 @@
+{
+ "created": "2026-12-07 03:32",
+ "rules": {
+  "abandoned_object": {
+   "abandon_s": 30,
+   "attend_s": 5,
+   "near_k": 1.0,
+   "classes": [
+    "backpack",
+    "handbag",
+    "suitcase",
+    "laptop"
+   ]
+  },
+  "object_taken": {
+   "confirm_s": 2,
+   "same_look": 0.35
+  }
+ },
+ "after_s": {
+  "object_taken": 10.0,
+  "abandoned_object": 40.0
+ },
+ "results": {
+  "abandoned_object": {
+   "overall": {
+    "videos": 5,
+    "videos_positive": 1,
+    "intervals": 1,
+    "tp": 0,
+    "fn": 1,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "calm_hours": 0.416,
+    "fp_per_hour": 0.0,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 1,
+     "neg_pred": 0,
+     "neg_clean": 4
+    }
+   },
+   "videos": [
+    {
+     "video": "2018-03-05.13-15-01.bus.G331",
+     "intervals": [],
+     "events": [],
+     "tp": 0,
+     "fn": 0,
+     "fp": 0
+    },
+    {
+     "video": "2018-03-15.14-50-00.school.G421",
+     "intervals": [],
+     "events": [],
+     "tp": 0,
+     "fn": 0,
+     "fp": 0
+    },
+    {
+     "video": "2018-03-15.14-55-00.bus.G331",
+     "intervals": [],
+     "events": [],
+     "tp": 0,
+     "fn": 0,
+     "fp": 0
+    },
+    {
+     "video": "2018-03-15.15-10-00.bus.G331",
+     "intervals": [],
+     "events": [],
+     "tp": 0,
+     "fn": 0,
+     "fp": 0
+    },
+    {
+     "video": "2018-03-15.15-15-00.bus.G331",
+     "intervals": [
+      [
+       187.63,
+       191.33
+      ]
+     ],
+     "events": [],
+     "tp": 0,
+     "fn": 1,
+     "fp": 0
+    }
+   ]
+  },
+  "object_taken": {
+   "overall": {
+    "videos": 5,
+    "videos_positive": 4,
+    "intervals": 5,
+    "tp": 0,
+    "fn": 5,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": null,
+    "recall": 0.0,
+    "f1": 0.0,
+    "calm_hours": 0.411,
+    "fp_per_hour": 0.0,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 4,
+     "neg_pred": 0,
+     "neg_clean": 1
+    }
+   },
+   "videos": [
+    {
+     "video": "2018-03-05.13-15-01.bus.G331",
+     "intervals": [
+      [
+       206.9,
+       211.13
+      ]
+     ],
+     "events": [],
+     "tp": 0,
+     "fn": 1,
+     "fp": 0
+    },
+    {
+     "video": "2018-03-15.14-50-00.school.G421",
+     "intervals": [
+      [
+       218.13,
+       222.8
+      ],
+      [
+       258.27,
+       262.67
+      ]
+     ],
+     "events": [],
+     "tp": 0,
+     "fn": 2,
+     "fp": 0
+    },
+    {
+     "video": "2018-03-15.14-55-00.bus.G331",
+     "intervals": [
+      [
+       114.47,
+       119.4
+      ]
+     ],
+     "events": [],
+     "tp": 0,
+     "fn": 1,
+     "fp": 0
+    },
+    {
+     "video": "2018-03-15.15-10-00.bus.G331",
+     "intervals": [
+      [
+       210.63,
+       214.8
+      ]
+     ],
+     "events": [],
+     "tp": 0,
+     "fn": 1,
+     "fp": 0
+    },
+    {
+     "video": "2018-03-15.15-15-00.bus.G331",
+     "intervals": [],
+     "events": [],
+     "tp": 0,
+     "fn": 0,
+     "fp": 0
+    }
+   ]
+  }
+ }
+}

@@ -4,8 +4,13 @@
 чекпойнт (arch, input.size); старые чекпойнты без этих полей — r2plus1d_18 / 112.
 Запускается не на каждом кадре: на эпизодах подозрения и при сканировании (правило fight). Кроп — одна функция
 и для обучения, и для работы: квадрат вокруг общей рамки участников за последние 16 кадров (×1.5).
+
+M3 J (FIGHT_UBI.md «M3 J»): голова на признаках Swin3D-T, к которым может быть добавлена оценка M3 1.0.0
+(r2plus1d_18) по тому же кропу — «слияние» (чекпойнт с полем fuse; признак — fuse_feature).
 """
 from __future__ import annotations
+
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -91,43 +96,93 @@ def head(model):
     return model.fc if hasattr(model, "fc") else model.head
 
 
+def fuse_feature(p: float) -> float:
+    """Оценка M3 1.0.0 -> признак для головы J: логит, обрезанный до [-8, 8], / 4 (одна функция и в обучении)."""
+    p = min(max(float(p), 1e-6), 1 - 1e-6)
+    return float(np.clip(np.log(p / (1 - p)), -8.0, 8.0) / 4.0)
+
+
 class VideoFightScorer:
-    """score = вероятность драки по кропу группы. Кадры окна — FrameObs.image (уменьшенные, FrameObs.scale)."""
+    """score = вероятность драки по кропу группы. Кадры окна — FrameObs.image (уменьшенные, FrameObs.scale).
+
+    Чекпойнт с полем fuse (M3 J): Swin3D-T без головы (признаки 768) + оценка модели fuse["weights"] по тому же
+    окну -> голова head_state (вход head_in = 769); J2 — head_states (ансамбль, среднее вероятностей). Без fuse —
+    обычная модель (вход — кадры, выход — 2 класса).
+    """
     needs_images = True
 
     def __init__(self, weights: str, device: str | int = 0, half: bool = True):
         import torch
+        from torch import nn
 
         dev = torch.device(f"cuda:{device}" if isinstance(device, int) and torch.cuda.is_available()
                            else ("cpu" if device == "cpu" or not torch.cuda.is_available() else device))
         ck = torch.load(weights, map_location=dev, weights_only=False)
         self.arch = ck.get("arch", "r2plus1d_18")
         self.size = int(ck.get("input", {}).get("size", ARCHS[self.arch][0]))
-        self.model = build_model(arch=self.arch, head_hidden=int(ck.get("head_hidden", 0))).to(dev).eval()
+        self.fuse = None
+        if ck.get("fuse"):                                 # путь — от папки ml/, если не найден от текущей
+            fw = Path(ck["fuse"]["weights"])
+            fw = fw if fw.is_absolute() or fw.exists() else Path(__file__).resolve().parents[3] / fw
+            self.fuse = VideoFightScorer(str(fw), device, half)
+        hidden = int(ck.get("head_hidden", 0))
+        self.model = build_model(arch=self.arch, head_hidden=hidden).to(dev).eval()
+        self.head, self.heads = None, []
+        if self.fuse is not None:                         # J: признаки + оценка 1.0.0 -> своя голова
+            self.model.head = nn.Identity()               # J2: head_states — ансамбль голов, вероятности усредняем
+            for st in ck.get("head_states") or [ck["head_state"]]:
+                h = make_head(int(ck["head_in"]), hidden).to(dev).eval()
+                h.load_state_dict(st)
+                self.heads.append(h)
+            self.head = self.heads[0]
         self.model.load_state_dict(ck["state_dict"])
         self.half = half and dev.type == "cuda"
         if self.half:
             self.model.half()
         self.dev, self._torch = dev, torch
 
-    def score(self, window, group: list[int], window_s: float | None = None) -> float:
+    def clip(self, window, group: list[int]) -> np.ndarray | None:
+        """Кроп группы за окно -> uint8 (16, size, size, 3) RGB; None, если кадров или людей мало."""
         frames = [f for f in window[-STEPS:] if f.image is not None]
         if len(frames) < STEPS // 2:
-            return 0.0
+            return None
         s = frames[-1].scale
         h, w = frames[-1].image.shape[:2]
         scaled = [type(f)(f.ts, {t: tuple(v * s for v in b) for t, b in f.boxes.items()}) for f in frames]
         box = crop_box(scaled, group, (w, h))
         if box is None:
+            return None
+        return cut([f.image for f in frames], box, self.size)
+
+    def score(self, window, group: list[int], window_s: float | None = None) -> float:
+        clip = self.clip(window, group)
+        if clip is None:
             return 0.0
-        return self._prob(cut([f.image for f in frames], box, self.size))
+        if self.fuse is None:
+            return self._prob(clip)
+        return self._fused(self.features(clip), self.fuse.score(window, group, window_s))
 
     def score_full(self, window) -> float:
         """Весь кадр (вписан в квадрат) — для сканирования, когда кроп группы промахивается."""
         frames = [f for f in window[-STEPS:] if f.image is not None]
         if len(frames) < STEPS // 2:
             return 0.0
-        return self._prob(full_frame([f.image for f in frames], self.size))
+        clip = full_frame([f.image for f in frames], self.size)
+        if self.fuse is None:
+            return self._prob(clip)
+        return self._fused(self.features(clip), self.fuse.score_full(window))
+
+    def features(self, clip: np.ndarray) -> np.ndarray:
+        """Признаки перед головой (только для модели без головы: J или трассировка)."""
+        x = self._torch.from_numpy(to_input(clip, self.arch)[None]).to(self.dev)
+        with self._torch.no_grad():
+            return self.model(x.half() if self.half else x).float().cpu().numpy()[0]
+
+    def _fused(self, feats: np.ndarray, p_fuse: float) -> float:
+        x = np.concatenate([feats, [fuse_feature(p_fuse)]]).astype(np.float32)
+        xt = self._torch.from_numpy(x[None]).to(self.dev)
+        with self._torch.no_grad():
+            return float(np.mean([self._torch.softmax(h(xt), 1)[0, 1].item() for h in self.heads]))
 
     def _prob(self, clip: np.ndarray) -> float:
         x = self._torch.from_numpy(to_input(clip, self.arch)[None]).to(self.dev)

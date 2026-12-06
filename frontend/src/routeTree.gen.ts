@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
+import { Route as AppIncidentsRouteImport } from './routes/_app/incidents'
 import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppStatisticsRouteImport } from './routes/_app/statistics'
@@ -41,6 +42,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppSplatRoute = AppSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppIncidentsRoute = AppIncidentsRouteImport.update({
+  id: '/incidents',
+  path: '/incidents',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMapRoute = AppMapRouteImport.update({
@@ -84,20 +90,21 @@ const AppCamerasCameraIdRoute = AppCamerasCameraIdRouteImport.update({
   getParentRoute: () => AppRoute,
 } as any)
 const AppIncidentsIndexRoute = AppIncidentsIndexRouteImport.update({
-  id: '/incidents/',
-  path: '/incidents/',
-  getParentRoute: () => AppRoute,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppIncidentsRoute,
 } as any)
 const AppIncidentsIncidentIdRoute = AppIncidentsIncidentIdRouteImport.update({
-  id: '/incidents/$incidentId',
-  path: '/incidents/$incidentId',
-  getParentRoute: () => AppRoute,
+  id: '/$incidentId',
+  path: '/$incidentId',
+  getParentRoute: () => AppIncidentsRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/$': typeof AppSplatRoute
+  '/incidents': typeof AppIncidentsRouteWithChildren
   '/map': typeof AppMapRoute
   '/notifications': typeof AppNotificationsRoute
   '/statistics': typeof AppStatisticsRoute
@@ -129,6 +136,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/_app/$': typeof AppSplatRoute
+  '/_app/incidents': typeof AppIncidentsRouteWithChildren
   '/_app/map': typeof AppMapRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/statistics': typeof AppStatisticsRoute
@@ -147,6 +155,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/$'
+    | '/incidents'
     | '/map'
     | '/notifications'
     | '/statistics'
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/_app/$'
+    | '/_app/incidents'
     | '/_app/map'
     | '/_app/notifications'
     | '/_app/statistics'
@@ -223,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof AppSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/incidents': {
+      id: '/_app/incidents'
+      path: '/incidents'
+      fullPath: '/incidents'
+      preLoaderRoute: typeof AppIncidentsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/map': {
@@ -283,23 +300,38 @@ declare module '@tanstack/react-router' {
     }
     '/_app/incidents/': {
       id: '/_app/incidents/'
-      path: '/incidents'
+      path: '/'
       fullPath: '/incidents/'
       preLoaderRoute: typeof AppIncidentsIndexRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppIncidentsRoute
     }
     '/_app/incidents/$incidentId': {
       id: '/_app/incidents/$incidentId'
-      path: '/incidents/$incidentId'
+      path: '/$incidentId'
       fullPath: '/incidents/$incidentId'
       preLoaderRoute: typeof AppIncidentsIncidentIdRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppIncidentsRoute
     }
   }
 }
 
+interface AppIncidentsRouteChildren {
+  AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
+  AppIncidentsIndexRoute: typeof AppIncidentsIndexRoute
+}
+
+const AppIncidentsRouteChildren: AppIncidentsRouteChildren = {
+  AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
+  AppIncidentsIndexRoute: AppIncidentsIndexRoute,
+}
+
+const AppIncidentsRouteWithChildren = AppIncidentsRoute._addFileChildren(
+  AppIncidentsRouteChildren,
+)
+
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
+  AppIncidentsRoute: typeof AppIncidentsRouteWithChildren
   AppMapRoute: typeof AppMapRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppStatisticsRoute: typeof AppStatisticsRoute
@@ -308,13 +340,12 @@ interface AppRouteChildren {
   AppAdminEscalationsRoute: typeof AppAdminEscalationsRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppCamerasCameraIdRoute: typeof AppCamerasCameraIdRoute
-  AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
   AppCamerasIndexRoute: typeof AppCamerasIndexRoute
-  AppIncidentsIndexRoute: typeof AppIncidentsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
+  AppIncidentsRoute: AppIncidentsRouteWithChildren,
   AppMapRoute: AppMapRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppStatisticsRoute: AppStatisticsRoute,
@@ -323,9 +354,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminEscalationsRoute: AppAdminEscalationsRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppCamerasCameraIdRoute: AppCamerasCameraIdRoute,
-  AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
   AppCamerasIndexRoute: AppCamerasIndexRoute,
-  AppIncidentsIndexRoute: AppIncidentsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

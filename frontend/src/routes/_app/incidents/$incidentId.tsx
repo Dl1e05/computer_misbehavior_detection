@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { PagePlaceholder } from '@/shared/ui/page-placeholder'
+import { IncidentDetail } from '@/features/incident-detail/incident-detail'
 
 const TITLE = 'Инцидент'
 
 function IncidentPage() {
   const { incidentId } = Route.useParams()
-  return <PagePlaceholder eyebrow={`ИНЦИДЕНТ ${incidentId}`} title={TITLE} />
+  return <IncidentDetail incidentId={incidentId} />
 }
 
 export const Route = createFileRoute('/_app/incidents/$incidentId')({

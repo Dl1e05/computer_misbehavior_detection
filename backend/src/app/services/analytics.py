@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AnalyticsNode, AnalyticsState, Camera
 from app.domain.analytics import (
+    NO_HEARTBEAT_YET,
     AnalyticsLossReason,
     AnalyticsNodeStatus,
     AnalyticsStatus,
@@ -299,7 +300,14 @@ async def sync_analytics(session: AsyncSession, *, now: datetime) -> None:
     state.status, state.reason, state.changed_at = status, reason, now
     await session.flush()
     await announce_analytics_status(
-        session, status=status, reason=reason, changed_at=now
+        session,
+        status=status,
+        # Lost without a node's reason: there is no node at all (stored as
+        # NULL, shown as no_heartbeat_yet, like GET /analytics/status).
+        reason=NO_HEARTBEAT_YET
+        if status is AnalyticsStatus.LOST and reason is None
+        else reason,
+        changed_at=now,
     )
 
 
@@ -341,13 +349,13 @@ REMOVE_NODE = "ml_node.remove"
 
 async def remove_node(
     session: AsyncSession, node_id: str, *, actor: Actor, now: datetime
-) -> dict[str, CameraStatus]:
+) -> None:
     """Forgets a retired ML node, or raises ChangeFailed. The caller commits.
 
     Without this, a node taken out of service stays lost, and so analytics
     stays lost for good. Only a lost node: an online one would only come
     back with its next heartbeat. One that does come back later is simply
-    new again. Returns the cameras whose status changed.
+    new again.
     """
     node = await session.scalar(
         select(AnalyticsNode)
@@ -369,11 +377,6 @@ async def remove_node(
     # Its cameras, like cameras dropped from its list: nobody watches their
     # streams now, unless another node reports them online.
     offline = sorted(codes - await _online_elsewhere(session, node_id, codes))
-    changed = (
-        await _change_status(session, offline, CameraStatus.OFFLINE, now)
-        if offline
-        else {}
-    )
+    await _change_status(session, offline, CameraStatus.OFFLINE, now)
     await sync_analytics(session, now=now)
     session.add(success_entry(REMOVE_NODE, AuditObjectType.ML_NODE, node_id, actor))
-    return changed

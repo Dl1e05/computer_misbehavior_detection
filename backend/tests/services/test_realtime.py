@@ -19,7 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.config import Settings
 from app.db.models import Camera, Incident, Notification
 from app.db.session import build_engine, create_session_factory
-from app.domain.analytics import AnalyticsLossReason, AnalyticsStatus
+from app.domain.analytics import (
+    NO_HEARTBEAT_YET,
+    AnalyticsLossReason,
+    AnalyticsStatus,
+    NoHeartbeatYet,
+)
 from app.domain.camera import CameraSourceType, CameraStatus
 from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
 from app.domain.notification import NotificationKind
@@ -296,7 +301,7 @@ async def test_a_never_seen_camera_has_no_last_seen(
         (AnalyticsStatus.LOST, AnalyticsLossReason.HEARTBEAT_TIMEOUT),
         (AnalyticsStatus.LOST, AnalyticsLossReason.NODE_OFFLINE),
         # No node at all, e.g. the last one removed.
-        (AnalyticsStatus.LOST, None),
+        (AnalyticsStatus.LOST, NO_HEARTBEAT_YET),
         (AnalyticsStatus.AVAILABLE, None),
     ],
 )
@@ -304,7 +309,7 @@ async def test_analytics_status_is_announced_after_commit(
     sessions: Sessions,
     heard: list[dict[str, Any]],
     status: AnalyticsStatus,
-    reason: AnalyticsLossReason | None,
+    reason: AnalyticsLossReason | NoHeartbeatYet | None,
 ) -> None:
     async with sessions() as session:
         await announce_analytics_status(
@@ -316,9 +321,7 @@ async def test_analytics_status_is_announced_after_commit(
     (message,) = of_type(heard, "analytics.status_changed")
     assert {key: message[key] for key in ("status", "reason", "changed_at")} == {
         "status": status.value,
-        "reason": reason.value
-        if reason
-        else ("no_heartbeat_yet" if status is AnalyticsStatus.LOST else None),
+        "reason": reason,
         "changed_at": "2026-12-04T09:00:00Z",
     }
     async with sessions() as session:
@@ -345,14 +348,24 @@ async def test_rolled_back_status_is_never_announced(
     assert of_type(heard, "analytics.status_changed") == []
 
 
-async def test_reason_goes_with_lost_only(sessions: Sessions) -> None:
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        # Even with no node at all, lost says why (no_heartbeat_yet).
+        (AnalyticsStatus.LOST, None),
+        (AnalyticsStatus.AVAILABLE, AnalyticsLossReason.HEARTBEAT_TIMEOUT),
+        (AnalyticsStatus.AVAILABLE, NO_HEARTBEAT_YET),
+    ],
+)
+async def test_reason_goes_with_lost_only(
+    sessions: Sessions,
+    status: AnalyticsStatus,
+    reason: AnalyticsLossReason | NoHeartbeatYet | None,
+) -> None:
     async with sessions() as session:
         with pytest.raises(ValueError, match="reason"):
             await announce_analytics_status(
-                session,
-                status=AnalyticsStatus.AVAILABLE,
-                reason=AnalyticsLossReason.HEARTBEAT_TIMEOUT,
-                changed_at=NOW,
+                session, status=status, reason=reason, changed_at=NOW
             )
 
 

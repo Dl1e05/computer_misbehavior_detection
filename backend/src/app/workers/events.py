@@ -14,6 +14,7 @@ not stop event intake.
 import asyncio
 import logging
 import signal
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -49,14 +50,29 @@ class _NotSaved(Exception):
     """A message was not saved; reconnecting makes the broker send it again."""
 
 
+# A message still in work after this long means the loop is stuck (e.g. a
+# database call that never returns): the worker stops reporting itself
+# running, so health shows it down.
+STUCK_AFTER = 30.0  # seconds
+
+
 @dataclass
 class BrokerState:
-    """What the status report says about the broker, kept in memory."""
+    """What the status report says about the loop, kept in memory."""
 
     # Connected and subscribed: messages can arrive.
     connected: bool = False
     # When the last ML event arrived, saved or not.
     last_event_at: datetime | None = None
+    # time.monotonic() when the message in work arrived; None while waiting
+    # for the next one (waiting is fine, however long).
+    busy_since: float | None = None
+
+    def stuck(self) -> bool:
+        return (
+            self.busy_since is not None
+            and time.monotonic() - self.busy_since > STUCK_AFTER
+        )
 
 
 def new_client(settings: Settings) -> aiomqtt.Client:
@@ -103,27 +119,41 @@ async def consume(
     broker.connected = True
     try:
         async for message in client.messages:
-            received_at = datetime.now(UTC)
-            topic = str(message.topic)
-            if message.topic.matches(HEARTBEAT_TOPICS):
-                saved = await heartbeats.handle(topic, message.payload, received_at)
-                # Acknowledged even if not saved: a heartbeat is never sent
-                # again.
-                acknowledge(client, message)
-                if saved:
-                    # Progress, like a saved event: without it a site with
-                    # few events would keep the longest retry delay, longer
-                    # than the heartbeat timeout, after every reconnect.
-                    on_saved()
-                continue
-            broker.last_event_at = received_at
-            ack = await handler.handle(topic, message.payload, received_at)
-            if ack is Ack.RETRY:
-                raise _NotSaved
-            acknowledge(client, message)
-            on_saved()
+            broker.busy_since = time.monotonic()
+            try:
+                await _handle(client, message, handler, heartbeats, on_saved, broker)
+            finally:
+                broker.busy_since = None
     finally:
         broker.connected = False
+
+
+async def _handle(
+    client: aiomqtt.Client,
+    message: aiomqtt.Message,
+    handler: EventMessageHandler,
+    heartbeats: HeartbeatMessageHandler,
+    on_saved: Callable[[], None],
+    broker: BrokerState,
+) -> None:
+    received_at = datetime.now(UTC)
+    topic = str(message.topic)
+    if message.topic.matches(HEARTBEAT_TOPICS):
+        saved = await heartbeats.handle(topic, message.payload, received_at)
+        # Acknowledged even if not saved: a heartbeat is never sent again.
+        acknowledge(client, message)
+        if saved:
+            # Progress, like a saved event: without it a site with few events
+            # would keep the longest retry delay, longer than the heartbeat
+            # timeout, after every reconnect.
+            on_saved()
+        return
+    broker.last_event_at = received_at
+    ack = await handler.handle(topic, message.payload, received_at)
+    if ack is Ack.RETRY:
+        raise _NotSaved
+    acknowledge(client, message)
+    on_saved()
 
 
 async def report_status(
@@ -134,9 +164,18 @@ async def report_status(
     """Writes the worker's row every REPORT_EVERY seconds, until cancelled.
 
     Its own task: the message loop may wait on the broker for a long time,
-    and the report must go on meanwhile, saying "not connected".
+    and the report must go on meanwhile, saying "not connected". But not
+    while the loop is stuck on a message: then the row ages, and health
+    shows the worker down.
     """
     while True:
+        if broker.stuck():
+            logger.warning(
+                "status not saved: a message has been in work for over %.0fs",
+                STUCK_AFTER,
+            )
+            await asyncio.sleep(REPORT_EVERY)
+            continue
         try:
             async with sessions() as session:
                 await save_worker_status(

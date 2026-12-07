@@ -10,7 +10,7 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import aiomqtt
@@ -539,9 +539,11 @@ class FakeHeartbeats:
     def __init__(self, broker: worker.BrokerState) -> None:
         self._broker = broker
         self.connected: list[bool] = []
+        self.busy: list[bool] = []
 
     async def handle(self, topic: str, payload: bytes, received_at: datetime) -> bool:
         self.connected.append(self._broker.connected)
+        self.busy.append(self._broker.busy_since is not None)
         return payload == b"saved"
 
 
@@ -573,6 +575,9 @@ async def test_a_saved_heartbeat_counts_as_progress() -> None:
     # heartbeat is not an event.
     assert heartbeats.connected == [True, True]
     assert (broker.connected, broker.last_event_at) == (False, None)
+    # Busy while each message is in work, not while waiting for the next.
+    assert heartbeats.busy == [True, True]
+    assert broker.busy_since is None
 
 
 # Reporting for the health check (SRS §18.6, BE-FR-09)
@@ -728,3 +733,40 @@ async def test_worker_stops_on_an_unsafe_database_login(
                 await wait_for_database(engine, first_delay=0.01)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.parametrize(("seconds", "stuck"), [(None, False), (29, False), (31, True)])
+def test_stuck_means_one_message_in_work_too_long(
+    seconds: float | None, stuck: bool
+) -> None:
+    broker = worker.BrokerState(
+        busy_since=None if seconds is None else time.monotonic() - seconds
+    )
+
+    assert broker.stuck() is stuck
+
+
+async def test_a_stuck_loop_stops_the_report(
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The loop hangs inside a handler (e.g. a database call that never
+    # returns): the row must age, so health shows the worker down.
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.05)
+    broker = worker.BrokerState(
+        connected=True, busy_since=time.monotonic() - worker.STUCK_AFTER - 1
+    )
+    report = asyncio.create_task(
+        worker.report_status(sessions, broker, datetime.now(UTC))
+    )
+    try:
+        await asyncio.sleep(0.3)
+        assert await worker_status(sessions) is None
+        assert "a message has been in work for over 30s" in caplog.text
+
+        broker.busy_since = None  # the message is done after all
+        await status_is(sessions, broker_connected=True)
+    finally:
+        report.cancel()
+        await asyncio.gather(report, return_exceptions=True)

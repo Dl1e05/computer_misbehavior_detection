@@ -19,9 +19,11 @@ from app.db.models import (
     User,
 )
 from app.domain.analytics import (
+    NO_HEARTBEAT_YET,
     AnalyticsLossReason,
     AnalyticsNodeStatus,
     AnalyticsStatus,
+    NoHeartbeatYet,
 )
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.camera import CameraStatus
@@ -544,7 +546,7 @@ def announced(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]
 
 def analytics(
     status: AnalyticsStatus,
-    reason: AnalyticsLossReason | None = None,
+    reason: AnalyticsLossReason | NoHeartbeatYet | None = None,
     at: datetime = NOW,
 ) -> tuple[str, dict[str, Any]]:
     return ("analytics", {"status": status, "reason": reason, "changed_at": at})
@@ -888,7 +890,7 @@ async def test_removing_the_last_node_is_no_heartbeat_yet(
 
     await remove_node(db_session, "ml-node-1", actor=admin, now=LATER)
 
-    assert announced == [analytics(AnalyticsStatus.LOST, None, at=LATER)]
+    assert announced == [analytics(AnalyticsStatus.LOST, NO_HEARTBEAT_YET, at=LATER)]
 
 
 async def test_an_online_node_is_not_removed(
@@ -933,12 +935,18 @@ async def test_its_cameras_go_offline_unless_watched_elsewhere(
     )
     announced.clear()
 
-    changed = await remove_node(db_session, "node-old", actor=admin, now=LATER)
+    await remove_node(db_session, "node-old", actor=admin, now=LATER)
 
-    assert changed == {"cam-01": CameraStatus.OFFLINE}
     assert (await camera_row(db_session, "cam-01")).status is CameraStatus.OFFLINE
     assert (await camera_row(db_session, "cam-02")).status is CameraStatus.ONLINE
-    assert [kind for kind, _ in announced] == ["camera", "analytics"]
+    cam_01 = await camera_row(db_session, "cam-01")
+    (camera, fields), (kind, _) = announced
+    assert (camera, fields["camera_id"], fields["status"]) == (
+        "camera",
+        cam_01.id,
+        CameraStatus.OFFLINE,
+    )
+    assert kind == "analytics"
 
 
 async def test_a_removed_node_that_comes_back_is_new(

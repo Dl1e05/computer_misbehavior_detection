@@ -13,7 +13,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import ApiError, request_id_of
-from app.auth.permissions import Permission, denied_entry, has_permission
+from app.auth.permissions import (
+    Permission,
+    denied_entry,
+    has_permission,
+    permission_names,
+)
 from app.auth.sessions import authenticate
 from app.config import Settings, get_settings
 from app.db.errors import describe
@@ -107,17 +112,15 @@ class RequirePermission:
                 request_id=request_id_of(request),
             ),
             what="denied attempt",
-            context=f"user={actor_id} permission={_names(self.permissions)}",
+            context=(
+                f"user={actor_id} permission={permission_names(self.permissions)}"
+            ),
         )
         raise ApiError(403, "FORBIDDEN", "Not allowed for your role.")
 
 
 def require(permission: Permission, *others: Permission) -> RequirePermission:
     return RequirePermission(permission, *others)
-
-
-def _names(permissions: tuple[Permission, ...]) -> str:
-    return ",".join(p.value for p in permissions)
 
 
 async def save_refusal(

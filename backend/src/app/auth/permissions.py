@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from enum import StrEnum
 
 from app.db.models import AuditEntry
+from app.domain.analytics import node_id_valid
 from app.domain.audit import AuditObjectType, AuditResult, audit_context
 from app.domain.incident import Role
 
@@ -110,6 +111,11 @@ def permissions_of(role: Role) -> list[Permission]:
     return sorted(ROLE_PERMISSIONS.get(role, frozenset()))
 
 
+def permission_names(permissions: Sequence[Permission]) -> str:
+    """How a check's permissions are written in logs and audit entries."""
+    return ",".join(p.value for p in permissions)
+
+
 # Path parameters naming the object of a request, most specific first: a
 # participant of an incident is filed under the participant.
 _OBJECT_PARAMETERS = (
@@ -120,6 +126,7 @@ _OBJECT_PARAMETERS = (
     ("incident_id", AuditObjectType.INCIDENT),
     ("zone_id", AuditObjectType.ZONE),
     ("camera_id", AuditObjectType.CAMERA),
+    ("node_id", AuditObjectType.ML_NODE),
 )
 
 # A path is untrusted input; this much is enough to recognise it.
@@ -145,7 +152,7 @@ def denied_entry(
     object_id: str | None = str(actor_id)
     for name, kind in _OBJECT_PARAMETERS:
         if name in path_params:
-            object_type, object_id = kind, _canonical_uuid(path_params[name])
+            object_type, object_id = kind, _object_id(kind, path_params[name])
             break
     return AuditEntry(
         actor_id=actor_id,
@@ -158,12 +165,20 @@ def denied_entry(
         access_context=audit_context(
             request_id,
             # Any of these would have been enough; one, for most routes.
-            permission=",".join(p.value for p in permissions),
+            permission=permission_names(permissions),
             method=method,
             # The path only, never the query string: it may hold data.
             path=_storable(path),
         ),
     )
+
+
+def _object_id(kind: AuditObjectType, value: str) -> str | None:
+    # Ids in a path are untrusted: only a well-formed one is kept. An ML
+    # node's id is ML's own name; every other object has a UUID.
+    if kind is AuditObjectType.ML_NODE:
+        return value if node_id_valid(value) else None
+    return _canonical_uuid(value)
 
 
 def _canonical_uuid(value: str) -> str | None:

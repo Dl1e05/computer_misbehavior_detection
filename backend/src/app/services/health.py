@@ -126,7 +126,7 @@ async def _read(session: AsyncSession, now: datetime) -> Readiness:
         status.worker: status for status in await session.scalars(select(WorkerStatus))
     }
     events = reports.get(WorkerName.EVENTS)
-    events_running = _running(events, now)
+    events_running = worker_running(events, now)
     if not events_running or events is None:
         broker = ComponentStatus.UNKNOWN
     elif events.broker_connected:
@@ -142,14 +142,15 @@ async def _read(session: AsyncSession, now: datetime) -> Readiness:
         database=ComponentStatus.OK,
         events_worker=_worker(events_running),
         broker=broker,
-        timers_worker=_worker(_running(reports.get(WorkerName.TIMERS), now)),
+        timers_worker=_worker(worker_running(reports.get(WorkerName.TIMERS), now)),
         analytics=ComponentStatus.OK
         if state.status is AnalyticsStatus.AVAILABLE
         else ComponentStatus.LOST,
     )
 
 
-def _running(report: WorkerStatus | None, now: datetime) -> bool:
+def worker_running(report: WorkerStatus | None, now: datetime) -> bool:
+    """The one rule, for health and diagnostics: reported recently enough."""
     return report is not None and now - report.reported_at <= WORKER_SILENT_AFTER
 
 

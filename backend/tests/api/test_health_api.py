@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.db.models import AnalyticsState
@@ -136,3 +137,20 @@ async def test_live_needs_no_database(no_database: AsyncClient) -> None:
     response = await no_database.get("/api/v1/health/live")
 
     assert (response.status_code, response.json()) == (200, {"status": "ok"})
+
+
+async def test_a_timed_out_check_leaves_the_pool_usable(
+    live_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The timeout cancels a query in flight; the request's session is then
+    # closed. The connection must not go back to the pool broken.
+    monkeypatch.setattr(health, "DATABASE_TIMEOUT", 0.2)
+    monkeypatch.setattr(health, "_VERSION", text("SELECT pg_sleep(5)::text"))
+
+    for _ in range(3):  # more than once: the same pooled connection again
+        response = await live_client.get(READY)
+        assert response.json()["components"]["database"] == "unreachable"
+
+    monkeypatch.undo()
+    response = await live_client.get(READY)
+    assert response.json()["components"]["database"] == "ok"

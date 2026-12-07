@@ -16,7 +16,7 @@ from app.db.models import AnalyticsNode, DeadLetter, Timer, WorkerStatus
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.incident import TimerState
 from app.domain.worker import WorkerName
-from app.services.health import WORKER_SILENT_AFTER
+from app.services.health import worker_running
 
 # The timers worker fires every second; a pending timer this far past its
 # deadline is late: the worker is down, slow, or fails on it.
@@ -125,7 +125,7 @@ async def worker_reports(session: AsyncSession, *, now: datetime) -> list[Worker
         reports.append(
             WorkerReport(
                 worker=worker,
-                running=now - status.reported_at <= WORKER_SILENT_AFTER,
+                running=worker_running(status, now),
                 started_at=status.started_at,
                 reported_at=status.reported_at,
                 broker_connected=status.broker_connected,

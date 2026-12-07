@@ -319,3 +319,28 @@ async def test_success_is_audited(
     (entry,) = await removals(live_nodes)
     assert (entry.result, entry.object_id) == (AuditResult.SUCCESS, "ml-node-1")
     assert entry.actor_role is Role.ADMINISTRATOR
+
+
+@pytest.mark.parametrize(
+    ("path_id", "object_id"),
+    [("ml-node-1", "ml-node-1"), ("bad%20id", None)],
+)
+async def test_a_denied_removal_is_filed_under_the_node(
+    live_client: AsyncClient,
+    live_headers_for: Headers,
+    live_nodes: Sessions,
+    path_id: str,
+    object_id: str | None,
+) -> None:
+    # "Everything about node X" shows the attempt too (BE-FR-76).
+    response = await live_client.delete(
+        nodes_url(path_id), headers=await live_headers_for(Role.OPERATOR)
+    )
+
+    assert response.status_code == 403
+    async with live_nodes() as session:
+        (entry,) = await session.scalars(
+            select(AuditEntry).where(AuditEntry.action == "auth.denied")
+        )
+    assert (entry.object_type, entry.object_id) == (AuditObjectType.ML_NODE, object_id)
+    assert entry.access_context["permission"] == "ml_nodes.manage"

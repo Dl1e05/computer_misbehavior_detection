@@ -10,6 +10,7 @@ from app.domain.analytics import (
     NODE_ID_PATTERN,
     AnalyticsLossReason,
     AnalyticsNodeStatus,
+    AnalyticsStatus,
 )
 
 # The same pattern for the CHECK, without the backslash: a "-" last in the
@@ -60,3 +61,28 @@ class AnalyticsNode(TimestampMixin, Base):
     )
     # Events ML dropped as too old since it started (heartbeat.schema.json).
     dropped_stale: Mapped[int | None]
+
+
+class AnalyticsState(Base):
+    """Analytics as last announced to the screens: exactly one row (id 1).
+
+    Every change of a node's status compares the nodes with this row, under
+    its lock, and announces analytics.status_changed when the status or the
+    reason differs. So nothing is announced twice or missed, whichever
+    writer changed the nodes, and GET /analytics/status shows the same.
+    Created by its migration; the app may only read and update it.
+    """
+
+    __tablename__ = "analytics_state"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint(
+            "status = 'lost' OR reason IS NULL", name="reason_only_when_lost"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    status: Mapped[AnalyticsStatus]
+    # None while lost: no node has sent a heartbeat yet.
+    reason: Mapped[AnalyticsLossReason | None]
+    changed_at: Mapped[datetime]

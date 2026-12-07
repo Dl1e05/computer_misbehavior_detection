@@ -144,8 +144,8 @@ async def announce_camera_status(
         {
             "camera_id": str(camera_id),
             "status": status.value,
-            "last_seen_at": _time(last_seen_at) if last_seen_at else None,
-            "changed_at": _time(changed_at),
+            "last_seen_at": utc_time(last_seen_at) if last_seen_at else None,
+            "changed_at": utc_time(changed_at),
         },
     )
 
@@ -170,7 +170,7 @@ async def announce_analytics_status(
         {
             "status": status.value,
             "reason": reason.value if reason else None,
-            "changed_at": _time(changed_at),
+            "changed_at": utc_time(changed_at),
         },
     )
 
@@ -210,8 +210,8 @@ async def _send(
     )
 
 
-def _time(value: datetime) -> str:
-    # The same form as the API's times: UTC with Z.
+def utc_time(value: datetime) -> str:
+    """Every realtime time, envelope and payload: UTC with Z, as the API."""
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 

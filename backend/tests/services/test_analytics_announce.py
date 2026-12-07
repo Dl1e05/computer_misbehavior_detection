@@ -23,6 +23,9 @@ from app.services.analytics import apply_heartbeat, mark_silent_nodes_lost
 from app.services.realtime import CHANNEL
 
 Sessions = async_sessionmaker[AsyncSession]
+RESET_STATE = (
+    "UPDATE analytics_state SET status = 'lost', reason = NULL, changed_at = now()"
+)
 TIMEOUT = 10.0
 
 
@@ -39,6 +42,8 @@ async def sessions(migrated_db: Settings) -> AsyncIterator[Sessions]:
                 await connection.execute(
                     text("TRUNCATE cameras, analytics_nodes, notifications CASCADE")
                 )
+                # The one row is never emptied, only set back to the start.
+                await connection.execute(text(RESET_STATE))
         finally:
             await owner.dispose()
 

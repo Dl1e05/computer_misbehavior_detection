@@ -15,10 +15,10 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import Update, func, select, update
+from sqlalchemy import Update, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AnalyticsNode, Camera
+from app.db.models import AnalyticsNode, AnalyticsState, Camera
 from app.domain.analytics import (
     AnalyticsLossReason,
     AnalyticsNodeStatus,
@@ -42,10 +42,6 @@ class HeartbeatApplied:
 
 
 NOTHING = HeartbeatApplied()
-
-# Key of the transaction lock every node status change takes before it
-# compares analytics before and after (any fixed number, unique in the app).
-_STATUS_LOCK = 0x5A_4E_0D_E5
 
 
 @dataclass(frozen=True)
@@ -86,16 +82,13 @@ async def apply_heartbeat(
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    before = node.status if node else None
     if heartbeat.status is ReportedStatus.OFFLINE:
         applied = _went_offline(node, heartbeat, received_at)
     else:
         applied = await _online(session, node, heartbeat, received_at)
     await session.flush()
     if applied.node_status is not None:
-        await _announce_if_flipped(
-            session, {heartbeat.node_id: before}, now=received_at
-        )
+        await sync_analytics(session, now=received_at)
     return applied
 
 
@@ -169,11 +162,14 @@ async def _set_camera_status(
     online = sorted(
         code for code, status in reported.items() if status is ReportedStatus.ONLINE
     )
+    # No longer listed (disabled, or moved to another node): nobody watches
+    # its stream now, unless another node already reports it online.
+    dropped = set(reported_before) - set(reported)
+    if dropped:
+        dropped -= await _online_elsewhere(session, heartbeat.node_id, dropped)
     offline = sorted(
         {code for code, status in reported.items() if status is ReportedStatus.OFFLINE}
-        # No longer listed (disabled, or moved to another node): nobody
-        # watches its stream now.
-        | (set(reported_before) - set(reported))
+        | dropped
     )
     changed: dict[str, CameraStatus] = {}
     if online:
@@ -186,6 +182,30 @@ async def _set_camera_status(
             session, offline, CameraStatus.OFFLINE, received_at
         )
     return changed
+
+
+async def _online_elsewhere(
+    session: AsyncSession, node_id: str, codes: Collection[str]
+) -> set[str]:
+    """The cameras among codes that another online node reports online.
+
+    A camera moved to another node is not announced offline by the node it
+    left (then online again 5 s later). Which node owns a camera that two
+    list at once is an open question for ML.
+    """
+    lists = await session.scalars(
+        select(AnalyticsNode.cameras).where(
+            AnalyticsNode.node_id != node_id,
+            AnalyticsNode.status == AnalyticsNodeStatus.ONLINE,
+        )
+    )
+    return {
+        camera["camera_id"]
+        for cameras in lists
+        for camera in cameras
+        if camera.get("status") == ReportedStatus.ONLINE.value
+        and camera.get("camera_id") in codes
+    }
 
 
 async def _log_unknown(
@@ -244,46 +264,41 @@ async def _change_status(
     return changed
 
 
-async def _announce_if_flipped(
-    session: AsyncSession,
-    previous: Mapping[str, AnalyticsNodeStatus | None],
-    *,
-    now: datetime,
-) -> None:
-    """Announces analytics if these nodes' changes flipped it as a whole.
+async def sync_analytics(session: AsyncSession, *, now: datetime) -> None:
+    """Announces analytics if the nodes now differ from what was announced.
 
-    previous: each changed node's status before this transaction, None for a
-    node seen for the first time. Called after the changes are flushed.
+    Called after any change of a node's status, once it is flushed. Compares
+    status and reason: a new reason while still lost is announced too, so
+    the screens always show what GET /analytics/status shows.
     """
-    # Every status change waits here for the one before it to commit, so
-    # each compares against the last one's result: two nodes changing at
-    # once can neither both miss the flip nor both announce it.
-    await session.execute(select(func.pg_advisory_xact_lock(_STATUS_LOCK)))
-    rows = (
-        await session.execute(
-            select(
-                AnalyticsNode.node_id,
-                AnalyticsNode.status,
-                AnalyticsNode.lost_reason,
-                AnalyticsNode.status_changed_at,
-            )
+    # The row's lock orders every such change: the next one waits here for
+    # this one to commit, then compares against its result. So two nodes
+    # changing at once can neither both announce nor both miss a change.
+    state = await session.scalar(
+        select(AnalyticsState)
+        .where(AnalyticsState.id == 1)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if state is None:
+        raise RuntimeError("analytics_state has no row: run the migrations")
+    # Read after the lock: a new statement, so it sees the changes the
+    # transaction before this one committed.
+    rows = await session.execute(
+        select(
+            AnalyticsNode.status,
+            AnalyticsNode.lost_reason,
+            AnalyticsNode.status_changed_at,
         )
-    ).all()
-    after: list[NodeState] = []
-    before: list[NodeState] = []
-    for node_id, node_status, lost_reason, changed_at in rows:
-        after.append(NodeState(node_status, lost_reason, changed_at))
-        if node_id not in previous:
-            before.append(after[-1])
-        elif (old := previous[node_id]) is not None:
-            # Only the status counts for "before"; its reason is not shown.
-            before.append(NodeState(old, None, changed_at))
-    was, _ = overall(before)
-    status, reason = overall(after)
-    if status is not was:
-        await announce_analytics_status(
-            session, status=status, reason=reason, changed_at=now
-        )
+    )
+    status, reason = overall(NodeState(*row) for row in rows)
+    if (status, reason) == (state.status, state.reason):
+        return
+    state.status, state.reason, state.changed_at = status, reason, now
+    await session.flush()
+    await announce_analytics_status(
+        session, status=status, reason=reason, changed_at=now
+    )
 
 
 async def mark_silent_nodes_lost(
@@ -315,7 +330,5 @@ async def mark_silent_nodes_lost(
     # Cameras keep their last status, as for the Last Will.
     lost = sorted(result.scalars())
     if lost:
-        await _announce_if_flipped(
-            session, dict.fromkeys(lost, AnalyticsNodeStatus.ONLINE), now=now
-        )
+        await sync_analytics(session, now=now)
     return lost

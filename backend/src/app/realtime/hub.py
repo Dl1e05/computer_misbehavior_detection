@@ -22,7 +22,12 @@ from datetime import datetime
 from typing import Any
 
 from app.domain.incident import Role
-from app.services.realtime import INCIDENT_MESSAGE_TYPES, MessageType, audience
+from app.services.realtime import (
+    INCIDENT_MESSAGE_TYPES,
+    MessageType,
+    audience,
+    utc_time,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -65,10 +70,6 @@ QUEUE_SIZE = 100
 # Close codes the hub asks for (the WebSocket closes the socket).
 CLOSE_UNAUTHENTICATED = 4401
 CLOSE_TOO_SLOW = 4429
-
-
-def _time(now: datetime) -> str:
-    return now.isoformat().replace("+00:00", "Z")
 
 
 @dataclass(eq=False)
@@ -143,7 +144,7 @@ class Hub:
                     "type": message_type.value,
                     "schema_version": SCHEMA_VERSION,
                     "sequence": client.sequence,
-                    "server_time": _time(now),
+                    "server_time": utc_time(now),
                     "payload": payload,
                 }
             )
@@ -164,7 +165,7 @@ class Hub:
                     "type": "resync",
                     "schema_version": SCHEMA_VERSION,
                     "sequence": client.sequence,
-                    "server_time": _time(now),
+                    "server_time": utc_time(now),
                 }
             )
 

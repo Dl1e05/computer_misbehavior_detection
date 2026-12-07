@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AnalyticsNode, Camera, Notification
+from app.db.models import AnalyticsNode, AnalyticsState, Camera, Notification
 from app.domain.analytics import (
     AnalyticsLossReason,
     AnalyticsNodeStatus,
@@ -692,6 +692,99 @@ async def test_announcements_are_logged_for_every_role(
         NotificationKind.CAMERA_STATUS: 3,
         NotificationKind.ANALYTICS_STATUS: 3,
     }
+
+
+async def test_a_new_reason_while_lost_is_announced(
+    db_session: AsyncSession, announced: list[tuple[str, dict[str, Any]]]
+) -> None:
+    # The screens show the reason of the node lost last, like the endpoint.
+    await apply(db_session, node_named("node-a", online()))
+    await apply(
+        db_session,
+        node_named("node-b", online()),
+        # Seen later than node-a, so it is still online at offline_at.
+        at=NOW + timedelta(seconds=30),
+    )
+    announced.clear()
+    offline_at = NOW + timedelta(seconds=10)
+    silent_at = NOW + timedelta(seconds=50)
+
+    await apply(db_session, node_named("node-a", will()), at=offline_at)
+    await mark_silent_nodes_lost(
+        db_session, now=silent_at, silence=timedelta(seconds=15)
+    )
+    await apply(db_session, node_named("node-a", online()), at=silent_at)
+
+    assert announced == [
+        analytics(AnalyticsStatus.LOST, AnalyticsLossReason.NODE_OFFLINE, offline_at),
+        analytics(
+            AnalyticsStatus.LOST, AnalyticsLossReason.HEARTBEAT_TIMEOUT, silent_at
+        ),
+        # node-a back, node-b still lost by timeout: nothing new to show.
+    ]
+
+
+async def test_the_announced_state_is_kept(db_session: AsyncSession) -> None:
+    await apply(db_session, online())
+    await apply(db_session, will(), at=LATER)
+
+    db_session.expire_all()
+    state = await db_session.get(AnalyticsState, 1)
+    assert state is not None
+    assert (state.status, state.reason, state.changed_at) == (
+        AnalyticsStatus.LOST,
+        AnalyticsLossReason.NODE_OFFLINE,
+        LATER,
+    )
+
+
+async def test_a_camera_moved_to_another_node_stays_online(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    announced: list[tuple[str, dict[str, Any]]],
+) -> None:
+    # node-b took cam-01 over; node-a's next heartbeat no longer lists it.
+    await make_camera("cam-01")
+    await apply(
+        db_session, node_named("node-a", online(cameras=cameras(cam_01="online")))
+    )
+    await apply(
+        db_session, node_named("node-b", online(cameras=cameras(cam_01="online")))
+    )
+    announced.clear()
+
+    await apply(db_session, node_named("node-a", online(cameras=[])), at=LATER)
+
+    assert announced == []
+    assert (await camera_row(db_session, "cam-01")).status is CameraStatus.ONLINE
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        pytest.param("offline", id="other-node-reports-it-offline"),
+        pytest.param("lost", id="other-node-is-lost"),
+    ],
+)
+async def test_a_dropped_camera_goes_offline_unless_watched_elsewhere(
+    db_session: AsyncSession, make_camera: MakeCamera, other: str
+) -> None:
+    await make_camera("cam-01")
+    status = "online" if other == "lost" else "offline"
+    await apply(
+        db_session, node_named("node-b", online(cameras=cameras(cam_01=status)))
+    )
+    if other == "lost":
+        await apply(db_session, node_named("node-b", will()))
+    # node-a's report comes last, so the camera is online before the drop.
+    await apply(
+        db_session, node_named("node-a", online(cameras=cameras(cam_01="online")))
+    )
+    assert (await camera_row(db_session, "cam-01")).status is CameraStatus.ONLINE
+
+    await apply(db_session, node_named("node-a", online(cameras=[])), at=LATER)
+
+    assert (await camera_row(db_session, "cam-01")).status is CameraStatus.OFFLINE
 
 
 # Analytics as a whole

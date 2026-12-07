@@ -5,7 +5,7 @@ test_websocket.py). So here every check reads the clients' queues.
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -198,6 +198,16 @@ def test_status_message_missing_a_field_is_skipped(hub: Hub, missing: str) -> No
 
     assert hub.deliver(message, now=NOW) == set()
     assert queued(client) == []
+
+
+def test_server_time_is_always_utc(hub: Hub) -> None:
+    # The same form as the payload's times, whatever clock zone is passed.
+    client = connect(hub, Role.OPERATOR)
+
+    hub.deliver(announced(), now=NOW.astimezone(timezone(timedelta(hours=5))))
+
+    (envelope,) = queued(client)
+    assert envelope["server_time"] == "2026-12-05T09:00:00.123000Z"
 
 
 def test_sequence_counts_per_connection(hub: Hub) -> None:

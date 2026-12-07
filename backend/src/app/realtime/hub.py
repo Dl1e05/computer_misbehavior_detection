@@ -22,14 +22,16 @@ from datetime import datetime
 from typing import Any
 
 from app.domain.incident import Role
-from app.services.realtime import MessageType, audience
+from app.services.realtime import INCIDENT_MESSAGE_TYPES, MessageType, audience
 
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = "1.0"
 
-# What a client may see of an announced change; nothing else is copied.
-PAYLOAD_FIELDS = (
+# What a client may see of an announced change, per message type; nothing
+# else is copied. One list per kind of message, so an incident field can
+# never travel in a status message, nor the other way round.
+_INCIDENT_FIELDS = (
     "message_id",
     "incident_id",
     "version",
@@ -39,6 +41,22 @@ PAYLOAD_FIELDS = (
     "camera_id",
     "sound",
 )
+PAYLOAD_FIELDS: dict[MessageType, tuple[str, ...]] = {
+    **dict.fromkeys(INCIDENT_MESSAGE_TYPES, _INCIDENT_FIELDS),
+    MessageType.CAMERA_STATUS_CHANGED: (
+        "message_id",
+        "camera_id",
+        "status",
+        "last_seen_at",
+        "changed_at",
+    ),
+    MessageType.ANALYTICS_STATUS_CHANGED: (
+        "message_id",
+        "status",
+        "reason",
+        "changed_at",
+    ),
+}
 
 # Messages waiting for one client. A full queue means the client is not
 # keeping up: it is closed rather than left behind.
@@ -108,7 +126,7 @@ class Hub:
         """
         try:
             message_type = MessageType(announced["type"])
-            payload = {name: announced[name] for name in PAYLOAD_FIELDS}
+            payload = {name: announced[name] for name in PAYLOAD_FIELDS[message_type]}
         except (KeyError, ValueError, TypeError):
             # Ours, but from another version of the app: skipped, not fatal.
             logger.warning("realtime message not understood, skipped")

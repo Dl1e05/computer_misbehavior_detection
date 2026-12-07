@@ -13,6 +13,13 @@ class AnalyticsNodeStatus(StrEnum):
     LOST = "lost"
 
 
+class AnalyticsStatus(StrEnum):
+    """Analytics as the screens show it (SRS §9.3 analytics.status_changed)."""
+
+    AVAILABLE = "available"
+    LOST = "lost"
+
+
 class AnalyticsLossReason(StrEnum):
     """Why a node is lost; shown with analytics.status_changed."""
 

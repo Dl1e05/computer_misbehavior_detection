@@ -19,12 +19,22 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.config import Settings
 from app.db.models import Camera, Incident, Notification
 from app.db.session import build_engine, create_session_factory
-from app.domain.camera import CameraSourceType
+from app.domain.analytics import AnalyticsLossReason, AnalyticsStatus
+from app.domain.camera import CameraSourceType, CameraStatus
 from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
 from app.domain.notification import NotificationKind
-from app.services.realtime import CHANNEL, MessageType, announce, audience
+from app.services.realtime import (
+    CHANNEL,
+    MessageType,
+    announce,
+    announce_analytics_status,
+    announce_camera_status,
+    audience,
+)
 
 NOW = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
+# audience() sorts roles by name.
+EVERY_ROLE = [Role.ADMINISTRATOR, Role.HEAD_OF_SECURITY, Role.OPERATOR]
 Sessions = async_sessionmaker[AsyncSession]
 
 
@@ -39,7 +49,9 @@ async def sessions(migrated_db: Settings) -> AsyncIterator[Sessions]:
         try:
             async with owner.begin() as connection:
                 await connection.execute(
-                    text("TRUNCATE cameras, audit_entries CASCADE")
+                    # Status messages' rows belong to no incident, so the
+                    # cascade from cameras does not reach them.
+                    text("TRUNCATE cameras, audit_entries, notifications CASCADE")
                 )
         finally:
             await owner.dispose()
@@ -88,7 +100,9 @@ async def new_incident(session: AsyncSession) -> Incident:
 def about(heard: list[dict[str, Any]], incident: Incident) -> list[dict[str, Any]]:
     """The messages about this incident only: the channel is shared, so
     another test committing at the same time must not disturb this one."""
-    return [message for message in heard if message["incident_id"] == str(incident.id)]
+    return [
+        message for message in heard if message.get("incident_id") == str(incident.id)
+    ]
 
 
 async def settle() -> None:
@@ -202,10 +216,158 @@ async def test_messages_of_one_change_share_the_version_not_the_id(
         (MessageType.INCIDENT_CREATED, [Role.HEAD_OF_SECURITY, Role.OPERATOR]),
         (MessageType.INCIDENT_UPDATED, [Role.HEAD_OF_SECURITY, Role.OPERATOR]),
         (MessageType.ESCALATION_RAISED, [Role.HEAD_OF_SECURITY]),
+        (MessageType.CAMERA_STATUS_CHANGED, EVERY_ROLE),
+        (MessageType.ANALYTICS_STATUS_CHANGED, EVERY_ROLE),
     ],
 )
 def test_audience_follows_the_permission_table(
     message_type: MessageType, roles: list[Role]
 ) -> None:
-    # The Administrator never gets an incident message (§9.4).
+    # The Administrator gets camera and analytics status only (§9.4).
     assert audience(message_type) == roles
+
+
+# Camera and analytics status (§9.3)
+
+CAMERA_ID = uuid.UUID("7f3a0000-0000-4000-8000-000000000001")
+SEEN = datetime(2026, 12, 4, 8, 59, 30, 250000, tzinfo=UTC)
+
+
+def of_type(heard: list[dict[str, Any]], message_type: str) -> list[dict[str, Any]]:
+    return [message for message in heard if message["type"] == message_type]
+
+
+async def test_camera_status_is_announced_after_commit(
+    sessions: Sessions, heard: list[dict[str, Any]]
+) -> None:
+    async with sessions() as session:
+        await announce_camera_status(
+            session,
+            camera_id=CAMERA_ID,
+            status=CameraStatus.OFFLINE,
+            last_seen_at=SEEN,
+            changed_at=NOW,
+        )
+        await settle()
+        assert of_type(heard, "camera.status_changed") == []
+        await session.commit()
+    await settle()
+
+    (message,) = of_type(heard, "camera.status_changed")
+    async with sessions() as session:
+        rows = list(await session.scalars(select(Notification)))
+    assert {row.target_role for row in rows} == set(EVERY_ROLE)
+    assert {(row.incident_id, row.kind, row.payload_ref) for row in rows} == {
+        (None, NotificationKind.CAMERA_STATUS, "camera.status_changed")
+    }
+    assert message == {
+        "type": "camera.status_changed",
+        "message_id": message["message_id"],
+        "camera_id": str(CAMERA_ID),
+        "status": "offline",
+        "last_seen_at": "2026-12-04T08:59:30.250000Z",
+        "changed_at": "2026-12-04T09:00:00Z",
+        "notifications": {row.target_role.value: str(row.id) for row in rows},
+    }
+    uuid.UUID(message["message_id"])
+
+
+async def test_a_never_seen_camera_has_no_last_seen(
+    sessions: Sessions, heard: list[dict[str, Any]]
+) -> None:
+    async with sessions() as session:
+        await announce_camera_status(
+            session,
+            camera_id=CAMERA_ID,
+            status=CameraStatus.OFFLINE,
+            last_seen_at=None,
+            changed_at=NOW,
+        )
+        await session.commit()
+    await settle()
+
+    (message,) = of_type(heard, "camera.status_changed")
+    assert message["last_seen_at"] is None
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        (AnalyticsStatus.LOST, AnalyticsLossReason.HEARTBEAT_TIMEOUT),
+        (AnalyticsStatus.LOST, AnalyticsLossReason.NODE_OFFLINE),
+        (AnalyticsStatus.AVAILABLE, None),
+    ],
+)
+async def test_analytics_status_is_announced_after_commit(
+    sessions: Sessions,
+    heard: list[dict[str, Any]],
+    status: AnalyticsStatus,
+    reason: AnalyticsLossReason | None,
+) -> None:
+    async with sessions() as session:
+        await announce_analytics_status(
+            session, status=status, reason=reason, changed_at=NOW
+        )
+        await session.commit()
+    await settle()
+
+    (message,) = of_type(heard, "analytics.status_changed")
+    assert {key: message[key] for key in ("status", "reason", "changed_at")} == {
+        "status": status.value,
+        "reason": reason.value if reason else None,
+        "changed_at": "2026-12-04T09:00:00Z",
+    }
+    async with sessions() as session:
+        rows = list(await session.scalars(select(Notification)))
+    assert sorted(row.target_role for row in rows) == EVERY_ROLE
+    assert {(row.incident_id, row.kind) for row in rows} == {
+        (None, NotificationKind.ANALYTICS_STATUS)
+    }
+
+
+async def test_rolled_back_status_is_never_announced(
+    sessions: Sessions, heard: list[dict[str, Any]]
+) -> None:
+    async with sessions() as session:
+        await announce_analytics_status(
+            session,
+            status=AnalyticsStatus.LOST,
+            reason=AnalyticsLossReason.NODE_OFFLINE,
+            changed_at=NOW,
+        )
+        await session.rollback()
+    await settle()
+
+    assert of_type(heard, "analytics.status_changed") == []
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        (AnalyticsStatus.LOST, None),
+        (AnalyticsStatus.AVAILABLE, AnalyticsLossReason.HEARTBEAT_TIMEOUT),
+    ],
+)
+async def test_reason_goes_with_lost_only(
+    sessions: Sessions,
+    status: AnalyticsStatus,
+    reason: AnalyticsLossReason | None,
+) -> None:
+    async with sessions() as session:
+        with pytest.raises(ValueError, match="reason"):
+            await announce_analytics_status(
+                session, status=status, reason=reason, changed_at=NOW
+            )
+
+
+@pytest.mark.parametrize(
+    "message_type",
+    [MessageType.CAMERA_STATUS_CHANGED, MessageType.ANALYTICS_STATUS_CHANGED],
+)
+async def test_incident_announce_takes_incident_types_only(
+    sessions: Sessions, message_type: MessageType
+) -> None:
+    async with sessions() as session:
+        incident = await new_incident(session)
+        with pytest.raises(ValueError, match="not about an incident"):
+            await announce(session, message_type, incident)

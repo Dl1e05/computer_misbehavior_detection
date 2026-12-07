@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AnalyticsNode
@@ -180,3 +180,47 @@ async def test_the_app_can_remove_a_node(db_session: AsyncSession) -> None:
 
     count = await db_session.scalar(text("SELECT count(*) FROM analytics_nodes"))
     assert count == 0
+
+
+# analytics_state: exactly one row, read and updated only
+
+
+@pytest.mark.parametrize(
+    ("statement", "error"),
+    [
+        pytest.param(
+            "INSERT INTO analytics_state (id, status, changed_at) "
+            "VALUES (2, 'lost', now())",
+            "permission denied for table analytics_state",
+            id="insert",
+        ),
+        pytest.param(
+            "DELETE FROM analytics_state",
+            "permission denied for table analytics_state",
+            id="delete",
+        ),
+    ],
+)
+async def test_the_app_cannot_add_or_remove_the_state_row(
+    db_session: AsyncSession, statement: str, error: str
+) -> None:
+    with pytest.raises(DBAPIError, match=error):
+        await db_session.execute(text(statement))
+
+
+async def test_the_state_starts_lost_without_a_reason(db_session: AsyncSession) -> None:
+    # No ML node has sent a heartbeat yet.
+    row = (
+        await db_session.execute(text("SELECT id, status, reason FROM analytics_state"))
+    ).all()
+    assert row == [(1, "lost", None)]
+
+
+async def test_available_has_no_reason(db_session: AsyncSession) -> None:
+    with pytest.raises(IntegrityError, match="ck_analytics_state_reason_only"):
+        await db_session.execute(
+            text(
+                "UPDATE analytics_state SET status = 'available', "
+                "reason = 'node_offline'"
+            )
+        )

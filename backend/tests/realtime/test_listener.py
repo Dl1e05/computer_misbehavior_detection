@@ -17,12 +17,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.config import Settings
 from app.db.models import Camera, Incident, Notification
 from app.db.session import build_engine, create_session_factory
+from app.domain.analytics import AnalyticsLossReason, AnalyticsStatus
 from app.domain.camera import CameraSourceType
 from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
 from app.realtime import listener as listener_module
 from app.realtime.hub import Client, Hub
 from app.realtime.listener import Listener, listen_dsn
-from app.services.realtime import MessageType, announce, announce_logout
+from app.services.realtime import (
+    MessageType,
+    announce,
+    announce_analytics_status,
+    announce_logout,
+)
 
 DELIVERED_AT = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
 TIMEOUT = 10.0
@@ -41,7 +47,7 @@ async def sessions(migrated_db: Settings) -> AsyncIterator[Sessions]:
         try:
             async with owner.begin() as connection:
                 await connection.execute(
-                    text("TRUNCATE cameras, audit_entries CASCADE")
+                    text("TRUNCATE cameras, audit_entries, notifications CASCADE")
                 )
         finally:
             await owner.dispose()
@@ -165,6 +171,46 @@ async def test_delivery_is_logged_for_the_roles_reached(
             await asyncio.sleep(0.05)
     assert await logged() == {
         Role.OPERATOR: DELIVERED_AT,
+        Role.HEAD_OF_SECURITY: None,
+    }
+
+
+async def test_status_reaches_the_administrator_too(
+    sessions: Sessions, operator: tuple[Client, Listener]
+) -> None:
+    # The only realtime messages the Administrator gets (§9.4).
+    client, listener = operator
+    admin = Client(user_id=uuid.uuid4(), role=Role.ADMINISTRATOR, session="adm")
+    listener._hub.add(admin)
+    async with sessions() as session:
+        await announce_analytics_status(
+            session,
+            status=AnalyticsStatus.LOST,
+            reason=AnalyticsLossReason.HEARTBEAT_TIMEOUT,
+            changed_at=DELIVERED_AT,
+        )
+        await session.commit()
+
+    for receiver in (client, admin):
+        message = await arrival(receiver)
+        assert message["type"] == "analytics.status_changed"
+        assert message["payload"]["status"] == "lost"
+
+    async def logged() -> dict[Role, datetime | None]:
+        async with sessions() as session:
+            rows = await session.scalars(select(Notification))
+            return {row.target_role: row.delivered_at for row in rows}
+
+    async with asyncio.timeout(TIMEOUT):
+        while None in (  # noqa: ASYNC110
+            (await logged()).get(Role.OPERATOR),
+            (await logged()).get(Role.ADMINISTRATOR),
+        ):
+            await asyncio.sleep(0.05)
+    # No Head of Security connected: that row stays open.
+    assert await logged() == {
+        Role.OPERATOR: DELIVERED_AT,
+        Role.ADMINISTRATOR: DELIVERED_AT,
         Role.HEAD_OF_SECURITY: None,
     }
 

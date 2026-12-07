@@ -3,21 +3,30 @@
 Until there is a media server contract, the cameras' status comes from what
 the ML node reports for each camera: whether its stream is coming in.
 
+Every change is announced in the same transaction (§9.3): a camera whose
+status changed, and analytics as a whole when it flips between available
+and lost. Only changes are announced, never each heartbeat.
+
 Nothing here commits; the caller does.
 """
 
 import logging
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from sqlalchemy import Update, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AnalyticsNode, Camera
-from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
+from app.db.models import AnalyticsNode, AnalyticsState, Camera
+from app.domain.analytics import (
+    AnalyticsLossReason,
+    AnalyticsNodeStatus,
+    AnalyticsStatus,
+)
 from app.domain.camera import CameraStatus
 from app.mqtt.heartbeat import Heartbeat, ReportedStatus
+from app.services.realtime import announce_analytics_status, announce_camera_status
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +42,32 @@ class HeartbeatApplied:
 
 
 NOTHING = HeartbeatApplied()
+
+
+@dataclass(frozen=True)
+class NodeState:
+    status: AnalyticsNodeStatus
+    lost_reason: AnalyticsLossReason | None
+    status_changed_at: datetime
+
+
+def overall(
+    nodes: Iterable[NodeState],
+) -> tuple[AnalyticsStatus, AnalyticsLossReason | None]:
+    """Analytics as the screens show it.
+
+    Available only while every known node is online. Lost if any node is
+    lost, with the reason of the one lost last; also lost, with no reason,
+    when no node has ever been seen.
+    """
+    nodes = list(nodes)
+    lost = [node for node in nodes if node.status is AnalyticsNodeStatus.LOST]
+    if not nodes:
+        return AnalyticsStatus.LOST, None
+    if not lost:
+        return AnalyticsStatus.AVAILABLE, None
+    latest = max(lost, key=lambda node: node.status_changed_at)
+    return AnalyticsStatus.LOST, latest.lost_reason
 
 
 async def apply_heartbeat(
@@ -52,6 +87,8 @@ async def apply_heartbeat(
     else:
         applied = await _online(session, node, heartbeat, received_at)
     await session.flush()
+    if applied.node_status is not None:
+        await sync_analytics(session, now=received_at)
     return applied
 
 
@@ -125,19 +162,50 @@ async def _set_camera_status(
     online = sorted(
         code for code, status in reported.items() if status is ReportedStatus.ONLINE
     )
+    # No longer listed (disabled, or moved to another node): nobody watches
+    # its stream now, unless another node already reports it online.
+    dropped = set(reported_before) - set(reported)
+    if dropped:
+        dropped -= await _online_elsewhere(session, heartbeat.node_id, dropped)
     offline = sorted(
         {code for code, status in reported.items() if status is ReportedStatus.OFFLINE}
-        # No longer listed (disabled, or moved to another node): nobody
-        # watches its stream now.
-        | (set(reported_before) - set(reported))
+        | dropped
     )
     changed: dict[str, CameraStatus] = {}
     if online:
         await session.execute(_camera_update(online).values(last_seen_at=received_at))
-        changed |= await _change_status(session, online, CameraStatus.ONLINE)
+        changed |= await _change_status(
+            session, online, CameraStatus.ONLINE, received_at
+        )
     if offline:
-        changed |= await _change_status(session, offline, CameraStatus.OFFLINE)
+        changed |= await _change_status(
+            session, offline, CameraStatus.OFFLINE, received_at
+        )
     return changed
+
+
+async def _online_elsewhere(
+    session: AsyncSession, node_id: str, codes: Collection[str]
+) -> set[str]:
+    """The cameras among codes that another online node reports online.
+
+    A camera moved to another node is not announced offline by the node it
+    left (then online again 5 s later). Which node owns a camera that two
+    list at once is an open question for ML.
+    """
+    lists = await session.scalars(
+        select(AnalyticsNode.cameras).where(
+            AnalyticsNode.node_id != node_id,
+            AnalyticsNode.status == AnalyticsNodeStatus.ONLINE,
+        )
+    )
+    return {
+        camera["camera_id"]
+        for cameras in lists
+        for camera in cameras
+        if camera.get("status") == ReportedStatus.ONLINE.value
+        and camera.get("camera_id") in codes
+    }
 
 
 async def _log_unknown(
@@ -171,15 +239,66 @@ def _camera_update(codes: list[str]) -> Update:
 
 
 async def _change_status(
-    session: AsyncSession, codes: list[str], status: CameraStatus
+    session: AsyncSession,
+    codes: list[str],
+    status: CameraStatus,
+    changed_at: datetime,
 ) -> dict[str, CameraStatus]:
+    """Sets the status where it differs, and announces each camera changed."""
     result = await session.execute(
         _camera_update(codes)
         .where(Camera.status != status)
         .values(status=status)
-        .returning(Camera.code)
+        .returning(Camera.id, Camera.code, Camera.last_seen_at)
     )
-    return dict.fromkeys(result.scalars(), status)
+    changed: dict[str, CameraStatus] = {}
+    for camera_id, code, last_seen_at in sorted(result.all(), key=lambda row: row[1]):
+        await announce_camera_status(
+            session,
+            camera_id=camera_id,
+            status=status,
+            last_seen_at=last_seen_at,
+            changed_at=changed_at,
+        )
+        changed[code] = status
+    return changed
+
+
+async def sync_analytics(session: AsyncSession, *, now: datetime) -> None:
+    """Announces analytics if the nodes now differ from what was announced.
+
+    Called after any change of a node's status, once it is flushed. Compares
+    status and reason: a new reason while still lost is announced too, so
+    the screens always show what GET /analytics/status shows.
+    """
+    # The row's lock orders every such change: the next one waits here for
+    # this one to commit, then compares against its result. So two nodes
+    # changing at once can neither both announce nor both miss a change.
+    state = await session.scalar(
+        select(AnalyticsState)
+        .where(AnalyticsState.id == 1)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if state is None:
+        raise RuntimeError("analytics_state has no row: run the migrations")
+    # Read after the lock: a new statement, so it sees the changes the
+    # transaction before this one committed.
+    rows = await session.execute(
+        select(
+            AnalyticsNode.status,
+            AnalyticsNode.lost_reason,
+            AnalyticsNode.status_changed_at,
+        )
+    )
+    status, reason = overall(NodeState(*row) for row in rows)
+    if (status, reason) == (state.status, state.reason):
+        return
+    state.status, state.reason, state.changed_at = status, reason, now
+    await session.flush()
+    await announce_analytics_status(
+        session, status=status, reason=reason, changed_at=now
+    )
 
 
 async def mark_silent_nodes_lost(
@@ -209,4 +328,7 @@ async def mark_silent_nodes_lost(
         .execution_options(synchronize_session=False)
     )
     # Cameras keep their last status, as for the Last Will.
-    return sorted(result.scalars())
+    lost = sorted(result.scalars())
+    if lost:
+        await sync_analytics(session, now=now)
+    return lost

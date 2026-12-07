@@ -42,7 +42,16 @@ async def sessions(
         try:
             async with owner.begin() as connection:
                 await connection.execute(
-                    text("TRUNCATE cameras, audit_entries, analytics_nodes CASCADE")
+                    text(
+                        "TRUNCATE cameras, audit_entries, analytics_nodes, "
+                        "notifications CASCADE"
+                    )
+                )
+                await connection.execute(
+                    text(
+                        "UPDATE analytics_state SET status = 'lost', reason = NULL, "
+                        "changed_at = now()"
+                    )
                 )
         finally:
             await owner.dispose()

@@ -10,6 +10,9 @@ role may see it (13b).
 The payload names the change, never its content: no biometric data, no
 snapshots, no identities (§9.4). The client reads details over REST.
 
+Camera and analytics status messages are system messages: no incident, and
+the Administrator gets them too (§9.4: the only messages ADM gets).
+
 Two fields for the client, with different jobs:
 - message_id: new for every message. The key for "seen this already", e.g.
   after a reconnect.
@@ -22,13 +25,17 @@ Two fields for the client, with different jobs:
 
 import json
 import uuid
+from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import Permission, has_permission
 from app.db.models import Incident, Notification
+from app.domain.analytics import AnalyticsLossReason, AnalyticsStatus
+from app.domain.camera import CameraStatus
 from app.domain.incident import Role
 from app.domain.notification import NotificationKind
 
@@ -37,13 +44,26 @@ CHANNEL = "realtime"
 
 
 class MessageType(StrEnum):
-    """The incident messages of SRS §9.3."""
+    """The messages of SRS §9.3."""
 
     SUSPICION_CREATED = "suspicion.created"  # T1, no sound
     SUSPICION_RESOLVED = "suspicion.resolved"  # T3 or T4
     INCIDENT_CREATED = "incident.created"  # T2 or T3, with sound
     INCIDENT_UPDATED = "incident.updated"  # T5..T8 and other changes
     ESCALATION_RAISED = "escalation.raised"  # HOS only
+    CAMERA_STATUS_CHANGED = "camera.status_changed"  # stream lost or back
+    ANALYTICS_STATUS_CHANGED = "analytics.status_changed"  # ML lost or back
+
+
+INCIDENT_MESSAGE_TYPES = frozenset(
+    {
+        MessageType.SUSPICION_CREATED,
+        MessageType.SUSPICION_RESOLVED,
+        MessageType.INCIDENT_CREATED,
+        MessageType.INCIDENT_UPDATED,
+        MessageType.ESCALATION_RAISED,
+    }
+)
 
 
 _KIND = {
@@ -52,16 +72,21 @@ _KIND = {
     MessageType.INCIDENT_CREATED: NotificationKind.ALARM,
     MessageType.INCIDENT_UPDATED: NotificationKind.INCIDENT_UPDATE,
     MessageType.ESCALATION_RAISED: NotificationKind.ESCALATION,
+    MessageType.CAMERA_STATUS_CHANGED: NotificationKind.CAMERA_STATUS,
+    MessageType.ANALYTICS_STATUS_CHANGED: NotificationKind.ANALYTICS_STATUS,
 }
 
 # Who may receive it: exactly the roles that may see what it describes
-# (§9.4), from the one permission table. The Administrator gets none.
+# (§9.4), from the one permission table. The Administrator gets no
+# incident message, only camera and analytics status.
 _NEEDS = {
     MessageType.SUSPICION_CREATED: Permission.INCIDENTS_VIEW,
     MessageType.SUSPICION_RESOLVED: Permission.INCIDENTS_VIEW,
     MessageType.INCIDENT_CREATED: Permission.INCIDENTS_VIEW,
     MessageType.INCIDENT_UPDATED: Permission.INCIDENTS_VIEW,
     MessageType.ESCALATION_RAISED: Permission.ESCALATIONS_VIEW,
+    MessageType.CAMERA_STATUS_CHANGED: Permission.CAMERAS_VIEW,
+    MessageType.ANALYTICS_STATUS_CHANGED: Permission.CAMERAS_VIEW,
 }
 
 
@@ -81,12 +106,86 @@ async def announce(
     session: AsyncSession, message_type: MessageType, incident: Incident
 ) -> None:
     """Announces a change of this incident once the transaction commits."""
+    if message_type not in INCIDENT_MESSAGE_TYPES:
+        raise ValueError(f"{message_type} is not about an incident")
     # Flushed first, so version and status are what will be committed.
     await session.flush()
+    await _send(
+        session,
+        message_type,
+        incident.id,
+        {
+            "incident_id": str(incident.id),
+            "version": incident.version,
+            "status": incident.status.value,
+            "incident_type": incident.incident_type.value,
+            "severity": incident.severity.value,
+            "camera_id": str(incident.camera_id),
+            # BE-FR-32: only a new incident rings; a suspicion never does
+            # (BE-FR-25).
+            "sound": message_type is MessageType.INCIDENT_CREATED,
+        },
+    )
+
+
+async def announce_camera_status(
+    session: AsyncSession,
+    *,
+    camera_id: uuid.UUID,
+    status: CameraStatus,
+    last_seen_at: datetime | None,
+    changed_at: datetime,
+) -> None:
+    """Announces a camera's new status once the transaction commits."""
+    await _send(
+        session,
+        MessageType.CAMERA_STATUS_CHANGED,
+        None,
+        {
+            "camera_id": str(camera_id),
+            "status": status.value,
+            "last_seen_at": utc_time(last_seen_at) if last_seen_at else None,
+            "changed_at": utc_time(changed_at),
+        },
+    )
+
+
+async def announce_analytics_status(
+    session: AsyncSession,
+    *,
+    status: AnalyticsStatus,
+    reason: AnalyticsLossReason | None,
+    changed_at: datetime,
+) -> None:
+    """Announces that analytics is lost or back once the transaction commits.
+
+    The screens show "analytics lost" from it; incidents stay (§15 F1).
+    """
+    if (status is AnalyticsStatus.LOST) != (reason is not None):
+        raise ValueError("a reason goes with lost, and only with lost")
+    await _send(
+        session,
+        MessageType.ANALYTICS_STATUS_CHANGED,
+        None,
+        {
+            "status": status.value,
+            "reason": reason.value if reason else None,
+            "changed_at": utc_time(changed_at),
+        },
+    )
+
+
+async def _send(
+    session: AsyncSession,
+    message_type: MessageType,
+    incident_id: uuid.UUID | None,
+    fields: dict[str, Any],
+) -> None:
+    """Logs one row per role that may see it, and NOTIFYs on commit."""
     roles = audience(message_type)
     notifications = [
         Notification(
-            incident_id=incident.id,
+            incident_id=incident_id,
             kind=_KIND[message_type],
             target_role=role,
             payload_ref=message_type.value,
@@ -98,15 +197,7 @@ async def announce(
     payload = {
         "type": message_type.value,
         "message_id": str(uuid.uuid4()),
-        "incident_id": str(incident.id),
-        "version": incident.version,
-        "status": incident.status.value,
-        "incident_type": incident.incident_type.value,
-        "severity": incident.severity.value,
-        "camera_id": str(incident.camera_id),
-        # BE-FR-32: only a new incident rings; a suspicion never does
-        # (BE-FR-25).
-        "sound": message_type is MessageType.INCIDENT_CREATED,
+        **fields,
         # Which log rows to mark delivered, per role (13b).
         "notifications": {
             notification.target_role.value: str(notification.id)
@@ -117,6 +208,11 @@ async def announce(
         text("SELECT pg_notify(:channel, :payload)"),
         {"channel": CHANNEL, "payload": json.dumps(payload)},
     )
+
+
+def utc_time(value: datetime) -> str:
+    """Every realtime time, envelope and payload: UTC with Z, as the API."""
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 # Not an incident message: it tells every API process to close the sockets

@@ -82,7 +82,13 @@ async def _empty_tables(settings: Settings) -> None:
             await connection.execute(
                 text(
                     "TRUNCATE cameras, audit_entries, dead_letters, "
-                    "processed_events, analytics_nodes CASCADE"
+                    "processed_events, analytics_nodes, notifications CASCADE"
+                )
+            )
+            await connection.execute(
+                text(
+                    "UPDATE analytics_state SET status = 'lost', reason = NULL, "
+                    "changed_at = now()"
                 )
             )
     finally:

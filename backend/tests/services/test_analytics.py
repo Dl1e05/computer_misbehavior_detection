@@ -7,18 +7,26 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AnalyticsNode, Camera
-from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
+from app.db.models import AnalyticsNode, Camera, Notification
+from app.domain.analytics import (
+    AnalyticsLossReason,
+    AnalyticsNodeStatus,
+    AnalyticsStatus,
+)
 from app.domain.camera import CameraStatus
+from app.domain.notification import NotificationKind
 from app.mqtt.heartbeat import parse_heartbeat
+from app.services import analytics as analytics_service
 from app.services.analytics import (
     NOTHING,
     HeartbeatApplied,
+    NodeState,
     apply_heartbeat,
     mark_silent_nodes_lost,
+    overall,
 )
 
 MakeCamera = Callable[[str], Awaitable[Camera]]
@@ -490,3 +498,238 @@ async def test_silence_keeps_the_cameras_status(
 
     stored = await camera_row(db_session, "cam-01")
     assert (stored.status, stored.last_seen_at) == (CameraStatus.ONLINE, NOW)
+
+
+# What is announced (§9.3): changes only, in the same transaction
+
+
+@pytest.fixture
+def announced(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
+    """Every announcement, in order: ("camera" | "analytics", its fields).
+
+    The real announce still runs (its delivery-log rows are written); the
+    NOTIFY itself is tested with real commits in test_analytics_announce.py.
+    """
+    calls: list[tuple[str, dict[str, Any]]] = []
+    for name, kind in [
+        ("announce_camera_status", "camera"),
+        ("announce_analytics_status", "analytics"),
+    ]:
+        real = getattr(analytics_service, name)
+
+        async def recording(
+            session: AsyncSession,
+            *,
+            _real: Any = real,
+            _kind: str = kind,
+            **fields: Any,
+        ) -> None:
+            calls.append((_kind, fields))
+            await _real(session, **fields)
+
+        monkeypatch.setattr(analytics_service, name, recording)
+    return calls
+
+
+def analytics(
+    status: AnalyticsStatus,
+    reason: AnalyticsLossReason | None = None,
+    at: datetime = NOW,
+) -> tuple[str, dict[str, Any]]:
+    return ("analytics", {"status": status, "reason": reason, "changed_at": at})
+
+
+def node_named(node_id: str, message: dict[str, Any]) -> dict[str, Any]:
+    return message | {"node_id": node_id}
+
+
+async def test_first_heartbeat_ever_makes_analytics_available(
+    db_session: AsyncSession, announced: list[tuple[str, dict[str, Any]]]
+) -> None:
+    await apply(db_session, online())
+    await apply(db_session, online(), at=LATER)  # no change: nothing
+
+    assert announced == [analytics(AnalyticsStatus.AVAILABLE)]
+
+
+async def test_will_and_return_are_announced(
+    db_session: AsyncSession, announced: list[tuple[str, dict[str, Any]]]
+) -> None:
+    await apply(db_session, online())
+    back = LATER + timedelta(seconds=5)
+
+    await apply(db_session, will(), at=LATER)
+    await apply(db_session, will(), at=LATER)  # already lost: nothing
+    await apply(db_session, online(), at=back)
+
+    assert announced == [
+        analytics(AnalyticsStatus.AVAILABLE),
+        analytics(AnalyticsStatus.LOST, AnalyticsLossReason.NODE_OFFLINE, LATER),
+        analytics(AnalyticsStatus.AVAILABLE, at=back),
+    ]
+
+
+async def test_silence_is_announced_once_for_many_nodes(
+    db_session: AsyncSession, announced: list[tuple[str, dict[str, Any]]]
+) -> None:
+    await apply(db_session, node_named("node-a", online()))
+    await apply(db_session, node_named("node-b", online()))
+    announced.clear()
+    check = NOW + timedelta(minutes=1)
+
+    await mark_silent_nodes_lost(db_session, now=check, silence=timedelta(seconds=15))
+
+    assert announced == [
+        analytics(AnalyticsStatus.LOST, AnalyticsLossReason.HEARTBEAT_TIMEOUT, check)
+    ]
+
+
+async def test_analytics_is_back_only_when_every_node_is(
+    db_session: AsyncSession, announced: list[tuple[str, dict[str, Any]]]
+) -> None:
+    await apply(db_session, node_named("node-a", online()))
+    await apply(db_session, node_named("node-b", online()))
+    announced.clear()
+    times = [NOW + timedelta(seconds=n) for n in (1, 2, 3, 4)]
+
+    await apply(db_session, node_named("node-a", will()), at=times[0])
+    await apply(db_session, node_named("node-b", will()), at=times[1])
+    await apply(db_session, node_named("node-a", online()), at=times[2])
+    await apply(db_session, node_named("node-b", online()), at=times[3])
+
+    # Lost with the first node; still lost while either one is.
+    assert announced == [
+        analytics(AnalyticsStatus.LOST, AnalyticsLossReason.NODE_OFFLINE, times[0]),
+        analytics(AnalyticsStatus.AVAILABLE, at=times[3]),
+    ]
+
+
+async def test_a_new_node_while_another_is_lost_changes_nothing(
+    db_session: AsyncSession, announced: list[tuple[str, dict[str, Any]]]
+) -> None:
+    await apply(db_session, node_named("node-a", online()))
+    await apply(db_session, node_named("node-a", will()), at=LATER)
+    announced.clear()
+
+    await apply(db_session, node_named("node-b", online()), at=LATER)
+
+    assert announced == []
+
+
+async def test_camera_changes_are_announced(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    announced: list[tuple[str, dict[str, Any]]],
+) -> None:
+    up = await make_camera("cam-01")
+    down = await make_camera("cam-02")
+    down.status = CameraStatus.ONLINE
+    down.last_seen_at = NOW - timedelta(minutes=1)
+    await db_session.flush()
+
+    await apply(db_session, online(cameras=cameras(cam_02="offline", cam_01="online")))
+    await apply(
+        db_session,
+        online(cameras=cameras(cam_02="offline", cam_01="online")),
+        at=LATER,
+    )
+
+    cameras_announced = [fields for kind, fields in announced if kind == "camera"]
+    # In code order; the second heartbeat changed nothing.
+    assert cameras_announced == [
+        {
+            "camera_id": up.id,
+            "status": CameraStatus.ONLINE,
+            "last_seen_at": NOW,
+            "changed_at": NOW,
+        },
+        {
+            "camera_id": down.id,
+            "status": CameraStatus.OFFLINE,
+            "last_seen_at": NOW - timedelta(minutes=1),
+            "changed_at": NOW,
+        },
+    ]
+
+
+async def test_a_dropped_camera_is_announced_offline(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    announced: list[tuple[str, dict[str, Any]]],
+) -> None:
+    camera = await make_camera("cam-01")
+    await apply(db_session, online(cameras=cameras(cam_01="online")))
+    announced.clear()
+
+    await apply(db_session, online(cameras=[]), at=LATER)
+
+    assert announced == [
+        (
+            "camera",
+            {
+                "camera_id": camera.id,
+                "status": CameraStatus.OFFLINE,
+                "last_seen_at": NOW,
+                "changed_at": LATER,
+            },
+        )
+    ]
+
+
+async def test_announcements_are_logged_for_every_role(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    # The real announce ran: one delivery-log row per role and message.
+    await make_camera("cam-01")
+    await apply(db_session, online(cameras=cameras(cam_01="online")))
+
+    rows = (
+        await db_session.execute(
+            select(Notification.kind, func.count()).group_by(Notification.kind)
+        )
+    ).all()
+    assert dict(rows) == {
+        NotificationKind.CAMERA_STATUS: 3,
+        NotificationKind.ANALYTICS_STATUS: 3,
+    }
+
+
+# Analytics as a whole
+
+
+def state(
+    status: str, reason: AnalyticsLossReason | None = None, at: int = 0
+) -> NodeState:
+    return NodeState(AnalyticsNodeStatus(status), reason, NOW + timedelta(seconds=at))
+
+
+@pytest.mark.parametrize(
+    ("nodes", "expected"),
+    [
+        pytest.param([], (AnalyticsStatus.LOST, None), id="never-seen"),
+        pytest.param(
+            [state("online"), state("online")],
+            (AnalyticsStatus.AVAILABLE, None),
+            id="all-online",
+        ),
+        pytest.param(
+            [state("online"), state("lost", AnalyticsLossReason.NODE_OFFLINE)],
+            (AnalyticsStatus.LOST, AnalyticsLossReason.NODE_OFFLINE),
+            id="one-lost",
+        ),
+        pytest.param(
+            [
+                state("lost", AnalyticsLossReason.NODE_OFFLINE, at=1),
+                state("lost", AnalyticsLossReason.HEARTBEAT_TIMEOUT, at=9),
+                state("lost", AnalyticsLossReason.NODE_OFFLINE, at=5),
+            ],
+            (AnalyticsStatus.LOST, AnalyticsLossReason.HEARTBEAT_TIMEOUT),
+            id="reason-of-the-last-lost",
+        ),
+    ],
+)
+def test_overall(
+    nodes: list[NodeState],
+    expected: tuple[AnalyticsStatus, AnalyticsLossReason | None],
+) -> None:
+    assert overall(nodes) == expected

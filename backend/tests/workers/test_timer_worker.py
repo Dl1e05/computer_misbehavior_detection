@@ -42,7 +42,10 @@ async def sessions(
         try:
             async with owner.begin() as connection:
                 await connection.execute(
-                    text("TRUNCATE cameras, audit_entries, analytics_nodes CASCADE")
+                    text(
+                        "TRUNCATE cameras, audit_entries, analytics_nodes, "
+                        "notifications CASCADE"
+                    )
                 )
         finally:
             await owner.dispose()

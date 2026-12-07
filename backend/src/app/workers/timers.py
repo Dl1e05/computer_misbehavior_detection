@@ -1,6 +1,7 @@
 """Timer worker: fires due timers every second (SRS §6.5).
 
-On the same tick it marks ML nodes lost whose heartbeat stopped (SRS §15 F1).
+On the same tick it marks ML nodes lost whose heartbeat stopped (SRS §15 F1),
+and every few seconds it reports that it runs, for the health check.
 
 Run: python -m app.workers.timers
 
@@ -11,6 +12,7 @@ not faster: each reads the same due timers.
 import asyncio
 import logging
 import signal
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -23,8 +25,10 @@ from app.db.session import (
     create_session_factory,
     wait_for_database,
 )
+from app.domain.worker import WorkerName
 from app.services.analytics import mark_silent_nodes_lost
 from app.services.timers import fire_due_timers
+from app.services.worker_status import REPORT_EVERY, save_worker_status
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +55,18 @@ async def check_heartbeats(
     return lost
 
 
+async def report_running(
+    sessions: async_sessionmaker[AsyncSession], started_at: datetime
+) -> None:
+    async with sessions() as session:
+        await save_worker_status(
+            session, WorkerName.TIMERS, started_at=started_at, now=datetime.now(UTC)
+        )
+        await session.commit()
+
+
 async def run(settings: Settings) -> None:
+    started_at = datetime.now(UTC)
     engine = build_engine(settings)
     try:
         await wait_for_database(engine, first_delay=TICK, max_delay=MAX_DELAY)
@@ -60,12 +75,19 @@ async def run(settings: Settings) -> None:
         # Timers that failed in this process; tried again after a restart.
         broken: set[uuid.UUID] = set()
         delay = TICK
+        # Monotonic: a clock set back must not stop the reports.
+        next_report = time.monotonic()
         while True:
             try:
                 fired = await fire_due_timers(
                     sessions, datetime.now(UTC), broken=broken
                 )
                 await check_heartbeats(sessions, heartbeat_timeout)
+                # After the work: a worker that keeps failing on it does not
+                # report itself running.
+                if time.monotonic() >= next_report:
+                    await report_running(sessions, started_at)
+                    next_report = time.monotonic() + REPORT_EVERY
             except Exception as error:
                 # Errors of single timers are handled inside; anything else
                 # (in the heartbeat check too) is a bug and stops the worker

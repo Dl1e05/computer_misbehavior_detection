@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import func, select, text
@@ -11,11 +12,19 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import Settings
-from app.db.models import AnalyticsNode, Camera, Escalation, Incident, Timer
+from app.db.models import (
+    AnalyticsNode,
+    Camera,
+    Escalation,
+    Incident,
+    Timer,
+    WorkerStatus,
+)
 from app.db.session import build_engine, create_session_factory
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraSourceType
 from app.domain.incident import IncidentStatus, IncidentType, Severity, TimerKind
+from app.domain.worker import WorkerName
 from app.mqtt.heartbeat import parse_heartbeat
 from app.services.analytics import (
     HeartbeatApplied,
@@ -23,6 +32,7 @@ from app.services.analytics import (
     mark_silent_nodes_lost,
 )
 from app.services.timers import fire_due_timers
+from app.services.worker_status import save_worker_status
 from app.workers import timers as worker
 
 TIMEOUT = 10.0
@@ -44,7 +54,7 @@ async def sessions(
                 await connection.execute(
                     text(
                         "TRUNCATE cameras, audit_entries, analytics_nodes, "
-                        "notifications CASCADE"
+                        "notifications, worker_status CASCADE"
                     )
                 )
                 await connection.execute(
@@ -315,3 +325,89 @@ async def test_a_heartbeat_after_the_check_brings_the_node_back(
     applied = await asyncio.wait_for(heartbeat, TIMEOUT)
     assert applied.node_status is AnalyticsNodeStatus.ONLINE
     assert (await node(sessions)).status is AnalyticsNodeStatus.ONLINE
+
+
+# Reporting for the health check (SRS §18.6)
+
+
+async def reports(sessions: async_sessionmaker[AsyncSession]) -> list[datetime]:
+    async with sessions() as session:
+        status = await session.get(WorkerStatus, WorkerName.TIMERS)
+    return [] if status is None else [status.reported_at]
+
+
+async def test_worker_reports_itself_running(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.1)
+    before = datetime.now(UTC)
+    seen: list[datetime] = []
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while len(set(seen)) < 3:  # noqa: ASYNC110
+                seen += await reports(sessions)
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    async with sessions() as session:
+        status = await session.get(WorkerStatus, WorkerName.TIMERS)
+    assert status is not None
+    assert before <= status.started_at <= seen[0]
+    assert (status.broker_connected, status.last_event_at) == (None, None)
+
+
+async def test_worker_reports_at_most_every_few_seconds(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Not on every 1 s tick: one small write per REPORT_EVERY is enough.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    written = 0
+
+    async def counting(*args: Any, **kwargs: Any) -> None:
+        nonlocal written
+        written += 1
+        await save_worker_status(*args, **kwargs)
+
+    monkeypatch.setattr("app.workers.timers.save_worker_status", counting)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        await asyncio.sleep(0.5)  # dozens of ticks
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert written == 1
+    assert await reports(sessions) != []
+
+
+async def test_a_failing_tick_is_not_reported_as_running(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The database answers the report but the work fails each time: the
+    # row must age, so the health check shows the worker as not working.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+
+    async def always_down(*args: object, **kwargs: object) -> int:
+        raise OperationalError("SELECT ...", {}, Exception("connection lost"))
+
+    monkeypatch.setattr("app.workers.timers.fire_due_timers", always_down)
+    monkeypatch.setattr(worker, "MAX_DELAY", 0.01)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        await asyncio.sleep(0.3)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await reports(sessions) == []

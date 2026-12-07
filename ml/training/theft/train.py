@@ -30,7 +30,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import RUNS, WEIGHTS, ROOT, load, make_head, pick_threshold, scores, events  # noqa: E402
-from sets import TASKS, all_videos, positive  # noqa: E402
+from sets import TASKS, all_videos, meva_overlap, positive  # noqa: E402
 
 LEAK_COS = 0.95
 VARIANTS = {"lin_ucf": (0, False), "mlp_ucf": (256, False), "lin_meva": (0, True), "mlp_meva": (256, True)}
@@ -140,6 +140,14 @@ def main() -> None:
     missing = [v["id"] for v in vids if load(v) is None]     # признаки test нужны для проверки утечки (без меток)
     if missing:
         sys.exit(f"нет признаков у {len(missing)} роликов (сначала training/theft/cache.py): {missing[:5]} ...")
+    ov = meva_overlap(vids)                                  # ролики MEVA, занятые огнём/драками (THEFT_R1.md)
+    if any(r["bad"] for r in ov):
+        sys.exit(f"MEVA test огня/драк в обучении R1: {[r['id'] for r in ov if r['bad']]}")
+    RUNS.mkdir(parents=True, exist_ok=True)
+    with (RUNS / "meva_overlap.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(ov[0]))
+        w.writeheader()
+        w.writerows(ov)
     bad = leaks(vids)
     bags = {"train": [], "val": []}
     for v in vids:

@@ -79,6 +79,41 @@ def meva() -> list[dict]:
     return rows
 
 
+MEVA = ROOT / "data" / "raw" / "meva"
+MEVA_TEST_CAMS = {"G421", "G423", "G341", "G436"}       # камеры test огня/драк: в обучение и подбор краж — нельзя
+
+
+def meva_other_tasks() -> dict[str, str]:
+    """Имя ролика MEVA -> как он занят задачами огня/драк: test (нельзя трогать), dev (подбирались пороги), train."""
+    out = {}
+    for fname, use in (("selection_mine2.csv", None), ("selection.csv", None), ("selection_fight_test.csv", "test")):
+        p = MEVA / fname
+        if not p.exists():
+            continue
+        with p.open(encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                u = use or {"test": "test", "dev": "dev"}.get(r["role"], "train")
+                if out.get(r["name"]) != "test":            # test важнее всего
+                    out[r["name"]] = u
+    return out
+
+
+def meva_overlap(vids: list[dict]) -> list[dict]:
+    """Пересечение роликов MEVA R1 со списками огня/драк. bad=1 — ролик идёт в обучение/подбор R1, но занят test
+    огня/драк или снят камерой test."""
+    used = meva_other_tasks()
+    rows = []
+    for v in vids:
+        if v["source"] != "meva":
+            continue
+        cam = v["id"].rsplit(".", 1)[-1]
+        other = used.get(v["id"], "")
+        fits = v["role"] in ("meva_mine",)                  # обучение / подбор R1
+        rows.append({"id": v["id"], "role": v["role"], "cam": cam, "other": other or "-",
+                     "bad": int(fits and (other == "test" or cam in MEVA_TEST_CAMS))})
+    return rows
+
+
 def all_videos() -> list[dict]:
     return ucf() + meva()
 

@@ -58,7 +58,7 @@ def version_changed(current_version: int, what: str) -> ChangeFailed:
 def success_entry(
     action: str,
     object_type: AuditObjectType,
-    object_id: uuid.UUID,
+    object_id: uuid.UUID | str,
     actor: Actor,
     **context: Any,
 ) -> AuditEntry:
@@ -77,7 +77,7 @@ def failed_entry(
     *,
     action: str,
     object_type: AuditObjectType,
-    object_id: uuid.UUID | None,
+    object_id: uuid.UUID | str | None,
     failure: ChangeFailed,
     actor: Actor,
     **context: Any,

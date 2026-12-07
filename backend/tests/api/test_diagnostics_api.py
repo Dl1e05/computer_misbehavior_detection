@@ -21,30 +21,32 @@ Headers = Callable[[Role], Awaitable[dict[str, str]]]
 Sessions = async_sessionmaker[AsyncSession]
 
 DIAGNOSTICS = "/api/v1/diagnostics"
-NOW = datetime.now(UTC)
 
 
-async def some_of_everything(session: AsyncSession, incident_id: uuid.UUID) -> None:
+async def some_of_everything(session: AsyncSession, incident_id: uuid.UUID) -> datetime:
+    """Adds one of each; returns the time used. Taken now, not at import:
+    the events worker must look like it is running when the test runs."""
+    now = datetime.now(UTC)
     session.add_all(
         [
             Timer(
                 incident_id=incident_id,
                 kind=TimerKind.ESCALATION,
-                deadline_at=NOW - timedelta(minutes=1),
+                deadline_at=now - timedelta(minutes=1),
             ),
             DeadLetter(
-                received_at=NOW - timedelta(minutes=2),
+                received_at=now - timedelta(minutes=2),
                 topic="videoanalytics/v1/cameras/cam-09/events",
-                failure_code="UNKNOWN_CAMERA",
+                failure_code="UNKnowN_CAMERA",
                 payload_hash="b" * 64,
             ),
             AnalyticsNode(
                 node_id="ml-node-1",
                 run_id="ml-node-1-run-7",
                 status=AnalyticsNodeStatus.ONLINE,
-                status_changed_at=NOW,
-                last_seen_at=NOW,
-                last_sent_at=NOW - timedelta(seconds=3),
+                status_changed_at=now,
+                last_seen_at=now,
+                last_sent_at=now - timedelta(seconds=3),
                 model_version="fight-1.3.0",
                 cameras=[
                     {"camera_id": "cam-01", "status": "online", "rules": {"fire": "on"}}
@@ -56,12 +58,13 @@ async def some_of_everything(session: AsyncSession, incident_id: uuid.UUID) -> N
     await save_worker_status(
         session,
         WorkerName.EVENTS,
-        started_at=NOW - timedelta(hours=1),
-        now=NOW,
+        started_at=now - timedelta(hours=1),
+        now=now,
         broker_connected=True,
-        last_event_at=NOW - timedelta(seconds=30),
+        last_event_at=now - timedelta(seconds=30),
     )
     await session.flush()
+    return now
 
 
 async def get_diagnostics(
@@ -79,7 +82,7 @@ async def test_administrator_sees_everything(
     db_session: AsyncSession,
     incident_id: uuid.UUID,
 ) -> None:
-    await some_of_everything(db_session, incident_id)
+    now = await some_of_everything(db_session, incident_id)
 
     body = await get_diagnostics(client, headers_for, Role.ADMINISTRATOR)
 
@@ -87,7 +90,7 @@ async def test_administrator_sees_everything(
     assert body["timers"]["late"] == 1
     assert [
         (d["failure_code"], d["total"], d["last_hour"]) for d in body["dead_letters"]
-    ] == [("UNKNOWN_CAMERA", 1, 1)]
+    ] == [("UNKnowN_CAMERA", 1, 1)]
     events, timers = body["workers"]
     assert (events["worker"], events["running"], events["broker_connected"]) == (
         "events",
@@ -95,7 +98,7 @@ async def test_administrator_sees_everything(
         True,
     )
     # BE-FR-09: the last received event time.
-    assert datetime.fromisoformat(events["last_event_at"]) == NOW - timedelta(
+    assert datetime.fromisoformat(events["last_event_at"]) == now - timedelta(
         seconds=30
     )
     assert (timers["worker"], timers["running"], timers["reported_at"]) == (

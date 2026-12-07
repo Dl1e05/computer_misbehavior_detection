@@ -1,15 +1,18 @@
 """Analytics status over HTTP (SRS §9.3, §15 F1, T-RES-04)."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.db.models import AnalyticsNode
+from app.config import Settings
+from app.db.models import AnalyticsNode, AuditEntry
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
+from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import Role
 from app.services.analytics import sync_analytics
 
@@ -155,3 +158,164 @@ async def test_status_is_what_was_last_announced(
 
     assert (body["status"], body["reason"]) == ("available", None)
     assert len(body["nodes"]) == 2
+
+
+# Removing a retired node (Administrator)
+
+
+def nodes_url(node_id: str) -> str:
+    return f"/api/v1/analytics/nodes/{node_id}"
+
+
+async def test_administrator_removes_a_lost_node(
+    client: AsyncClient, headers_for: Headers, db_session: AsyncSession
+) -> None:
+    await saved(
+        db_session,
+        node("node-a"),
+        node("node-old", lost=AnalyticsLossReason.HEARTBEAT_TIMEOUT),
+    )
+    assert (await get_status(client, headers_for))["status"] == "lost"
+
+    response = await client.delete(
+        nodes_url("node-old"), headers=await headers_for(Role.ADMINISTRATOR)
+    )
+
+    assert (response.status_code, response.content) == (204, b"")
+    body = await get_status(client, headers_for)
+    assert (body["status"], body["reason"]) == ("available", None)
+    assert [n["node_id"] for n in body["nodes"]] == ["node-a"]
+
+
+@pytest.mark.parametrize("role", [Role.OPERATOR, Role.HEAD_OF_SECURITY])
+async def test_only_the_administrator_removes_nodes(
+    client: AsyncClient, headers_for: Headers, role: Role
+) -> None:
+    response = await client.delete(
+        nodes_url("ml-node-1"), headers=await headers_for(role)
+    )
+
+    assert response.status_code == 403
+
+
+async def test_removing_needs_a_login(client: AsyncClient) -> None:
+    response = await client.delete(nodes_url("ml-node-1"))
+
+    assert response.status_code == 401
+
+
+# Refusals roll the request's session back; their audit entries are checked
+# with real commits.
+
+Sessions = async_sessionmaker[AsyncSession]
+
+
+@pytest.fixture
+async def live_nodes(
+    live_sessions: Sessions, migrated_db: Settings
+) -> AsyncIterator[Sessions]:
+    try:
+        yield live_sessions
+    finally:
+        owner = create_async_engine(migrated_db.migration_database_url)
+        try:
+            async with owner.begin() as connection:
+                await connection.execute(
+                    text("TRUNCATE analytics_nodes, notifications CASCADE")
+                )
+                await connection.execute(
+                    text(
+                        "UPDATE analytics_state SET status = 'lost', "
+                        "reason = NULL, changed_at = now()"
+                    )
+                )
+        finally:
+            await owner.dispose()
+
+
+async def removals(sessions: Sessions) -> list[AuditEntry]:
+    async with sessions() as session:
+        return list(
+            await session.scalars(
+                select(AuditEntry).where(AuditEntry.action == "ml_node.remove")
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("path_id", "stored", "status", "code", "result", "object_id"),
+    [
+        pytest.param(
+            "ml-node-1",
+            True,
+            409,
+            "NODE_ONLINE",
+            AuditResult.FAILED,
+            "ml-node-1",
+            id="online",
+        ),
+        pytest.param(
+            "ml-node-9",
+            False,
+            404,
+            "NOT_FOUND",
+            AuditResult.DENIED,
+            "ml-node-9",
+            id="unknown",
+        ),
+        # Not a node id at all: never stored in the audit as is.
+        pytest.param(
+            "bad%20id",
+            False,
+            404,
+            "NOT_FOUND",
+            AuditResult.DENIED,
+            None,
+            id="malformed",
+        ),
+    ],
+)
+async def test_refusals_are_audited(
+    live_client: AsyncClient,
+    live_headers_for: Headers,
+    live_nodes: Sessions,
+    path_id: str,
+    stored: bool,
+    status: int,
+    code: str,
+    result: AuditResult,
+    object_id: str | None,
+) -> None:
+    if stored:
+        async with live_nodes() as session:
+            await saved(session, node("ml-node-1"))
+            await session.commit()
+
+    response = await live_client.delete(
+        nodes_url(path_id), headers=await live_headers_for(Role.ADMINISTRATOR)
+    )
+
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+    (entry,) = await removals(live_nodes)
+    assert (entry.result, entry.reason) == (result, code)
+    assert (entry.object_type, entry.object_id) == (AuditObjectType.ML_NODE, object_id)
+    if stored:
+        async with live_nodes() as session:
+            assert await session.get(AnalyticsNode, "ml-node-1") is not None
+
+
+async def test_success_is_audited(
+    live_client: AsyncClient, live_headers_for: Headers, live_nodes: Sessions
+) -> None:
+    async with live_nodes() as session:
+        await saved(session, node("ml-node-1", lost=AnalyticsLossReason.NODE_OFFLINE))
+        await session.commit()
+
+    response = await live_client.delete(
+        nodes_url("ml-node-1"), headers=await live_headers_for(Role.ADMINISTRATOR)
+    )
+
+    assert response.status_code == 204
+    (entry,) = await removals(live_nodes)
+    assert (entry.result, entry.object_id) == (AuditResult.SUCCESS, "ml-node-1")
+    assert entry.actor_role is Role.ADMINISTRATOR

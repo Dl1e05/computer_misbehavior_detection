@@ -40,6 +40,7 @@ MATRIX: dict[Permission, tuple[bool, bool, bool]] = {
     P.AUDIT_VIEW_IDENTIFICATION: (False, True, False),  # row 23
     P.HEALTH_VIEW_INCIDENTS: (False, True, False),  # row 25
     P.HEALTH_VIEW_SYSTEM: (False, False, True),  # row 25
+    P.ML_NODES_MANAGE: (False, False, True),  # no row (proposed), like row 4
 }
 
 

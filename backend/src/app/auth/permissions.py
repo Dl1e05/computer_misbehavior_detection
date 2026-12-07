@@ -39,6 +39,9 @@ class Permission(StrEnum):
     AUDIT_VIEW_IDENTIFICATION = "audit.view.identification"  # row 23
     HEALTH_VIEW_INCIDENTS = "health.view.incidents"  # row 25, HOS part
     HEALTH_VIEW_SYSTEM = "health.view.system"  # row 25, ADM part
+    # No row (proposed): removing a retired ML node is system management,
+    # like the cameras of row 4.
+    ML_NODES_MANAGE = "ml_nodes.manage"
 
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -87,6 +90,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.CONSENTS_MANAGE,
             Permission.AUDIT_VIEW_OWN,
             Permission.HEALTH_VIEW_SYSTEM,
+            Permission.ML_NODES_MANAGE,
         }
     ),
 }

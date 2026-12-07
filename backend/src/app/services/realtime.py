@@ -34,7 +34,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import Permission, has_permission
 from app.db.models import Incident, Notification
-from app.domain.analytics import AnalyticsLossReason, AnalyticsStatus
+from app.domain.analytics import (
+    NO_HEARTBEAT_YET,
+    AnalyticsLossReason,
+    AnalyticsStatus,
+)
 from app.domain.camera import CameraStatus
 from app.domain.incident import Role
 from app.domain.notification import NotificationKind
@@ -160,16 +164,20 @@ async def announce_analytics_status(
     """Announces that analytics is lost or back once the transaction commits.
 
     The screens show "analytics lost" from it; incidents stay (§15 F1).
+    Lost without a reason means there is no node at all: it is sent as
+    no_heartbeat_yet, as GET /analytics/status shows it.
     """
-    if (status is AnalyticsStatus.LOST) != (reason is not None):
-        raise ValueError("a reason goes with lost, and only with lost")
+    if status is AnalyticsStatus.AVAILABLE and reason is not None:
+        raise ValueError("a reason goes with lost only")
     await _send(
         session,
         MessageType.ANALYTICS_STATUS_CHANGED,
         None,
         {
             "status": status.value,
-            "reason": reason.value if reason else None,
+            "reason": reason.value
+            if reason
+            else (NO_HEARTBEAT_YET if status is AnalyticsStatus.LOST else None),
             "changed_at": utc_time(changed_at),
         },
     )

@@ -295,6 +295,8 @@ async def test_a_never_seen_camera_has_no_last_seen(
     [
         (AnalyticsStatus.LOST, AnalyticsLossReason.HEARTBEAT_TIMEOUT),
         (AnalyticsStatus.LOST, AnalyticsLossReason.NODE_OFFLINE),
+        # No node at all, e.g. the last one removed.
+        (AnalyticsStatus.LOST, None),
         (AnalyticsStatus.AVAILABLE, None),
     ],
 )
@@ -314,7 +316,9 @@ async def test_analytics_status_is_announced_after_commit(
     (message,) = of_type(heard, "analytics.status_changed")
     assert {key: message[key] for key in ("status", "reason", "changed_at")} == {
         "status": status.value,
-        "reason": reason.value if reason else None,
+        "reason": reason.value
+        if reason
+        else ("no_heartbeat_yet" if status is AnalyticsStatus.LOST else None),
         "changed_at": "2026-12-04T09:00:00Z",
     }
     async with sessions() as session:
@@ -341,22 +345,14 @@ async def test_rolled_back_status_is_never_announced(
     assert of_type(heard, "analytics.status_changed") == []
 
 
-@pytest.mark.parametrize(
-    ("status", "reason"),
-    [
-        (AnalyticsStatus.LOST, None),
-        (AnalyticsStatus.AVAILABLE, AnalyticsLossReason.HEARTBEAT_TIMEOUT),
-    ],
-)
-async def test_reason_goes_with_lost_only(
-    sessions: Sessions,
-    status: AnalyticsStatus,
-    reason: AnalyticsLossReason | None,
-) -> None:
+async def test_reason_goes_with_lost_only(sessions: Sessions) -> None:
     async with sessions() as session:
         with pytest.raises(ValueError, match="reason"):
             await announce_analytics_status(
-                session, status=status, reason=reason, changed_at=NOW
+                session,
+                status=AnalyticsStatus.AVAILABLE,
+                reason=AnalyticsLossReason.HEARTBEAT_TIMEOUT,
+                changed_at=NOW,
             )
 
 

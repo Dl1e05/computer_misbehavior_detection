@@ -25,7 +25,7 @@ async def refuse(
     *,
     action: str,
     object_type: AuditObjectType,
-    object_id: uuid.UUID | None,
+    object_id: uuid.UUID | str | None,
     actor: Actor,
     **context: Any,
 ) -> ApiError:

@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.cameras import router as cameras_router
+from app.api.v1.diagnostics import router as diagnostics_router
 from app.api.v1.health import router as health_router
 from app.api.v1.incidents import router as incidents_router
 from app.api.v1.ml import router as ml_router
@@ -16,6 +17,7 @@ main_router.include_router(incidents_router)
 main_router.include_router(cameras_router)
 main_router.include_router(zones_router)
 main_router.include_router(analytics_router)
+main_router.include_router(diagnostics_router)
 main_router.include_router(ml_router)
 main_router.include_router(realtime_router)
 

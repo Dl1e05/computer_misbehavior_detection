@@ -6,7 +6,7 @@ a permission: 1 (any logged-in user), 13 (the system only) and 24, 26, 27
 """
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from enum import StrEnum
 
 from app.db.models import AuditEntry
@@ -126,7 +126,7 @@ def denied_entry(
     *,
     actor_id: uuid.UUID,
     actor_role: Role,
-    permission: Permission,
+    permissions: Sequence[Permission],
     method: str,
     path: str,
     path_params: Mapping[str, str],
@@ -153,7 +153,8 @@ def denied_entry(
         reason="FORBIDDEN",
         access_context=audit_context(
             request_id,
-            permission=permission.value,
+            # Any of these would have been enough; one, for most routes.
+            permission=",".join(p.value for p in permissions),
             method=method,
             # The path only, never the query string: it may hold data.
             path=_storable(path),

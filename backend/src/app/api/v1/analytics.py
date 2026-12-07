@@ -5,35 +5,40 @@ whether to show "analytics lost"; after that, analytics.status_changed keeps
 it current. Every role that sees cameras may read it, the Administrator too.
 
 Only what the banner and a short node list need. Not here: run_id, the
-cameras and rules each node reported, ML's own clock (diagnostics for the
-health endpoint later).
+cameras and rules each node reported, ML's own clock (in /diagnostics, for
+the Administrator).
+
+The Administrator may remove a retired node that is lost; otherwise it
+would keep analytics lost for good (DELETE /analytics/nodes/{node_id}).
 """
 
-from datetime import datetime
-from typing import Annotated, Literal, get_args
+from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from app.api.changes import actor_of, refuse
 from app.api.deps import SessionDep, require
 from app.auth.permissions import Permission
 from app.db.models import AnalyticsNode, AnalyticsState, User
 from app.domain.analytics import (
+    NO_HEARTBEAT_YET,
     AnalyticsLossReason,
     AnalyticsNodeStatus,
     AnalyticsStatus,
+    NoHeartbeatYet,
+    node_id_valid,
 )
+from app.domain.audit import AuditObjectType
+from app.services.analytics import REMOVE_NODE, remove_node
+from app.services.changes import ChangeFailed
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 ViewAnalytics = Annotated[User, Depends(require(Permission.CAMERAS_VIEW))]
-
-# Lost before any ML node has sent a heartbeat (e.g. just after a start).
-# Only shown here: it is never a node's reason, so it is never stored. One
-# alias for the type and the value, so the two cannot drift apart.
-NoHeartbeatYet = Literal["no_heartbeat_yet"]
-NO_HEARTBEAT_YET: NoHeartbeatYet = get_args(NoHeartbeatYet)[0]
+ManageNodes = Annotated[User, Depends(require(Permission.ML_NODES_MANAGE))]
 
 
 class AnalyticsNodeOut(BaseModel):
@@ -88,3 +93,26 @@ async def analytics_status(
             for node in found
         ],
     )
+
+
+@router.delete("/nodes/{node_id}", status_code=204)
+async def delete_node(
+    node_id: str, request: Request, session: SessionDep, user: ManageNodes
+) -> Response:
+    """Removes a retired ML node that is lost (Administrator, audited)."""
+    actor = actor_of(user, request)
+    try:
+        # A node_id that is not valid finds no node either: 404.
+        await remove_node(session, node_id, actor=actor, now=datetime.now(UTC))
+    except ChangeFailed as failure:
+        raise await refuse(
+            session,
+            failure,
+            action=REMOVE_NODE,
+            object_type=AuditObjectType.ML_NODE,
+            # A path is untrusted: only a valid node id is stored.
+            object_id=node_id if node_id_valid(node_id) else None,
+            actor=actor,
+        ) from None
+    await session.commit()
+    return Response(status_code=204)

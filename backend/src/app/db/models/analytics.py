@@ -22,9 +22,10 @@ _ID_FORMAT = NODE_ID_PATTERN.replace(r"\-", "-")
 class AnalyticsNode(TimestampMixin, Base):
     """One ML node as its heartbeats show it (SRS §15 F1).
 
-    Written only by the events worker (heartbeats) and the timers worker
-    (timeouts). No version column: nobody edits it, and a version stepping
-    every 5 s would only mean work.
+    Written by the events worker (heartbeats) and the timers worker
+    (timeouts); the Administrator may only remove a lost one. No version
+    column: nobody edits it, and a version stepping every 5 s would only
+    mean work.
     """
 
     __tablename__ = "analytics_nodes"

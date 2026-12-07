@@ -10,12 +10,13 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import aiomqtt
 import pytest
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -25,7 +26,13 @@ from sqlalchemy.ext.asyncio import (
 from testcontainers.community.mqtt import MosquittoContainer
 
 from app.config import Settings, get_settings
-from app.db.models import AnalyticsNode, Camera, Incident, ProcessedEvent
+from app.db.models import (
+    AnalyticsNode,
+    Camera,
+    Incident,
+    ProcessedEvent,
+    WorkerStatus,
+)
 from app.db.session import (
     UnsafeDatabaseRoleError,
     build_engine,
@@ -35,9 +42,11 @@ from app.db.session import (
 )
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraSourceType, CameraStatus
+from app.domain.worker import WorkerName
 from app.mqtt.consumer import Ack, EventMessageHandler, HeartbeatMessageHandler
 from app.mqtt.heartbeat import HEARTBEAT_TOPICS
 from app.services.ingest import IngestOutcome, ingest_event
+from app.services.worker_status import save_worker_status
 from app.workers import events as worker
 
 TOPIC = "videoanalytics/v1/cameras/cam-01/events"
@@ -82,7 +91,8 @@ async def _empty_tables(settings: Settings) -> None:
             await connection.execute(
                 text(
                     "TRUNCATE cameras, audit_entries, dead_letters, "
-                    "processed_events, analytics_nodes, notifications CASCADE"
+                    "processed_events, analytics_nodes, notifications, "
+                    "worker_status CASCADE"
                 )
             )
             await connection.execute(
@@ -294,8 +304,10 @@ async def test_crash_before_acknowledgement_gives_a_duplicate(
     monkeypatch.setattr(worker, "acknowledge", crash)
     await running.start()
     await publish(settings, fall())
-    with pytest.raises(RuntimeError, match="crash before ack"):
+    # Stopped by the bug; the status report beside it stopped with it.
+    with pytest.raises(ExceptionGroup) as stopped:
         await asyncio.wait_for(running.task, TIMEOUT)
+    assert stopped.group_contains(RuntimeError, match="crash before ack")
 
     monkeypatch.setattr(worker, "acknowledge", real_acknowledge)
     await running.start()
@@ -524,7 +536,14 @@ class FakeClient:
 
 
 class FakeHeartbeats:
+    def __init__(self, broker: worker.BrokerState) -> None:
+        self._broker = broker
+        self.connected: list[bool] = []
+        self.busy: list[bool] = []
+
     async def handle(self, topic: str, payload: bytes, received_at: datetime) -> bool:
+        self.connected.append(self._broker.connected)
+        self.busy.append(self._broker.busy_since is not None)
         return payload == b"saved"
 
 
@@ -538,17 +557,140 @@ async def test_a_saved_heartbeat_counts_as_progress() -> None:
         ]
     )
     progress: list[int] = []
+    broker = worker.BrokerState()
+    heartbeats = FakeHeartbeats(broker)
 
     await worker.consume(
         cast(aiomqtt.Client, client),
         cast(EventMessageHandler, None),
-        cast(HeartbeatMessageHandler, FakeHeartbeats()),
+        cast(HeartbeatMessageHandler, heartbeats),
         lambda: progress.append(1),
+        broker,
     )
 
     assert progress == [1]
     assert client.acked == [1, 2]  # both: a heartbeat is never sent again
     assert (HEARTBEAT_TOPICS, 0) in client.subscribed
+    # Connected while messages came; not once the connection ended. A
+    # heartbeat is not an event.
+    assert heartbeats.connected == [True, True]
+    assert (broker.connected, broker.last_event_at) == (False, None)
+    # Busy while each message is in work, not while waiting for the next.
+    assert heartbeats.busy == [True, True]
+    assert broker.busy_since is None
+
+
+# Reporting for the health check (SRS §18.6, BE-FR-09)
+
+
+async def worker_status(
+    sessions: async_sessionmaker[AsyncSession],
+) -> WorkerStatus | None:
+    async with sessions() as session:
+        return await session.get(WorkerStatus, WorkerName.EVENTS)
+
+
+async def status_is(
+    sessions: async_sessionmaker[AsyncSession], **expected: Any
+) -> WorkerStatus:
+    found: WorkerStatus | None = None
+
+    async def reached() -> bool:
+        nonlocal found
+        found = await worker_status(sessions)
+        return found is not None and all(
+            getattr(found, name) == value for name, value in expected.items()
+        )
+
+    await wait_until(reached)
+    assert found is not None
+    return found
+
+
+async def test_worker_reports_the_broker_and_the_last_event(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    running: Worker,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.05)
+    await running.start()
+    connected = await status_is(sessions, broker_connected=True)
+    assert connected.last_event_at is None
+
+    await publish(settings, heartbeat(), topic=HEARTBEAT_TOPIC, qos=0)
+    await node_is(sessions, AnalyticsNodeStatus.ONLINE)
+    await publish(settings, fall())
+    await processed(sessions, 1)
+
+    async with sessions() as session:
+        incident = await session.scalar(select(Incident))
+    assert incident is not None
+    # The event's receive time; the heartbeat before it is not an event.
+    await status_is(sessions, last_event_at=incident.created_received_at)
+
+
+async def test_worker_reports_when_the_broker_is_down(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Nothing listens there: the worker keeps reconnecting, and keeps
+    # reporting meanwhile.
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.05)
+    down = settings.model_copy(update={"mqtt_port": 1})
+    started = Worker(down)
+    await started.start()
+    try:
+        first = await status_is(sessions, broker_connected=False)
+
+        async def reported_again() -> bool:
+            status = await worker_status(sessions)
+            return status is not None and status.reported_at > first.reported_at
+
+        await wait_until(reported_again)
+        assert not started.task.done()  # still trying, not stopped
+    finally:
+        await started.stop()
+
+
+async def test_report_survives_a_database_outage(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    running: Worker,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.05)
+    failures = 2
+
+    async def down_twice(*args: Any, **kwargs: Any) -> None:
+        nonlocal failures
+        if failures:
+            failures -= 1
+            raise OperationalError("INSERT ...", {}, Exception("connection lost"))
+        await save_worker_status(*args, **kwargs)
+
+    monkeypatch.setattr("app.workers.events.save_worker_status", down_twice)
+    await running.start()
+
+    await status_is(sessions, broker_connected=True)
+    warnings = [r for r in caplog.records if "status not saved" in r.getMessage()]
+    assert len(warnings) == 2
+
+
+async def test_a_bug_in_the_report_stops_the_worker(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def bug(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("bug in the report")
+
+    monkeypatch.setattr("app.workers.events.save_worker_status", bug)
+
+    with pytest.raises(ExceptionGroup) as stopped:
+        async with asyncio.timeout(TIMEOUT):
+            await worker.run(settings)
+    assert stopped.group_contains(RuntimeError, match="bug in the report")
 
 
 # Without a broker
@@ -591,3 +733,40 @@ async def test_worker_stops_on_an_unsafe_database_login(
                 await wait_for_database(engine, first_delay=0.01)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.parametrize(("seconds", "stuck"), [(None, False), (29, False), (31, True)])
+def test_stuck_means_one_message_in_work_too_long(
+    seconds: float | None, stuck: bool
+) -> None:
+    broker = worker.BrokerState(
+        busy_since=None if seconds is None else time.monotonic() - seconds
+    )
+
+    assert broker.stuck() is stuck
+
+
+async def test_a_stuck_loop_stops_the_report(
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The loop hangs inside a handler (e.g. a database call that never
+    # returns): the row must age, so health shows the worker down.
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.05)
+    broker = worker.BrokerState(
+        connected=True, busy_since=time.monotonic() - worker.STUCK_AFTER - 1
+    )
+    report = asyncio.create_task(
+        worker.report_status(sessions, broker, datetime.now(UTC))
+    )
+    try:
+        await asyncio.sleep(0.3)
+        assert await worker_status(sessions) is None
+        assert "a message has been in work for over 30s" in caplog.text
+
+        broker.busy_since = None  # the message is done after all
+        await status_is(sessions, broker_connected=True)
+    finally:
+        report.cancel()
+        await asyncio.gather(report, return_exceptions=True)

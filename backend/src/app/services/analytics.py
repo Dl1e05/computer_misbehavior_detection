@@ -20,12 +20,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AnalyticsNode, AnalyticsState, Camera
 from app.domain.analytics import (
+    NO_HEARTBEAT_YET,
     AnalyticsLossReason,
     AnalyticsNodeStatus,
     AnalyticsStatus,
 )
+from app.domain.audit import AuditObjectType
 from app.domain.camera import CameraStatus
 from app.mqtt.heartbeat import Heartbeat, ReportedStatus
+from app.services.changes import Actor, ChangeFailed, not_found, success_entry
 from app.services.realtime import announce_analytics_status, announce_camera_status
 
 logger = logging.getLogger(__name__)
@@ -297,7 +300,14 @@ async def sync_analytics(session: AsyncSession, *, now: datetime) -> None:
     state.status, state.reason, state.changed_at = status, reason, now
     await session.flush()
     await announce_analytics_status(
-        session, status=status, reason=reason, changed_at=now
+        session,
+        status=status,
+        # Lost without a node's reason: there is no node at all (stored as
+        # NULL, shown as no_heartbeat_yet, like GET /analytics/status).
+        reason=NO_HEARTBEAT_YET
+        if status is AnalyticsStatus.LOST and reason is None
+        else reason,
+        changed_at=now,
     )
 
 
@@ -332,3 +342,41 @@ async def mark_silent_nodes_lost(
     if lost:
         await sync_analytics(session, now=now)
     return lost
+
+
+REMOVE_NODE = "ml_node.remove"
+
+
+async def remove_node(
+    session: AsyncSession, node_id: str, *, actor: Actor, now: datetime
+) -> None:
+    """Forgets a retired ML node, or raises ChangeFailed. The caller commits.
+
+    Without this, a node taken out of service stays lost, and so analytics
+    stays lost for good. Only a lost node: an online one would only come
+    back with its next heartbeat. One that does come back later is simply
+    new again.
+    """
+    node = await session.scalar(
+        select(AnalyticsNode)
+        .where(AnalyticsNode.node_id == node_id)
+        # The same lock as a heartbeat's: one arriving now waits, then finds
+        # no node and starts a new one.
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if node is None:
+        raise not_found("ML node")
+    if node.status is AnalyticsNodeStatus.ONLINE:
+        raise ChangeFailed(
+            409, "NODE_ONLINE", "The ML node is online; only a lost one can be removed."
+        )
+    codes = {camera["camera_id"] for camera in node.cameras}
+    await session.delete(node)
+    await session.flush()
+    # Its cameras, like cameras dropped from its list: nobody watches their
+    # streams now, unless another node reports them online.
+    offline = sorted(codes - await _online_elsewhere(session, node_id, codes))
+    await _change_status(session, offline, CameraStatus.OFFLINE, now)
+    await sync_analytics(session, now=now)
+    session.add(success_entry(REMOVE_NODE, AuditObjectType.ML_NODE, node_id, actor))

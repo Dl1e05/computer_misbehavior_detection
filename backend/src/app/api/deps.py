@@ -13,7 +13,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import ApiError, request_id_of
-from app.auth.permissions import Permission, denied_entry, has_permission
+from app.auth.permissions import (
+    Permission,
+    denied_entry,
+    has_permission,
+    permission_names,
+)
 from app.auth.sessions import authenticate
 from app.config import Settings, get_settings
 from app.db.errors import describe
@@ -76,19 +81,22 @@ class RequirePermission:
 
         user: Annotated[User, Depends(require(Permission.INCIDENT_TAKE))]
 
+    With several permissions, any one of them is enough: for an endpoint
+    whose answer depends on which one the role has (e.g. /diagnostics).
+
     A class rather than a closure, so tests can find every route's check
     (default deny, SRS §14.2). It needs CurrentUser first, so a missing token
     is a 401 before any role check: a stranger never learns whether a role
     would have been enough.
     """
 
-    def __init__(self, permission: Permission) -> None:
-        self.permission = permission
+    def __init__(self, permission: Permission, *others: Permission) -> None:
+        self.permissions = (permission, *others)
 
     async def __call__(
         self, user: CurrentUser, request: Request, session: SessionDep
     ) -> User:
-        if has_permission(user.role, self.permission):
+        if any(has_permission(user.role, p) for p in self.permissions):
             return user
         # Read before save_refusal's rollback, which expires the loaded user.
         actor_id, actor_role = user.id, user.role
@@ -97,20 +105,22 @@ class RequirePermission:
             lambda: denied_entry(
                 actor_id=actor_id,
                 actor_role=actor_role,
-                permission=self.permission,
+                permissions=self.permissions,
                 method=request.method,
                 path=request.url.path,
                 path_params=request.path_params,
                 request_id=request_id_of(request),
             ),
             what="denied attempt",
-            context=f"user={actor_id} permission={self.permission.value}",
+            context=(
+                f"user={actor_id} permission={permission_names(self.permissions)}"
+            ),
         )
         raise ApiError(403, "FORBIDDEN", "Not allowed for your role.")
 
 
-def require(permission: Permission) -> RequirePermission:
-    return RequirePermission(permission)
+def require(permission: Permission, *others: Permission) -> RequirePermission:
+    return RequirePermission(permission, *others)
 
 
 async def save_refusal(

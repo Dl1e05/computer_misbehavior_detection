@@ -10,13 +10,24 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AnalyticsNode, AnalyticsState, Camera, Notification
+from app.db.models import (
+    AnalyticsNode,
+    AnalyticsState,
+    AuditEntry,
+    Camera,
+    Notification,
+    User,
+)
 from app.domain.analytics import (
+    NO_HEARTBEAT_YET,
     AnalyticsLossReason,
     AnalyticsNodeStatus,
     AnalyticsStatus,
+    NoHeartbeatYet,
 )
+from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.camera import CameraStatus
+from app.domain.incident import Role
 from app.domain.notification import NotificationKind
 from app.mqtt.heartbeat import parse_heartbeat
 from app.services import analytics as analytics_service
@@ -27,7 +38,9 @@ from app.services.analytics import (
     apply_heartbeat,
     mark_silent_nodes_lost,
     overall,
+    remove_node,
 )
+from app.services.changes import Actor, ChangeFailed
 
 MakeCamera = Callable[[str], Awaitable[Camera]]
 
@@ -533,7 +546,7 @@ def announced(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]
 
 def analytics(
     status: AnalyticsStatus,
-    reason: AnalyticsLossReason | None = None,
+    reason: AnalyticsLossReason | NoHeartbeatYet | None = None,
     at: datetime = NOW,
 ) -> tuple[str, dict[str, Any]]:
     return ("analytics", {"status": status, "reason": reason, "changed_at": at})
@@ -826,3 +839,125 @@ def test_overall(
     expected: tuple[AnalyticsStatus, AnalyticsLossReason | None],
 ) -> None:
     assert overall(nodes) == expected
+
+
+# Removing a retired node (Administrator)
+
+
+@pytest.fixture
+async def admin(db_session: AsyncSession) -> Actor:
+    user = User(login="admin-1", password_hash="x", role=Role.ADMINISTRATOR)
+    db_session.add(user)
+    await db_session.flush()
+    return Actor(id=user.id, role=Role.ADMINISTRATOR, request_id="req-7")
+
+
+async def lose(session: AsyncSession, node_id: str) -> None:
+    await apply(session, node_named(node_id, will()))
+
+
+async def test_removing_the_lost_node_brings_analytics_back(
+    db_session: AsyncSession,
+    admin: Actor,
+    announced: list[tuple[str, dict[str, Any]]],
+) -> None:
+    await apply(db_session, node_named("node-a", online()))
+    await apply(db_session, node_named("node-old", online()))
+    await lose(db_session, "node-old")
+    announced.clear()
+
+    await remove_node(db_session, "node-old", actor=admin, now=LATER)
+
+    assert await db_session.get(AnalyticsNode, "node-old") is None
+    assert announced == [analytics(AnalyticsStatus.AVAILABLE, at=LATER)]
+    (entry,) = await db_session.scalars(
+        select(AuditEntry).where(AuditEntry.action == "ml_node.remove")
+    )
+    assert (entry.object_type, entry.object_id) == (AuditObjectType.ML_NODE, "node-old")
+    assert (entry.actor_id, entry.result) == (admin.id, AuditResult.SUCCESS)
+    assert entry.access_context == {"request_id": "req-7"}
+
+
+async def test_removing_the_last_node_is_no_heartbeat_yet(
+    db_session: AsyncSession,
+    admin: Actor,
+    announced: list[tuple[str, dict[str, Any]]],
+) -> None:
+    # Lost because of the node, now lost because there is none.
+    await apply(db_session, online())
+    await lose(db_session, "ml-node-1")
+    announced.clear()
+
+    await remove_node(db_session, "ml-node-1", actor=admin, now=LATER)
+
+    assert announced == [analytics(AnalyticsStatus.LOST, NO_HEARTBEAT_YET, at=LATER)]
+
+
+async def test_an_online_node_is_not_removed(
+    db_session: AsyncSession, admin: Actor
+) -> None:
+    # It would come back with its next heartbeat anyway.
+    await apply(db_session, online())
+
+    with pytest.raises(ChangeFailed) as refused:
+        await remove_node(db_session, "ml-node-1", actor=admin, now=LATER)
+
+    assert (refused.value.status, refused.value.code) == (409, "NODE_ONLINE")
+    assert (await node(db_session)).status is AnalyticsNodeStatus.ONLINE
+
+
+async def test_an_unknown_node_is_not_found(
+    db_session: AsyncSession, admin: Actor
+) -> None:
+    with pytest.raises(ChangeFailed) as refused:
+        await remove_node(db_session, "ml-node-9", actor=admin, now=LATER)
+
+    assert (refused.value.status, refused.value.code) == (404, "NOT_FOUND")
+
+
+async def test_its_cameras_go_offline_unless_watched_elsewhere(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    admin: Actor,
+    announced: list[tuple[str, dict[str, Any]]],
+) -> None:
+    for code in ("cam-01", "cam-02"):
+        await make_camera(code)
+    await apply(
+        db_session,
+        node_named(
+            "node-old", online(cameras=cameras(cam_01="online", cam_02="online"))
+        ),
+    )
+    await lose(db_session, "node-old")  # cameras keep their last status
+    await apply(
+        db_session, node_named("node-new", online(cameras=cameras(cam_02="online")))
+    )
+    announced.clear()
+
+    await remove_node(db_session, "node-old", actor=admin, now=LATER)
+
+    assert (await camera_row(db_session, "cam-01")).status is CameraStatus.OFFLINE
+    assert (await camera_row(db_session, "cam-02")).status is CameraStatus.ONLINE
+    cam_01 = await camera_row(db_session, "cam-01")
+    (camera, fields), (kind, _) = announced
+    assert (camera, fields["camera_id"], fields["status"]) == (
+        "camera",
+        cam_01.id,
+        CameraStatus.OFFLINE,
+    )
+    assert kind == "analytics"
+
+
+async def test_a_removed_node_that_comes_back_is_new(
+    db_session: AsyncSession, admin: Actor
+) -> None:
+    await apply(db_session, online())
+    await lose(db_session, "ml-node-1")
+    await remove_node(db_session, "ml-node-1", actor=admin, now=LATER)
+
+    back = LATER + timedelta(seconds=5)
+    applied = await apply(db_session, online(), at=back)
+
+    assert applied.node_status is AnalyticsNodeStatus.ONLINE
+    assert (await node(db_session)).status_changed_at == back

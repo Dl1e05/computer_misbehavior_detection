@@ -34,7 +34,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import Permission, has_permission
 from app.db.models import Incident, Notification
-from app.domain.analytics import AnalyticsLossReason, AnalyticsStatus
+from app.domain.analytics import (
+    AnalyticsLossReason,
+    AnalyticsStatus,
+    NoHeartbeatYet,
+)
 from app.domain.camera import CameraStatus
 from app.domain.incident import Role
 from app.domain.notification import NotificationKind
@@ -154,12 +158,13 @@ async def announce_analytics_status(
     session: AsyncSession,
     *,
     status: AnalyticsStatus,
-    reason: AnalyticsLossReason | None,
+    reason: AnalyticsLossReason | NoHeartbeatYet | None,
     changed_at: datetime,
 ) -> None:
     """Announces that analytics is lost or back once the transaction commits.
 
     The screens show "analytics lost" from it; incidents stay (§15 F1).
+    Lost always says why: no_heartbeat_yet when there is no node at all.
     """
     if (status is AnalyticsStatus.LOST) != (reason is not None):
         raise ValueError("a reason goes with lost, and only with lost")
@@ -169,7 +174,8 @@ async def announce_analytics_status(
         None,
         {
             "status": status.value,
-            "reason": reason.value if reason else None,
+            # A StrEnum member is a str too: both are sent as they are.
+            "reason": None if reason is None else str(reason),
             "changed_at": utc_time(changed_at),
         },
     )

@@ -14,3 +14,4 @@ from app.db.models.ingest import ProcessedEvent as ProcessedEvent
 from app.db.models.notification import Notification as Notification
 from app.db.models.user import AuthSession as AuthSession
 from app.db.models.user import User as User
+from app.db.models.worker import WorkerStatus as WorkerStatus

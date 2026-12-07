@@ -22,6 +22,7 @@ PREFIX = "/api/v1"
 PUBLIC = {
     ("POST", "/api/v1/auth/login"),
     ("GET", "/api/v1/health/live"),
+    ("GET", "/api/v1/health/ready"),
 }
 # Any logged-in user, whatever the role (SRS §10 row 1).
 ANY_USER = {

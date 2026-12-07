@@ -69,6 +69,12 @@ async def test_app_cannot_change_migration_version(db_session: AsyncSession) -> 
         await db_session.execute(text("UPDATE alembic_version SET version_num = 'x'"))
 
 
+async def test_app_can_read_migration_version(db_session: AsyncSession) -> None:
+    # Read by the health check (SRS §18.6); changed by migrations only.
+    version = await db_session.scalar(text("SELECT version_num FROM alembic_version"))
+    assert version
+
+
 @pytest.mark.parametrize(
     ("statement", "error"),
     [

@@ -5,7 +5,7 @@ const TITLE = 'Инцидент'
 
 function IncidentPage() {
   const { incidentId } = Route.useParams()
-  return <IncidentDetail incidentId={incidentId} />
+  return <IncidentDetail key={incidentId} incidentId={incidentId} />
 }
 
 export const Route = createFileRoute('/_app/incidents/$incidentId')({

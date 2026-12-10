@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
     '/api': {
       target: env.VITE_API_PROXY_TARGET || 'http://localhost:8000',
       changeOrigin: true,
+      // The realtime WebSocket (/api/v1/realtime) goes through the same proxy
+      ws: true,
     },
     '/media': {
       target: env.VITE_MEDIA_PROXY_TARGET || 'http://localhost:8889',

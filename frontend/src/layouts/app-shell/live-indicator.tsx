@@ -1,6 +1,7 @@
 import clsx from 'clsx'
-import { useBackendStatus, type BackendStatus } from '@/shared/api/health'
+import { useConnectionState } from '@/app/realtime'
 import { useNow } from '@/shared/lib/use-now'
+import type { ConnectionState } from '@/shared/realtime/realtime-client'
 import { VisuallyHidden } from '@/shared/ui/visually-hidden'
 
 const TIME_FORMAT = new Intl.DateTimeFormat('ru-RU', {
@@ -10,28 +11,33 @@ const TIME_FORMAT = new Intl.DateTimeFormat('ru-RU', {
   hourCycle: 'h23',
 })
 
-const STATUS_VIEW = {
-  online: {
+const STATE_VIEW = {
+  live: {
     label: 'LIVE',
-    hint: 'связь с сервером есть',
+    hint: 'связь с сервером есть, события приходят сразу',
     dot: 'bg-accent shadow-glow motion-safe:animate-live-pulse',
+  },
+  connecting: {
+    label: 'ПОДКЛЮЧЕНИЕ',
+    hint: 'устанавливается соединение с сервером',
+    dot: 'bg-muted',
+  },
+  reconnecting: {
+    label: 'ПЕРЕПОДКЛЮЧЕНИЕ',
+    hint: 'связь с сервером потеряна, данные могут быть устаревшими',
+    dot: 'bg-amber',
   },
   offline: {
     label: 'НЕТ СВЯЗИ',
-    hint: 'сервер недоступен, данные могут быть устаревшими',
+    hint: 'нет подключения к сети, данные могут быть устаревшими',
     dot: 'bg-muted',
   },
-  checking: {
-    label: 'ПОДКЛЮЧЕНИЕ',
-    hint: 'проверка связи с сервером',
-    dot: 'bg-muted',
-  },
-} as const satisfies Record<BackendStatus, { label: string; hint: string; dot: string }>
+} as const satisfies Record<ConnectionState, { label: string; hint: string; dot: string }>
 
 export function LiveIndicator() {
-  const status = useBackendStatus()
+  const connection = useConnectionState()
   const now = useNow()
-  const view = STATUS_VIEW[status]
+  const view = STATE_VIEW[connection]
 
   return (
     <div className="flex items-center gap-2">

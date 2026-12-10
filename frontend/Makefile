@@ -34,13 +34,13 @@ api-types: ## Сгенерировать типы API (backend должен бы
 	npm run gen:api
 
 media-up: ## Запустить тестовый MediaMTX с потоком cam-01 (нужен Docker)
-	docker compose -f dev/compose.yaml up -d
+	docker compose -f dev/compose.yaml --profile ui up -d mediamtx
 
 media-down: ## Остановить тестовый MediaMTX
 	docker compose -f dev/compose.yaml down
 
 media-logs: ## Логи тестового MediaMTX
-	docker compose -f dev/compose.yaml logs -f --tail 50
+	docker compose -f dev/compose.yaml --profile ui logs -f --tail 50 mediamtx
 
 clean: ## Удалить dist/ и кэш Vite
 	rm -rf dist node_modules/.vite

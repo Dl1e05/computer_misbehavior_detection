@@ -1,3 +1,7 @@
+import type { components } from '@/shared/api/schema.gen'
+
+export type User = components['schemas']['UserOut']
+
 export const ROLES = ['OPERATOR', 'HEAD_OF_SECURITY', 'ADMINISTRATOR'] as const
 export type Role = (typeof ROLES)[number]
 

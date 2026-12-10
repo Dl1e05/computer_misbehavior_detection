@@ -5,15 +5,14 @@ import type { paths } from './schema.gen'
 
 export const apiClient = createClient<paths>({ baseUrl: '' })
 
+// Login has no session yet, health endpoints are anonymous probes
+function isPublicPath(schemaPath: string): boolean {
+  return schemaPath === '/api/v1/auth/login' || schemaPath.startsWith('/api/v1/health/')
+}
+
 const authMiddleware: Middleware = {
   onRequest({ request, schemaPath }) {
-    if (
-      !schemaPath.startsWith('/api/v1/incidents') &&
-      schemaPath !== '/api/v1/auth/logout' &&
-      schemaPath !== '/api/v1/auth/me'
-    ) {
-      return
-    }
+    if (isPublicPath(schemaPath)) return
 
     const headers = new Headers(request.headers)
     const session = getSession()

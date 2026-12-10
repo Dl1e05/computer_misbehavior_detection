@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { AppPath } from '@/app/access'
 import type { IconProps } from '@/shared/ui/icons/icon-base'
 import {
   AlertTriangleIcon,
@@ -12,15 +13,7 @@ import {
 } from '@/shared/ui/icons/icons'
 
 export interface NavItem {
-  to:
-    | '/'
-    | '/cameras'
-    | '/map'
-    | '/incidents'
-    | '/statistics'
-    | '/admin/escalations'
-    | '/admin/users'
-    | '/system'
+  to: AppPath
   label: string
   icon: ComponentType<IconProps>
 }

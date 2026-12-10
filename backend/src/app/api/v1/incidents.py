@@ -37,7 +37,7 @@ from app.services.incident_queries import (
     CardData,
     FeedFilters,
 )
-from app.services.paging import InvalidCursor
+from app.services.paging import DEFAULT_LIMIT, MAX_LIMIT, InvalidCursor
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
@@ -141,10 +141,6 @@ class EscalationOut(BaseModel):
 
 ViewIncidents = Annotated[User, Depends(require(Permission.INCIDENTS_VIEW))]
 ViewEscalations = Annotated[User, Depends(require(Permission.ESCALATIONS_VIEW))]
-
-# SRS §8.1: lists use limit (default 50, max 200) and a cursor.
-DEFAULT_LIMIT = 50
-MAX_LIMIT = 200
 
 
 @router.get("")

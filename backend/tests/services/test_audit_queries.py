@@ -241,7 +241,8 @@ async def test_pages_newest_first_without_repeats(
     seen: list[str] = []
     cursor = None
     sizes = []
-    while True:
+    # Bounded: a cursor that is ignored would give the first page forever.
+    for _ in range(5):
         page = await search(db_session, viewer(op), ALL, limit=2, cursor=cursor)
         sizes.append(len(page.rows))
         seen += [row.entry.action for row in page.rows]

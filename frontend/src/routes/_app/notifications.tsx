@@ -7,5 +7,11 @@ const TITLE = 'Уведомления'
 export const Route = createFileRoute('/_app/notifications')({
   beforeLoad: requireAccess('/notifications'),
   staticData: { title: TITLE },
-  component: () => <PagePlaceholder eyebrow="СОБЫТИЯ" title={TITLE} />,
+  component: () => (
+    <PagePlaceholder
+      eyebrow="СОБЫТИЯ"
+      title={TITLE}
+      description="Нужен API ленты уведомлений, счетчика непрочитанного и отметки уведомлений прочитанными."
+    />
+  ),
 })

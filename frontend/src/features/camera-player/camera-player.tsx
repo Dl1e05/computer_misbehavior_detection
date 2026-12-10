@@ -146,8 +146,11 @@ function PlayerSession({
           >
             <option value="live">Прямой эфир</option>
           </select>
-          <span id={archiveNoteId}>
-            <VisuallyHidden>Архив появится позже</VisuallyHidden>
+          <span id={archiveNoteId} className="text-[12px] text-muted">
+            <VisuallyHidden>
+              Архив ожидает API поиска и защищенного воспроизведения записей.
+            </VisuallyHidden>
+            <span aria-hidden="true">Ждет API</span>
           </span>
         </div>
       </div>

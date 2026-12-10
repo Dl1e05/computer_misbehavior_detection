@@ -2,7 +2,8 @@
 
 Row 25 splits it by role:
 - HOS, incident-related: the timer backlog and rejected events (counts).
-- ADM, camera and system: the same, plus the workers and the ML nodes.
+- ADM, camera and system: the same, plus the workers, the ML nodes and the
+  events' clock skew per camera (SRS §6.6).
 A part the role may not see is null. Nothing names an incident or a person.
 """
 
@@ -18,6 +19,8 @@ from app.db.models import User
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.worker import WorkerName
 from app.services.diagnostics import (
+    SKEW_WINDOW,
+    clock_skew_by_camera,
     dead_letter_counts,
     node_reports,
     timer_backlog,
@@ -70,6 +73,25 @@ class NodeOut(BaseModel):
     cameras: list[dict[str, Any]]
 
 
+class CameraSkewOut(BaseModel):
+    camera_code: str
+    records: int
+    # Furthest from zero, with its sign: + ML's clock behind (or the event
+    # late), - ML's clock ahead.
+    largest_skew_seconds: float
+    # The hour (UTC) of the latest record; never its exact time.
+    last_hour: datetime
+
+
+class ClockSkewOut(BaseModel):
+    # Events whose occurred_at and received_at differ by more than this are
+    # recorded and counted (CLOCK_SKEW_WARN_SECONDS, OQ-16).
+    warn_seconds: int
+    # The summary covers records received since then (24 h).
+    since: datetime
+    cameras: list[CameraSkewOut]
+
+
 class DiagnosticsOut(BaseModel):
     checked_at: datetime
     timers: TimerBacklogOut
@@ -77,6 +99,7 @@ class DiagnosticsOut(BaseModel):
     # Administrator only; null for the Head of Security.
     workers: list[WorkerOut] | None
     ml_nodes: list[NodeOut] | None
+    clock_skew: ClockSkewOut | None
 
 
 @router.get("")
@@ -87,13 +110,11 @@ async def diagnostics(
     backlog = await timer_backlog(session, now=now)
     dead_letters = await dead_letter_counts(session, now=now)
     system = has_permission(user.role, Permission.HEALTH_VIEW_SYSTEM)
+    skew_warn = timedelta(seconds=settings.clock_skew_warn_seconds)
     workers = await worker_reports(session, now=now) if system else None
-    nodes = (
-        await node_reports(
-            session, skew_warn=timedelta(seconds=settings.clock_skew_warn_seconds)
-        )
-        if system
-        else None
+    nodes = await node_reports(session, skew_warn=skew_warn) if system else None
+    skews = (
+        await clock_skew_by_camera(session, now=now, warn=skew_warn) if system else None
     )
     # Field by field: a field added to a report later must not reach a
     # response by itself.
@@ -141,4 +162,19 @@ async def diagnostics(
             )
             for node in nodes
         ],
+        clock_skew=None
+        if skews is None
+        else ClockSkewOut(
+            warn_seconds=settings.clock_skew_warn_seconds,
+            since=now - SKEW_WINDOW,
+            cameras=[
+                CameraSkewOut(
+                    camera_code=skew.camera_code,
+                    records=skew.records,
+                    largest_skew_seconds=skew.largest_skew_seconds,
+                    last_hour=skew.last_hour,
+                )
+                for skew in skews
+            ],
+        ),
     )

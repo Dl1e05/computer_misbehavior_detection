@@ -9,6 +9,7 @@ from app.db.models.incident import Escalation as Escalation
 from app.db.models.incident import Incident as Incident
 from app.db.models.incident import Participant as Participant
 from app.db.models.incident import Timer as Timer
+from app.db.models.ingest import ClockSkewRecord as ClockSkewRecord
 from app.db.models.ingest import DeadLetter as DeadLetter
 from app.db.models.ingest import ProcessedEvent as ProcessedEvent
 from app.db.models.notification import Notification as Notification

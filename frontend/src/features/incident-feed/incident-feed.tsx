@@ -1,10 +1,13 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { components } from '@/shared/api/schema.gen'
-import { apiClient } from '@/shared/api/client'
-import { ApiResponseError, responseErrorMessage } from '@/shared/api/request-error'
+import {
+  hasActiveFilters,
+  isRangeInverted,
+  type FeedFilters,
+} from '@/entities/incident/feed-filters'
 import { formatIncidentTime } from '@/entities/incident/format'
 import { SEVERITY_LABEL, TYPE_LABEL } from '@/entities/incident/labels'
+import { isResponseStatus, responseErrorMessage } from '@/shared/api/request-error'
 import { Button } from '@/shared/ui/button'
 import { EmptyState } from '@/shared/ui/empty-state'
 import { ErrorState } from '@/shared/ui/error-state'
@@ -13,17 +16,19 @@ import { SeverityIcon } from '@/shared/ui/severity-icon'
 import { StatusBadge } from '@/shared/ui/status-badge'
 import { CameraIcon } from '@/shared/ui/icons/icons'
 import { LoadingState } from '@/shared/ui/loading-state'
+import { IncidentFeedFilters } from './incident-feed-filters'
+import { useIncidentFeed } from './use-incident-feed'
 
 type IncidentSummary = components['schemas']['IncidentSummary']
-type FeedPage = components['schemas']['FeedPage']
 
-function IncidentLink({ incident }: { incident: IncidentSummary }) {
+function IncidentLink({ incident, filters }: { incident: IncidentSummary; filters: FeedFilters }) {
   const occurredAt = formatIncidentTime(incident.occurred_at)
 
   return (
     <Link
       to="/incidents/$incidentId"
       params={{ incidentId: incident.id }}
+      state={{ feedFilters: filters }}
       className="grid gap-4 border border-line bg-card p-4 text-ink transition-colors hover:border-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5"
     >
       <span className="flex min-w-0 items-center gap-4">
@@ -53,82 +58,145 @@ function IncidentLink({ incident }: { incident: IncidentSummary }) {
   )
 }
 
-async function fetchIncidentPage(
-  cursor: string | undefined,
-  signal: AbortSignal,
-): Promise<FeedPage> {
-  const result = await apiClient.GET('/api/v1/incidents', {
-    params: { query: cursor ? { cursor } : {} },
-    signal,
-  })
-  if (!result.response.ok || result.data === undefined) {
-    throw new ApiResponseError(result.response.status)
-  }
-  return result.data
+function NoAccess() {
+  return (
+    <div role="alert">
+      <EmptyState
+        title="Нет доступа"
+        description="У вашей учетной записи нет прав на просмотр инцидентов. Обратитесь к администратору."
+      />
+    </div>
+  )
 }
 
-export function IncidentFeed() {
-  const query = useInfiniteQuery({
-    queryKey: ['incidents', 'feed'],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => fetchIncidentPage(pageParam, signal),
-    getNextPageParam: (page) => page.next_cursor ?? undefined,
-  })
+interface FeedResultsProps {
+  feed: ReturnType<typeof useIncidentFeed>
+  filters: FeedFilters
+  onReset: () => void
+}
 
-  const incidents = query.data?.pages.flatMap((page) => page.items) ?? []
+function FeedResults({ feed, filters, onReset }: FeedResultsProps) {
+  const { query, items, loadMore, restarted } = feed
+
+  if (query.isPending) {
+    return (
+      <LoadingState
+        label={
+          query.fetchStatus === 'paused'
+            ? 'Нет подключения к сети. Загрузка продолжится после восстановления связи.'
+            : 'Загрузка инцидентов'
+        }
+      />
+    )
+  }
+
+  if (query.data === undefined) {
+    return (
+      <ErrorState
+        message={responseErrorMessage(query.error, 'Не удалось загрузить инциденты.')}
+        onRetry={() => void query.refetch()}
+      />
+    )
+  }
 
   return (
-    <div className="flex w-full max-w-[1296px] flex-col gap-8">
-      <PageHeader eyebrow="ЖУРНАЛ" title="Инциденты" />
+    <>
+      {restarted ? (
+        <p role="status" className="text-[13px] text-secondary">
+          Ссылка на следующую страницу устарела, список загружен заново.
+        </p>
+      ) : null}
 
-      {query.isPending ? <LoadingState label="Загрузка инцидентов" /> : null}
-
-      {query.isError && !query.data ? (
+      {query.isRefetchError ? (
         <ErrorState
-          message={responseErrorMessage(query.error, 'Не удалось загрузить инциденты.')}
+          message={responseErrorMessage(query.error, 'Не удалось обновить список.')}
           onRetry={() => void query.refetch()}
         />
       ) : null}
 
-      {!query.isPending && query.data ? (
+      {items.length === 0 ? (
+        hasActiveFilters(filters) ? (
+          <EmptyState
+            title="По выбранным фильтрам ничего не найдено"
+            description="Измените условия или сбросьте фильтры, чтобы увидеть все инциденты."
+            action={
+              <Button variant="secondary" onClick={onReset}>
+                Сбросить фильтры
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="Инцидентов пока нет"
+            description="Новые события появятся здесь после обработки системой."
+          />
+        )
+      ) : (
         <>
-          {incidents.length === 0 && !query.hasNextPage ? (
-            <EmptyState
-              title="Инцидентов пока нет"
-              description="Новые события появятся здесь после обработки системой."
-            />
-          ) : null}
-
-          {incidents.length > 0 ? (
-            <ul aria-label="Список инцидентов" className="flex flex-col gap-3">
-              {incidents.map((incident) => (
-                <li key={incident.id}>
-                  <IncidentLink incident={incident} />
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          {query.isFetchNextPageError ? (
-            <ErrorState
-              message={responseErrorMessage(
-                query.error,
-                'Не удалось загрузить следующую страницу.',
-              )}
-              onRetry={() => void query.fetchNextPage()}
-            />
-          ) : query.hasNextPage ? (
-            <Button
-              variant="secondary"
-              className="self-start"
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              {query.isFetchingNextPage ? 'Загрузка...' : 'Загрузить еще'}
-            </Button>
-          ) : null}
+          <p role="status" className="text-[13px] text-secondary">
+            Показано: {items.length}
+            {query.hasNextPage ? ', есть еще' : ''}
+          </p>
+          <ul aria-label="Список инцидентов" className="flex flex-col gap-3">
+            {items.map((incident) => (
+              <li key={incident.id}>
+                <IncidentLink incident={incident} filters={filters} />
+              </li>
+            ))}
+          </ul>
         </>
+      )}
+
+      {query.isFetchNextPageError ? (
+        <ErrorState
+          message={responseErrorMessage(query.error, 'Не удалось загрузить следующую страницу.')}
+          onRetry={() => void loadMore()}
+        />
+      ) : query.hasNextPage ? (
+        <Button
+          variant="secondary"
+          className="self-start"
+          disabled={query.isFetchingNextPage}
+          onClick={() => void loadMore()}
+        >
+          {query.isFetchingNextPage ? 'Загрузка...' : 'Загрузить еще'}
+        </Button>
       ) : null}
+    </>
+  )
+}
+
+interface IncidentFeedProps {
+  filters: FeedFilters
+  onFiltersChange: (patch: FeedFilters) => void
+  onReset: () => void
+}
+
+export function IncidentFeed({ filters, onFiltersChange, onReset }: IncidentFeedProps) {
+  const rangeInvalid = isRangeInverted(filters)
+  const feed = useIncidentFeed(filters, !rangeInvalid)
+
+  return (
+    <div className="flex w-full max-w-[1296px] flex-col gap-8">
+      <PageHeader
+        eyebrow="ЖУРНАЛ"
+        title="Инциденты"
+        subtitle="Сначала более высокая важность, затем более новые события."
+      />
+
+      {isResponseStatus(feed.query.error, 403) ? (
+        <NoAccess />
+      ) : (
+        <>
+          <IncidentFeedFilters
+            filters={filters}
+            rangeInvalid={rangeInvalid}
+            onChange={onFiltersChange}
+            onReset={onReset}
+          />
+          {rangeInvalid ? null : <FeedResults feed={feed} filters={filters} onReset={onReset} />}
+        </>
+      )}
     </div>
   )
 }

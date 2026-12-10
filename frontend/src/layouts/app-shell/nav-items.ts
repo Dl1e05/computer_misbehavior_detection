@@ -27,6 +27,7 @@ export const MAIN_NAV: readonly NavItem[] = [
 ]
 
 export const ADMIN_NAV: readonly NavItem[] = [
+  { to: '/admin/cameras', label: 'Управление камерами', icon: CameraIcon },
   { to: '/admin/escalations', label: 'Правила реагирования', icon: EscalationStepsIcon },
   { to: '/admin/users', label: 'Пользователи', icon: UsersIcon },
   { to: '/system', label: 'Состояние системы', icon: PulseIcon },

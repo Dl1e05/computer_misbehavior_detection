@@ -19,12 +19,16 @@ import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppStatisticsRouteImport } from './routes/_app/statistics'
 import { Route as AppSystemRouteImport } from './routes/_app/system'
+import { Route as AppAdminCamerasRouteImport } from './routes/_app/admin/cameras'
 import { Route as AppAdminEscalationsRouteImport } from './routes/_app/admin/escalations'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppCamerasIndexRouteImport } from './routes/_app/cameras/index'
 import { Route as AppCamerasCameraIdRouteImport } from './routes/_app/cameras/$cameraId'
 import { Route as AppIncidentsIndexRouteImport } from './routes/_app/incidents/index'
 import { Route as AppIncidentsIncidentIdRouteImport } from './routes/_app/incidents/$incidentId'
+import { Route as AppAdminCamerasIndexRouteImport } from './routes/_app/admin/cameras/index'
+import { Route as AppAdminCamerasCameraIdRouteImport } from './routes/_app/admin/cameras/$cameraId'
+import { Route as AppAdminCamerasNewRouteImport } from './routes/_app/admin/cameras/new'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -75,6 +79,11 @@ const AppSystemRoute = AppSystemRouteImport.update({
   path: '/system',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminCamerasRoute = AppAdminCamerasRouteImport.update({
+  id: '/admin/cameras',
+  path: '/admin/cameras',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminEscalationsRoute = AppAdminEscalationsRouteImport.update({
   id: '/admin/escalations',
   path: '/admin/escalations',
@@ -105,6 +114,21 @@ const AppIncidentsIncidentIdRoute = AppIncidentsIncidentIdRouteImport.update({
   path: '/$incidentId',
   getParentRoute: () => AppIncidentsRoute,
 } as any)
+const AppAdminCamerasIndexRoute = AppAdminCamerasIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAdminCamerasRoute,
+} as any)
+const AppAdminCamerasCameraIdRoute = AppAdminCamerasCameraIdRouteImport.update({
+  id: '/$cameraId',
+  path: '/$cameraId',
+  getParentRoute: () => AppAdminCamerasRoute,
+} as any)
+const AppAdminCamerasNewRoute = AppAdminCamerasNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppAdminCamerasRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -116,12 +140,16 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AppNotificationsRoute
   '/statistics': typeof AppStatisticsRoute
   '/system': typeof AppSystemRoute
+  '/admin/cameras': typeof AppAdminCamerasRouteWithChildren
   '/admin/escalations': typeof AppAdminEscalationsRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/cameras/$cameraId': typeof AppCamerasCameraIdRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/cameras/': typeof AppCamerasIndexRoute
   '/incidents/': typeof AppIncidentsIndexRoute
+  '/admin/cameras/$cameraId': typeof AppAdminCamerasCameraIdRoute
+  '/admin/cameras/new': typeof AppAdminCamerasNewRoute
+  '/admin/cameras/': typeof AppAdminCamerasIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -137,6 +165,9 @@ export interface FileRoutesByTo {
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/cameras': typeof AppCamerasIndexRoute
   '/incidents': typeof AppIncidentsIndexRoute
+  '/admin/cameras/$cameraId': typeof AppAdminCamerasCameraIdRoute
+  '/admin/cameras/new': typeof AppAdminCamerasNewRoute
+  '/admin/cameras': typeof AppAdminCamerasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -150,12 +181,16 @@ export interface FileRoutesById {
   '/_app/statistics': typeof AppStatisticsRoute
   '/_app/system': typeof AppSystemRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/cameras': typeof AppAdminCamerasRouteWithChildren
   '/_app/admin/escalations': typeof AppAdminEscalationsRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/cameras/$cameraId': typeof AppCamerasCameraIdRoute
   '/_app/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/_app/cameras/': typeof AppCamerasIndexRoute
   '/_app/incidents/': typeof AppIncidentsIndexRoute
+  '/_app/admin/cameras/$cameraId': typeof AppAdminCamerasCameraIdRoute
+  '/_app/admin/cameras/new': typeof AppAdminCamerasNewRoute
+  '/_app/admin/cameras/': typeof AppAdminCamerasIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -169,12 +204,16 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/statistics'
     | '/system'
+    | '/admin/cameras'
     | '/admin/escalations'
     | '/admin/users'
     | '/cameras/$cameraId'
     | '/incidents/$incidentId'
     | '/cameras/'
     | '/incidents/'
+    | '/admin/cameras/$cameraId'
+    | '/admin/cameras/new'
+    | '/admin/cameras/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -190,6 +229,9 @@ export interface FileRouteTypes {
     | '/incidents/$incidentId'
     | '/cameras'
     | '/incidents'
+    | '/admin/cameras/$cameraId'
+    | '/admin/cameras/new'
+    | '/admin/cameras'
   id:
     | '__root__'
     | '/_app'
@@ -202,12 +244,16 @@ export interface FileRouteTypes {
     | '/_app/statistics'
     | '/_app/system'
     | '/_app/'
+    | '/_app/admin/cameras'
     | '/_app/admin/escalations'
     | '/_app/admin/users'
     | '/_app/cameras/$cameraId'
     | '/_app/incidents/$incidentId'
     | '/_app/cameras/'
     | '/_app/incidents/'
+    | '/_app/admin/cameras/$cameraId'
+    | '/_app/admin/cameras/new'
+    | '/_app/admin/cameras/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -287,6 +333,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSystemRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/cameras': {
+      id: '/_app/admin/cameras'
+      path: '/admin/cameras'
+      fullPath: '/admin/cameras'
+      preLoaderRoute: typeof AppAdminCamerasRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/escalations': {
       id: '/_app/admin/escalations'
       path: '/admin/escalations'
@@ -329,6 +382,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIncidentsIncidentIdRouteImport
       parentRoute: typeof AppIncidentsRoute
     }
+    '/_app/admin/cameras/': {
+      id: '/_app/admin/cameras/'
+      path: '/'
+      fullPath: '/admin/cameras/'
+      preLoaderRoute: typeof AppAdminCamerasIndexRouteImport
+      parentRoute: typeof AppAdminCamerasRoute
+    }
+    '/_app/admin/cameras/$cameraId': {
+      id: '/_app/admin/cameras/$cameraId'
+      path: '/$cameraId'
+      fullPath: '/admin/cameras/$cameraId'
+      preLoaderRoute: typeof AppAdminCamerasCameraIdRouteImport
+      parentRoute: typeof AppAdminCamerasRoute
+    }
+    '/_app/admin/cameras/new': {
+      id: '/_app/admin/cameras/new'
+      path: '/new'
+      fullPath: '/admin/cameras/new'
+      preLoaderRoute: typeof AppAdminCamerasNewRouteImport
+      parentRoute: typeof AppAdminCamerasRoute
+    }
   }
 }
 
@@ -360,6 +434,22 @@ const AppIncidentsRouteWithChildren = AppIncidentsRoute._addFileChildren(
   AppIncidentsRouteChildren,
 )
 
+interface AppAdminCamerasRouteChildren {
+  AppAdminCamerasCameraIdRoute: typeof AppAdminCamerasCameraIdRoute
+  AppAdminCamerasNewRoute: typeof AppAdminCamerasNewRoute
+  AppAdminCamerasIndexRoute: typeof AppAdminCamerasIndexRoute
+}
+
+const AppAdminCamerasRouteChildren: AppAdminCamerasRouteChildren = {
+  AppAdminCamerasCameraIdRoute: AppAdminCamerasCameraIdRoute,
+  AppAdminCamerasNewRoute: AppAdminCamerasNewRoute,
+  AppAdminCamerasIndexRoute: AppAdminCamerasIndexRoute,
+}
+
+const AppAdminCamerasRouteWithChildren = AppAdminCamerasRoute._addFileChildren(
+  AppAdminCamerasRouteChildren,
+)
+
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppCamerasRoute: typeof AppCamerasRouteWithChildren
@@ -369,6 +459,7 @@ interface AppRouteChildren {
   AppStatisticsRoute: typeof AppStatisticsRoute
   AppSystemRoute: typeof AppSystemRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAdminCamerasRoute: typeof AppAdminCamerasRouteWithChildren
   AppAdminEscalationsRoute: typeof AppAdminEscalationsRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
 }
@@ -382,6 +473,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppStatisticsRoute: AppStatisticsRoute,
   AppSystemRoute: AppSystemRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAdminCamerasRoute: AppAdminCamerasRouteWithChildren,
   AppAdminEscalationsRoute: AppAdminEscalationsRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
 }

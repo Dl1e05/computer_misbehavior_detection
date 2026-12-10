@@ -17,6 +17,7 @@ const ROUTE_ACCESS = {
   '/map': needs('incidents.view'),
   '/statistics': needs('incidents.view'),
   '/cameras': needs('cameras.view'),
+  '/admin/cameras': (user) => user.role === 'ADMINISTRATOR' && can(user, 'cameras.manage'),
   '/admin/escalations': needs('escalations.view'),
   '/admin/users': (user) => user.role === 'ADMINISTRATOR',
   '/system': needs('health.view.incidents', 'health.view.system'),

@@ -260,14 +260,16 @@ async def test_clock_skew_summed_up_per_camera(
     await add_skew(db_session, cam_01, -7.5, ago=timedelta(hours=24))  # just in
     await add_skew(db_session, cam_01, 100, ago=timedelta(hours=24, seconds=1))
 
-    first, second = await clock_skew_by_camera(db_session, now=NOW)
+    first, second = await clock_skew_by_camera(db_session, now=NOW, warn=SKEW_WARN)
 
     assert first == CameraSkew(
         camera_code="cam-01",
         records=2,
         # Furthest from zero, keeping its sign: ML's clock was ahead.
         largest_skew_seconds=-7.5,
-        last_received_at=NOW - timedelta(minutes=5),
+        # 08:55 shown as its hour only: the exact time could place an
+        # incident.
+        last_hour=datetime(2026, 12, 7, 8, 0, tzinfo=UTC),
     )
     assert (second.camera_code, second.records, second.largest_skew_seconds) == (
         "cam-02",
@@ -283,13 +285,13 @@ async def test_largest_positive_skew_wins_when_further(
     await add_skew(db_session, camera, -3, ago=seconds(1))
     await add_skew(db_session, camera, 4, ago=seconds(2))
 
-    (summary,) = await clock_skew_by_camera(db_session, now=NOW)
+    (summary,) = await clock_skew_by_camera(db_session, now=NOW, warn=SKEW_WARN)
 
     assert summary.largest_skew_seconds == 4
 
 
 async def test_no_clock_skew(db_session: AsyncSession) -> None:
-    assert await clock_skew_by_camera(db_session, now=NOW) == []
+    assert await clock_skew_by_camera(db_session, now=NOW, warn=SKEW_WARN) == []
 
 
 async def test_cameras_in_code_order(
@@ -301,6 +303,23 @@ async def test_cameras_in_code_order(
     for code in codes:
         await add_skew(db_session, await make_camera(code), 3, ago=seconds(1))
 
-    summaries = await clock_skew_by_camera(db_session, now=NOW)
+    summaries = await clock_skew_by_camera(db_session, now=NOW, warn=SKEW_WARN)
 
     assert [s.camera_code for s in summaries] == sorted(codes)
+
+
+async def test_only_skews_above_the_current_threshold_count(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    # Recorded while the threshold was lower; it has been raised to 5 s since.
+    camera = await make_camera("cam-01")
+    await add_skew(db_session, camera, 3, ago=seconds(1))
+    await add_skew(db_session, camera, -5, ago=seconds(2))  # at it: not above
+    await add_skew(db_session, camera, 6, ago=timedelta(hours=2))
+
+    (summary,) = await clock_skew_by_camera(
+        db_session, now=NOW, warn=timedelta(seconds=5)
+    )
+
+    assert (summary.records, summary.largest_skew_seconds) == (1, 6)
+    assert summary.last_hour == datetime(2026, 12, 7, 7, 0, tzinfo=UTC)

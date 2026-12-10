@@ -16,6 +16,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -211,16 +212,17 @@ async def _accept(
     )
     # After the incident: a rejected event (InvalidTransition) is not
     # recorded, its dead letter is enough.
-    _record_if_skewed(session, event, camera, received_at, timings)
+    await _record_if_skewed(session, event, camera, received_at, timings)
 
     # Build the whole result before adding the row: the JSONB column does not
     # track later in-place changes, so the caller gets a copy.
     # If two copies of one event race, the second INSERT hits the primary key
-    # and its transaction rolls back, incident included; unacknowledged, the
-    # copy comes back and is a DUPLICATE. Two first events of one fight race
-    # the same way on uq_incidents_open_episode; the loser comes back and
-    # finds the fight. So the MQTT handler must roll back and not acknowledge
-    # on any error.
+    # of processed_events (a skewed copy first waits on the other's skew
+    # record, then skips it) and its transaction rolls back, incident
+    # included; unacknowledged, the copy comes back and is a DUPLICATE. Two
+    # first events of one fight race the same way on
+    # uq_incidents_open_episode; the loser comes back and finds the fight.
+    # So the MQTT handler must roll back and not acknowledge on any error.
     result: dict[str, Any] = {
         "outcome": "accepted",
         "incident_id": str(incident.id),
@@ -236,7 +238,7 @@ async def _accept(
     return IngestOutcome(IngestStatus.ACCEPTED, result=dict(result))
 
 
-def _record_if_skewed(
+async def _record_if_skewed(
     session: AsyncSession,
     event: MlEvent,
     camera: Camera,
@@ -246,17 +248,21 @@ def _record_if_skewed(
     """V10, §6.6, BE-FR-29: a warning and a record, never a rejection.
 
     The record is saved with the event's transaction: an event rolled back
-    leaves none, and a duplicate never gets here.
+    leaves none, and a duplicate never gets here. A record kept longer than
+    its processed event (retention, OQ-17) is left as it is when the event
+    comes again: the event must not fail on it.
     """
     if not timings.is_skewed(event.occurred_at, received_at):
         return
-    session.add(
-        ClockSkewRecord(
+    await session.execute(
+        insert(ClockSkewRecord)
+        .values(
             camera_id=camera.id,
             event_id=event.event_id,
             occurred_at=event.occurred_at,
             received_at=received_at,
         )
+        .on_conflict_do_nothing(index_elements=[ClockSkewRecord.event_id])
     )
     logger.warning(
         "clock skew: camera=%s event=%s occurred_at=%s received_at=%s skew=%.3fs",

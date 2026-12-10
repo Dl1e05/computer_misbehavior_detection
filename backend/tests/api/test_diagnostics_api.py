@@ -132,8 +132,10 @@ async def test_administrator_sees_everything(
     (camera,) = skew["cameras"]
     assert (camera["camera_code"], camera["records"]) == ("cam-01", 1)
     assert camera["largest_skew_seconds"] == 3.0
-    assert datetime.fromisoformat(camera["last_received_at"]) == now - timedelta(
-        seconds=60
+    received = now - timedelta(seconds=60)
+    # Its hour only (UTC): the exact time could place an incident.
+    assert datetime.fromisoformat(camera["last_hour"]) == received.replace(
+        minute=0, second=0, microsecond=0
     )
     (node,) = body["ml_nodes"]
     assert node == {

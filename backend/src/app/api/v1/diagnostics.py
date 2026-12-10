@@ -79,12 +79,13 @@ class CameraSkewOut(BaseModel):
     # Furthest from zero, with its sign: + ML's clock behind (or the event
     # late), - ML's clock ahead.
     largest_skew_seconds: float
-    last_received_at: datetime
+    # The hour (UTC) of the latest record; never its exact time.
+    last_hour: datetime
 
 
 class ClockSkewOut(BaseModel):
     # Events whose occurred_at and received_at differ by more than this are
-    # recorded (CLOCK_SKEW_WARN_SECONDS, OQ-16).
+    # recorded and counted (CLOCK_SKEW_WARN_SECONDS, OQ-16).
     warn_seconds: int
     # The summary covers records received since then (24 h).
     since: datetime
@@ -109,15 +110,12 @@ async def diagnostics(
     backlog = await timer_backlog(session, now=now)
     dead_letters = await dead_letter_counts(session, now=now)
     system = has_permission(user.role, Permission.HEALTH_VIEW_SYSTEM)
+    skew_warn = timedelta(seconds=settings.clock_skew_warn_seconds)
     workers = await worker_reports(session, now=now) if system else None
-    nodes = (
-        await node_reports(
-            session, skew_warn=timedelta(seconds=settings.clock_skew_warn_seconds)
-        )
-        if system
-        else None
+    nodes = await node_reports(session, skew_warn=skew_warn) if system else None
+    skews = (
+        await clock_skew_by_camera(session, now=now, warn=skew_warn) if system else None
     )
-    skews = await clock_skew_by_camera(session, now=now) if system else None
     # Field by field: a field added to a report later must not reach a
     # response by itself.
     return DiagnosticsOut(
@@ -174,7 +172,7 @@ async def diagnostics(
                     camera_code=skew.camera_code,
                     records=skew.records,
                     largest_skew_seconds=skew.largest_skew_seconds,
-                    last_received_at=skew.last_received_at,
+                    last_hour=skew.last_hour,
                 )
                 for skew in skews
             ],

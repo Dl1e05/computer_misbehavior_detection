@@ -177,16 +177,21 @@ class CameraSkew:
     records: int
     # The skew furthest from zero, with its sign (+: ML's clock behind).
     largest_skew_seconds: float
-    last_received_at: datetime
+    # The hour (UTC) of the latest record, not its time: with one record,
+    # the exact time would place an incident, which the Administrator may
+    # not see (review #27).
+    last_hour: datetime
 
 
 async def clock_skew_by_camera(
-    session: AsyncSession, *, now: datetime
+    session: AsyncSession, *, now: datetime, warn: timedelta
 ) -> list[CameraSkew]:
     """Clock-skew records of the last SKEW_WINDOW, per camera (BE-FR-29).
 
     A summary only: the records name events, and an event leads to its
-    incident, which the Administrator must not see.
+    incident, which the Administrator must not see. Only records above the
+    current warn threshold: one raised since does not show older, smaller
+    skews beside it.
     """
     rows = await session.execute(
         select(
@@ -194,10 +199,13 @@ async def clock_skew_by_camera(
             func.count(),
             func.min(ClockSkewRecord.skew_seconds),
             func.max(ClockSkewRecord.skew_seconds),
-            func.max(ClockSkewRecord.received_at),
+            func.date_trunc("hour", func.max(ClockSkewRecord.received_at), "UTC"),
         )
         .join(Camera, Camera.id == ClockSkewRecord.camera_id)
-        .where(ClockSkewRecord.received_at >= now - SKEW_WINDOW)
+        .where(
+            ClockSkewRecord.received_at >= now - SKEW_WINDOW,
+            func.abs(ClockSkewRecord.skew_seconds) > warn.total_seconds(),
+        )
         .group_by(Camera.code)
         .order_by(Camera.code)
     )
@@ -206,7 +214,7 @@ async def clock_skew_by_camera(
             camera_code=code,
             records=records,
             largest_skew_seconds=lowest if abs(lowest) > abs(highest) else highest,
-            last_received_at=last,
+            last_hour=last,
         )
         for code, records, lowest, highest, last in rows
     ]

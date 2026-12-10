@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -271,6 +271,25 @@ async def test_a_skewed_duplicate_is_recorded_once(db_session: AsyncSession) -> 
 
     assert (await ingest(db_session, raw)).status is IngestStatus.DUPLICATE
     assert await count(db_session, ClockSkewRecord) == 1
+
+
+@pytest.mark.usefixtures("camera_id")
+async def test_a_record_kept_longer_than_its_event_does_not_block_it(
+    db_session: AsyncSession,
+) -> None:
+    # Retention (OQ-17) may delete processed events before skew records;
+    # the event that comes again must still be accepted.
+    raw = encode(event(occurred_at=SKEWED))
+    await ingest(db_session, raw)
+    first = (await db_session.scalars(select(ClockSkewRecord))).one()
+    first_id = first.id
+    await db_session.execute(delete(ProcessedEvent))
+
+    assert (await ingest(db_session, raw)).status is IngestStatus.ACCEPTED
+    db_session.expire_all()
+    assert [r.id for r in await db_session.scalars(select(ClockSkewRecord))] == [
+        first_id
+    ]
 
 
 @pytest.mark.usefixtures("camera_id")

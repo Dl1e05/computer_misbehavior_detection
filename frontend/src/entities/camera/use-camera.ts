@@ -1,9 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
-import { fetchCameraPlaceholder } from './cameras-placeholder'
+import { useCameras } from './use-cameras'
 
 export function useCamera(code: string) {
-  return useQuery({
-    queryKey: ['cameras', code],
-    queryFn: () => fetchCameraPlaceholder(code),
-  })
+  const cameras = useCameras(true)
+  return { ...cameras, data: cameras.data?.find((camera) => camera.code === code) }
 }

@@ -5,6 +5,7 @@ import { CAMERA_STATUS_LABEL } from '@/entities/camera/labels'
 import type { Camera } from '@/entities/camera/model'
 import { CAMERA_STATUS_DOT } from '@/entities/camera/styles'
 import { useCamera } from '@/entities/camera/use-camera'
+import { useCameraStatus } from '@/entities/camera/use-cameras'
 import { CameraPlayer } from '@/features/camera-player/camera-player'
 import type { StreamStats } from '@/features/camera-player/use-stream-stats'
 import { ButtonLink } from '@/shared/ui/button-link'
@@ -45,9 +46,7 @@ function CameraSubtitle({ camera }: { camera: Camera }) {
 
   return (
     <span className="flex flex-wrap items-center gap-x-2">
-      <span>
-        {camera.building} / {camera.code} /
-      </span>
+      <span>{camera.code} /</span>
       <span className="inline-flex items-center gap-2 text-ink-soft">
         <span aria-hidden="true" className={clsx('size-1.5 flex-none rounded-dot', dot)} />
         <span>{label}</span>
@@ -58,6 +57,7 @@ function CameraSubtitle({ camera }: { camera: Camera }) {
 
 export function CameraPage({ code }: { code: string }) {
   const { data: camera, isPending, isError, refetch } = useCamera(code)
+  const status = useCameraStatus(camera?.id, camera !== undefined)
   const [stats, setStats] = useState<StreamStats | null>(null)
 
   if (isPending) {
@@ -89,16 +89,20 @@ export function CameraPage({ code }: { code: string }) {
     )
   }
 
+  const currentCamera = status.data
+    ? { ...camera, status: status.data.status, last_seen_at: status.data.last_seen_at }
+    : camera
+
   return (
     <PageFrame code={code}>
       <PageHeader
         eyebrow="КАМЕРА"
-        title={camera.name}
-        subtitle={<CameraSubtitle camera={camera} />}
+        title={currentCamera.name}
+        subtitle={<CameraSubtitle camera={currentCamera} />}
       />
       <div className="flex flex-wrap items-start gap-6">
-        <CameraPlayer camera={camera} onStatsChange={setStats} />
-        <CameraAside camera={camera} stats={stats} />
+        <CameraPlayer camera={currentCamera} onStatsChange={setStats} />
+        <CameraAside camera={currentCamera} stats={stats} />
       </div>
     </PageFrame>
   )

@@ -1,18 +1,14 @@
-export const CAMERA_STATUSES = ['online', 'offline', 'error'] as const
-export type CameraStatus = (typeof CAMERA_STATUSES)[number]
+import type { components } from '@/shared/api/schema.gen'
 
-export const CAMERA_SOURCE_TYPES = ['rtsp', 'file'] as const
-export type CameraSourceType = (typeof CAMERA_SOURCE_TYPES)[number]
+export type Camera = components['schemas']['CameraOut']
+export type CameraStatus = components['schemas']['CameraStatus']
+export type CameraStatusOut = components['schemas']['CameraStatusOut']
+export type CameraSourceType = components['schemas']['CameraSourceType']
+export type Zone = components['schemas']['ZoneOut']
 
-export interface Camera {
-  id: string
-  code: string
-  name: string
-  sourceType: CameraSourceType
-  status: CameraStatus
-  enabled: boolean
-  lastSeenAt: string | null
-  // Not in the backend model yet, shown by the camera page mockup
-  building: string
-  room: string
-}
+export const CAMERA_STATUSES = [
+  'online',
+  'offline',
+  'error',
+] as const satisfies readonly CameraStatus[]
+export const CAMERA_SOURCE_TYPES = ['rtsp', 'file'] as const satisfies readonly CameraSourceType[]

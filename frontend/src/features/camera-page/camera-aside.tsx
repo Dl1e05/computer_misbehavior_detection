@@ -2,8 +2,12 @@ import { useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { CAMERA_SOURCE_TYPE_LABEL } from '@/entities/camera/labels'
 import type { Camera } from '@/entities/camera/model'
+import { useCameraZones } from '@/entities/camera/use-camera-zones'
+import { useSession } from '@/app/session'
+import { can } from '@/entities/user/permissions'
 import type { StreamStats } from '@/features/camera-player/use-stream-stats'
 import { EmptyState } from '@/shared/ui/empty-state'
+import { LoadingState } from '@/shared/ui/loading-state'
 
 interface CameraAsideProps {
   camera: Camera
@@ -25,6 +29,11 @@ const FRAME_TIME_FORMAT = new Intl.DateTimeFormat('ru-RU', {
   hourCycle: 'h23',
 })
 
+const DATE_TIME_FORMAT = new Intl.DateTimeFormat('ru-RU', {
+  dateStyle: 'medium',
+  timeStyle: 'medium',
+})
+
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-t border-line py-3 text-[13px] first:border-t-0">
@@ -37,11 +46,14 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 function CameraInfo({ camera, stats }: CameraAsideProps) {
   return (
     <dl className="flex flex-col">
-      <InfoRow label="Помещение">{camera.room}</InfoRow>
-      <InfoRow label="Источник">{CAMERA_SOURCE_TYPE_LABEL[camera.sourceType]}</InfoRow>
+      <InfoRow label="Код">{camera.code}</InfoRow>
+      <InfoRow label="Источник">{CAMERA_SOURCE_TYPE_LABEL[camera.source_type]}</InfoRow>
       <InfoRow label="Поток">{stats ? `${stats.width}x${stats.height}` : '-'}</InfoRow>
       <InfoRow label="Последний кадр">
         {stats ? FRAME_TIME_FORMAT.format(stats.lastFrameAt) : '-'}
+      </InfoRow>
+      <InfoRow label="Последнее подключение">
+        {camera.last_seen_at ? DATE_TIME_FORMAT.format(new Date(camera.last_seen_at)) : '-'}
       </InfoRow>
     </dl>
   )
@@ -49,6 +61,9 @@ function CameraInfo({ camera, stats }: CameraAsideProps) {
 
 export function CameraAside({ camera, stats }: CameraAsideProps) {
   const [tab, setTab] = useState<TabId>('info')
+  const session = useSession()
+  const canViewZones = session !== null && can(session.user, 'zones.view')
+  const zones = useCameraZones(camera.id, canViewZones && tab === 'zones')
 
   return (
     <aside
@@ -81,6 +96,28 @@ export function CameraAside({ camera, stats }: CameraAsideProps) {
       <div className="px-5 pt-1 pb-5">
         {tab === 'info' ? (
           <CameraInfo camera={camera} stats={stats} />
+        ) : tab === 'zones' ? (
+          !canViewZones ? (
+            <EmptyState title="Нет доступа к зонам этой камеры" />
+          ) : zones.isPending ? (
+            <LoadingState label="Загрузка зон" />
+          ) : zones.isError ? (
+            <EmptyState title="Не удалось загрузить зоны" />
+          ) : zones.data.length === 0 ? (
+            <EmptyState title="Для этой камеры зоны не заданы" />
+          ) : (
+            <ul className="flex flex-col pt-2">
+              {zones.data.map((zone) => (
+                <li
+                  key={zone.id}
+                  className="flex items-center justify-between gap-3 border-t border-line py-3 text-[13px] first:border-t-0"
+                >
+                  <span className="text-ink-soft">{zone.name}</span>
+                  <span className="text-secondary">{zone.active ? 'Активна' : 'Отключена'}</span>
+                </li>
+              ))}
+            </ul>
+          )
         ) : (
           <div className="pt-3">
             <EmptyState title="Появится после подключения API" />

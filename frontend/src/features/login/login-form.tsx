@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import clsx from 'clsx'
 import { useNavigate } from '@tanstack/react-router'
+import { homePath } from '@/app/access'
 import { setSession } from '@/app/session'
 import { apiClient } from '@/shared/api/client'
 import { Button } from '@/shared/ui/button'
@@ -9,7 +10,7 @@ import { AlertCircleIcon, EyeIcon, EyeOffIcon } from '@/shared/ui/icons/icons'
 const ERROR_ID = 'login-error'
 
 interface LoginFormProps {
-  incidentId?: string
+  returnTo?: string
 }
 
 function LoginError({ message }: { message: string }) {
@@ -25,7 +26,7 @@ function LoginError({ message }: { message: string }) {
   )
 }
 
-export function LoginForm({ incidentId }: LoginFormProps) {
+export function LoginForm({ returnTo }: LoginFormProps) {
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string>()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -75,14 +76,10 @@ export function LoginForm({ incidentId }: LoginFormProps) {
         return
       }
 
-      if (incidentId) {
-        await navigate({
-          to: '/incidents/$incidentId',
-          params: { incidentId },
-          replace: true,
-        })
+      if (returnTo) {
+        await navigate({ href: returnTo, replace: true })
       } else {
-        await navigate({ to: '/incidents', replace: true })
+        await navigate({ to: homePath(result.data.user), replace: true })
       }
     } catch {
       setErrorMessage('Не удалось связаться с сервером. Попробуйте еще раз.')

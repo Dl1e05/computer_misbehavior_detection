@@ -1,20 +1,22 @@
 import { useSyncExternalStore } from 'react'
-import type { components } from '@/shared/api/schema.gen'
-import { queryClient } from './query-client'
+import { ROLES, type Role, type User } from '@/entities/user/model'
+import type { Permission } from '@/entities/user/permissions'
+import { clearUserQueries } from './query-client'
 
 export interface Session {
   token: string
   expiresAt: string
-  user: components['schemas']['UserOut']
+  user: User
 }
 
+const STORAGE_KEY = 'crimetor.session'
 const MAX_TIMEOUT_MS = 2_147_000_000
 
 let activeSession: Session | null = null
 let expirationTimer: ReturnType<typeof setTimeout> | undefined
 const listeners = new Set<() => void>()
 
-function subscribeSession(listener: () => void) {
+export function subscribeSession(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
@@ -27,9 +29,62 @@ function notifySessionChange() {
   listeners.forEach((listener) => listener())
 }
 
-function clearIncidentQueries() {
-  void queryClient.cancelQueries({ queryKey: ['incidents'] })
-  queryClient.removeQueries({ queryKey: ['incidents'] })
+function isFuture(expiresAt: string): boolean {
+  return Date.parse(expiresAt) > Date.now()
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isRole(value: unknown): value is Role {
+  return ROLES.some((role) => role === value)
+}
+
+function toSession(value: unknown): Session | null {
+  if (!isRecord(value) || !isRecord(value.user)) return null
+  const { token, expiresAt, user } = value
+  const { id, login, role, permissions } = user
+
+  if (typeof token !== 'string' || token === '') return null
+  if (typeof expiresAt !== 'string' || !isFuture(expiresAt)) return null
+  if (typeof id !== 'string' || typeof login !== 'string' || !isRole(role)) return null
+  if (!Array.isArray(permissions) || !permissions.every((item) => typeof item === 'string')) {
+    return null
+  }
+
+  return { token, expiresAt, user: { id, login, role, permissions: permissions as Permission[] } }
+}
+
+function storeSession(session: Session | null) {
+  try {
+    if (session) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+    else sessionStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage is unavailable or full: the session then lives in memory until the page reloads
+  }
+}
+
+function loadStoredSession(): Session | null {
+  let session: Session | null = null
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY)
+    if (raw !== null) session = toSession(JSON.parse(raw))
+  } catch {
+    // Unreadable storage or broken JSON is dropped below
+  }
+  if (!session) storeSession(null)
+  return session
+}
+
+function sameUser(a: User, b: User): boolean {
+  return (
+    a.id === b.id &&
+    a.login === b.login &&
+    a.role === b.role &&
+    a.permissions.length === b.permissions.length &&
+    a.permissions.every((permission, index) => permission === b.permissions[index])
+  )
 }
 
 function clearExpirationTimer() {
@@ -55,33 +110,42 @@ export function useSession(): Session | null {
   return useSyncExternalStore(subscribeSession, getSession, getServerSession)
 }
 
-export function hasActiveSession(): boolean {
-  if (!activeSession) return false
-  if (Date.parse(activeSession.expiresAt) > Date.now()) return true
-  clearSession()
-  return false
+export function getActiveSession(): Session | null {
+  if (activeSession && !isFuture(activeSession.expiresAt)) clearSession()
+  return activeSession
 }
 
 export function setSession(session: Session): boolean {
-  if (
-    !Number.isFinite(Date.parse(session.expiresAt)) ||
-    Date.parse(session.expiresAt) <= Date.now()
-  ) {
-    return false
-  }
+  if (!isFuture(session.expiresAt)) return false
 
   clearExpirationTimer()
   activeSession = session
-  clearIncidentQueries()
+  storeSession(session)
+  clearUserQueries()
   notifySessionChange()
   expireAtDeadline()
   return true
 }
 
+// The token guards against a late /auth/me answer landing on a newer login
+export function refreshSessionUser(token: string, user: User): void {
+  if (!activeSession || activeSession.token !== token || sameUser(activeSession.user, user)) return
+
+  const userChanged = activeSession.user.id !== user.id
+  activeSession = { ...activeSession, user }
+  storeSession(activeSession)
+  if (userChanged) clearUserQueries()
+  notifySessionChange()
+}
+
 export function clearSession(): void {
+  storeSession(null)
   if (!activeSession) return
   clearExpirationTimer()
   activeSession = null
-  clearIncidentQueries()
+  clearUserQueries()
   notifySessionChange()
 }
+
+activeSession = loadStoredSession()
+expireAtDeadline()

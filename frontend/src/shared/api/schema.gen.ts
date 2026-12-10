@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health Ready */
+        get: operations["health_ready_api_v1_health_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -318,6 +335,60 @@ export interface paths {
         patch: operations["update_zone_api_v1_zones__zone_id__patch"];
         trace?: never;
     };
+    "/api/v1/analytics/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Analytics Status */
+        get: operations["analytics_status_api_v1_analytics_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/nodes/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Node
+         * @description Removes a retired ML node that is lost (Administrator, audited).
+         */
+        delete: operations["delete_node_api_v1_analytics_nodes__node_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diagnostics */
+        get: operations["diagnostics_api_v1_diagnostics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ml/cameras-zones": {
         parameters: {
             query?: never;
@@ -352,6 +423,55 @@ export interface components {
          * @enum {string}
          */
         Action: "take_into_work" | "confirm" | "reject" | "close";
+        /**
+         * AnalyticsLossReason
+         * @description Why a node is lost; shown with analytics.status_changed.
+         * @enum {string}
+         */
+        AnalyticsLossReason: "heartbeat_timeout" | "node_offline";
+        /** AnalyticsNodeOut */
+        AnalyticsNodeOut: {
+            /** Node Id */
+            node_id: string;
+            status: components["schemas"]["AnalyticsNodeStatus"];
+            lost_reason: components["schemas"]["AnalyticsLossReason"] | null;
+            /**
+             * Status Changed At
+             * Format: date-time
+             */
+            status_changed_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Model Version */
+            model_version: string | null;
+        };
+        /**
+         * AnalyticsNodeStatus
+         * @enum {string}
+         */
+        AnalyticsNodeStatus: "online" | "lost";
+        /**
+         * AnalyticsStatus
+         * @description Analytics as the screens show it (SRS §9.3 analytics.status_changed).
+         * @enum {string}
+         */
+        AnalyticsStatus: "available" | "lost";
+        /** AnalyticsStatusOut */
+        AnalyticsStatusOut: {
+            status: components["schemas"]["AnalyticsStatus"];
+            /** Reason */
+            reason: components["schemas"]["AnalyticsLossReason"] | "no_heartbeat_yet" | null;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Nodes */
+            nodes: components["schemas"]["AnalyticsNodeOut"][];
+        };
         /** CameraCreate */
         CameraCreate: {
             /** Code */
@@ -470,11 +590,55 @@ export interface components {
             /** Measures */
             measures?: string | null;
         };
+        /**
+         * ComponentStatus
+         * @enum {string}
+         */
+        ComponentStatus: "ok" | "unreachable" | "wrong_schema" | "down" | "disconnected" | "lost" | "unknown" | "not_configured";
+        /** Components */
+        Components: {
+            database: components["schemas"]["ComponentStatus"];
+            events_worker: components["schemas"]["ComponentStatus"];
+            timers_worker: components["schemas"]["ComponentStatus"];
+            broker: components["schemas"]["ComponentStatus"];
+            analytics: components["schemas"]["ComponentStatus"];
+            media_server: components["schemas"]["ComponentStatus"];
+            face_db: components["schemas"]["ComponentStatus"];
+        };
         /** ConfirmRequest */
         ConfirmRequest: {
             expected_status: components["schemas"]["IncidentStatus"];
             /** Note */
             note?: string | null;
+        };
+        /** DeadLetterCountOut */
+        DeadLetterCountOut: {
+            /** Failure Code */
+            failure_code: string;
+            /** Total */
+            total: number;
+            /** Last Hour */
+            last_hour: number;
+            /**
+             * Last Received At
+             * Format: date-time
+             */
+            last_received_at: string;
+        };
+        /** DiagnosticsOut */
+        DiagnosticsOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            timers: components["schemas"]["TimerBacklogOut"];
+            /** Dead Letters */
+            dead_letters: components["schemas"]["DeadLetterCountOut"][];
+            /** Workers */
+            workers: components["schemas"]["WorkerOut"][] | null;
+            /** Ml Nodes */
+            ml_nodes: components["schemas"]["NodeOut"][] | null;
         };
         /** EscalationOut */
         EscalationOut: {
@@ -680,6 +844,32 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NodeOut */
+        NodeOut: {
+            /** Node Id */
+            node_id: string;
+            /** Run Id */
+            run_id: string;
+            status: components["schemas"]["AnalyticsNodeStatus"];
+            lost_reason: components["schemas"]["AnalyticsLossReason"] | null;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Model Version */
+            model_version: string | null;
+            /** Clock Skew Seconds */
+            clock_skew_seconds: number | null;
+            /** Clock Skew Warning */
+            clock_skew_warning: boolean;
+            /** Dropped Stale */
+            dropped_stale: number | null;
+            /** Cameras */
+            cameras: {
+                [key: string]: unknown;
+            }[];
+        };
         /** ParticipantOut */
         ParticipantOut: {
             /**
@@ -698,7 +888,18 @@ export interface components {
          * Permission
          * @enum {string}
          */
-        Permission: "cameras.view" | "zones.view" | "cameras.manage" | "zones.manage" | "incidents.view" | "incidents.take" | "incidents.confirm" | "incidents.reject" | "escalations.view" | "incidents.close" | "archive.view" | "identification.candidate.view" | "identification.confirm" | "identification.reject" | "identification.history.view" | "face_db.view" | "face_db.edit" | "face_db.delete" | "consents.manage" | "audit.view.own" | "audit.view.incidents" | "audit.view.identification" | "health.view.incidents" | "health.view.system";
+        Permission: "cameras.view" | "zones.view" | "cameras.manage" | "zones.manage" | "incidents.view" | "incidents.take" | "incidents.confirm" | "incidents.reject" | "escalations.view" | "incidents.close" | "archive.view" | "identification.candidate.view" | "identification.confirm" | "identification.reject" | "identification.history.view" | "face_db.view" | "face_db.edit" | "face_db.delete" | "consents.manage" | "audit.view.own" | "audit.view.incidents" | "audit.view.identification" | "health.view.incidents" | "health.view.system" | "ml_nodes.manage";
+        /** ReadinessResponse */
+        ReadinessResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded" | "down";
+            /** Ready */
+            ready: boolean;
+            components: components["schemas"]["Components"];
+        };
         /** RejectRequest */
         RejectRequest: {
             expected_status: components["schemas"]["IncidentStatus"];
@@ -718,6 +919,13 @@ export interface components {
         /** TakeRequest */
         TakeRequest: {
             expected_status: components["schemas"]["IncidentStatus"];
+        };
+        /** TimerBacklogOut */
+        TimerBacklogOut: {
+            /** Late */
+            late: number;
+            /** Oldest Deadline At */
+            oldest_deadline_at: string | null;
         };
         /**
          * TimerKind
@@ -764,6 +972,25 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WorkerName
+         * @enum {string}
+         */
+        WorkerName: "events" | "timers";
+        /** WorkerOut */
+        WorkerOut: {
+            worker: components["schemas"]["WorkerName"];
+            /** Running */
+            running: boolean;
+            /** Started At */
+            started_at: string | null;
+            /** Reported At */
+            reported_at: string | null;
+            /** Broker Connected */
+            broker_connected: boolean | null;
+            /** Last Event At */
+            last_event_at: string | null;
         };
         /** ZoneCreate */
         ZoneCreate: {
@@ -837,6 +1064,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    health_ready_api_v1_health_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+            /** @description Not ready */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
                 };
             };
         };
@@ -1398,6 +1654,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analytics_status_api_v1_analytics_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsStatusOut"];
+                };
+            };
+        };
+    };
+    delete_node_api_v1_analytics_nodes__node_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    diagnostics_api_v1_diagnostics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagnosticsOut"];
                 };
             };
         };

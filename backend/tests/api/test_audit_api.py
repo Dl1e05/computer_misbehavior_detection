@@ -9,6 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.permissions import ROLE_PERMISSIONS, Permission
 from app.db.models import AuditEntry, User
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import Role
@@ -92,6 +93,44 @@ async def test_each_role_sees_its_share(
     ]
     hos_login = (await get(client, hos_headers, action="auth.login"))["items"]
     assert [item["actor_id"] for item in hos_login] == [str(hos.id)]
+
+
+async def test_failed_logins_on_ones_account_are_shown_to_its_owner(
+    client: AsyncClient, headers_for: Headers, db_session: AsyncSession
+) -> None:
+    op_headers, op = await logged_in(db_session, headers_for, Role.OPERATOR)
+    hos_headers, _ = await logged_in(db_session, headers_for, Role.HEAD_OF_SECURITY)
+    for login in (op.login, "nobody-here"):
+        response = await client.post(
+            "/api/v1/auth/login", json={"login": login, "password": "wrong-password"}
+        )
+        assert response.status_code == 401
+
+    mine = await get(client, op_headers, action="auth.login_failed")
+    assert [(i["object_id"], i["result"]) for i in mine["items"]] == [
+        (str(op.id), "DENIED")
+    ]
+    assert (await get(client, hos_headers, action="auth.login_failed"))["items"] == []
+
+
+async def test_any_audit_permission_lets_in(
+    client: AsyncClient,
+    headers_for: Headers,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A role with incident entries only (none today): the gate and the
+    # search follow the same permissions.
+    headers, _ = await logged_in(db_session, headers_for, Role.HEAD_OF_SECURITY)
+    await add(db_session, "system.timer", T.INCIDENT, None)
+    monkeypatch.setitem(
+        ROLE_PERMISSIONS,
+        Role.HEAD_OF_SECURITY,
+        frozenset({Permission.AUDIT_VIEW_INCIDENTS}),
+    )
+
+    # Its own login is not an incident entry.
+    assert actions(await get(client, headers)) == ["system.timer"]
 
 
 async def test_entry_as_shown(

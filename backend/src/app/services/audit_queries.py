@@ -2,7 +2,9 @@
 
 Who sees which entries follows the role's permissions, row by row:
 - AUDIT_VIEW_OWN (every role): the user's own entries, their denied
-  attempts too; never identification entries, not even their own.
+  attempts too, and the entries about their own account (e.g. failed
+  logins on it, which have no actor); never identification entries, not
+  even their own.
 - AUDIT_VIEW_INCIDENTS (HOS): every entry about incidents and their data,
   whoever made it, the system included.
 - AUDIT_VIEW_IDENTIFICATION (HOS): every identification entry.
@@ -10,7 +12,10 @@ A role with none of them sees nothing. The rule is one SQL condition, put
 on every search, so no filter can reach past it.
 
 Newest first, by id: ids grow in insert order, and a page ends at an id,
-so entries written while someone pages are never shown twice.
+so entries written while someone pages are never shown twice. This is
+insert order, not strictly time order: occurred_at is when the action's
+transaction started, so two actions running at the same moment can show
+slightly out of time order.
 """
 
 import base64
@@ -62,7 +67,8 @@ class AuditFilters:
 @dataclass(frozen=True)
 class AuditRow:
     entry: AuditEntry
-    # None for a system entry, or a user no longer in the table.
+    # The login now (actor_role is the role at the time). None for a
+    # system entry, or a user no longer in the table.
     actor_login: str | None
 
 
@@ -81,6 +87,15 @@ def visible_to(viewer: Viewer) -> ColumnElement[bool]:
             and_(
                 AuditEntry.actor_id == viewer.id,
                 AuditEntry.object_type.not_in(IDENTIFICATION_OBJECT_TYPES),
+            )
+        )
+        # About their own account, whoever (or nothing) made it: e.g. a
+        # wrong password typed for their login, or a lockout. A failed
+        # login for an unknown login names no account, so no one sees it.
+        allowed.append(
+            and_(
+                AuditEntry.object_type == AuditObjectType.USER,
+                AuditEntry.object_id == str(viewer.id),
             )
         )
     if has_permission(viewer.role, Permission.AUDIT_VIEW_INCIDENTS):

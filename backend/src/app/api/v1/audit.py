@@ -26,7 +26,18 @@ from app.services.paging import DEFAULT_LIMIT, MAX_LIMIT, InvalidCursor
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
-ViewAudit = Annotated[User, Depends(require(Permission.AUDIT_VIEW_OWN))]
+# Any one is enough: the same permissions decide, entry by entry, what the
+# search returns (audit_queries.visible_to).
+ViewAudit = Annotated[
+    User,
+    Depends(
+        require(
+            Permission.AUDIT_VIEW_OWN,
+            Permission.AUDIT_VIEW_INCIDENTS,
+            Permission.AUDIT_VIEW_IDENTIFICATION,
+        )
+    ),
+]
 
 
 class AuditEntryOut(BaseModel):
@@ -34,6 +45,7 @@ class AuditEntryOut(BaseModel):
     occurred_at: datetime
     # None: the system (an ML event, a timer).
     actor_id: uuid.UUID | None
+    # The user's login now, not at the time; None: system or deleted user.
     actor_login: str | None
     # The role at the time of the action.
     actor_role: Role | None
@@ -47,6 +59,9 @@ class AuditEntryOut(BaseModel):
 
 
 class AuditPageOut(BaseModel):
+    # Newest first in insert order; occurred_at is when the action's
+    # transaction started, so near-simultaneous actions may show slightly
+    # out of time order.
     items: list[AuditEntryOut]
     # Pass it back to get the next page; None: this was the last one.
     next_cursor: str | None

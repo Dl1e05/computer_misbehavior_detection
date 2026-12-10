@@ -144,6 +144,42 @@ async def test_a_role_without_audit_rights_sees_nothing(
     assert await actions(db_session, viewer(users["hos"])) == set()
 
 
+async def test_entries_about_ones_own_account_are_ones_own(
+    db_session: AsyncSession, users: dict[str, User]
+) -> None:
+    op = users["op"]
+    # A wrong password typed for op's login: no actor, op's account.
+    await add(
+        db_session,
+        "auth.login_failed",
+        T.USER,
+        None,
+        object_id=str(op.id),
+        result=AuditResult.DENIED,
+    )
+    # Done to op's account by the administrator.
+    await add(db_session, "adm.user_change", T.USER, users["adm"], object_id=str(op.id))
+    # The same id on another kind of object is not about op's account.
+    await add(
+        db_session,
+        "hos.identification_same_id",
+        T.IDENTIFICATION,
+        users["hos"],
+        object_id=str(op.id),
+    )
+    # An unknown login: it names no account.
+    await add(
+        db_session, "auth.login_failed.unknown", T.USER, None, result=AuditResult.DENIED
+    )
+
+    assert await actions(db_session, viewer(op)) == {
+        "auth.login_failed",
+        "adm.user_change",
+    }
+    assert await actions(db_session, viewer(users["adm"])) == {"adm.user_change"}
+    assert await actions(db_session, viewer(users["op2"])) == set()
+
+
 @pytest.mark.usefixtures("entries")
 @pytest.mark.parametrize(
     "filters",

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import type { components } from '@/shared/api/schema.gen'
+import { parseFeedFilters } from '@/entities/incident/feed-filters'
 import { formatIncidentTime } from '@/entities/incident/format'
 import { SEVERITY_LABEL, TYPE_LABEL } from '@/entities/incident/labels'
 import { apiClient } from '@/shared/api/client'
@@ -40,6 +41,7 @@ export function IncidentDetail({ incidentId }: { incidentId: string }) {
     queryKey: ['incidents', 'detail', incidentId],
     queryFn: ({ signal }) => fetchIncident(incidentId, signal),
   })
+  const feedFilters = useLocation({ select: (location) => location.state.feedFilters })
 
   if (query.isPending) return <LoadingState label="Загрузка инцидента" />
   if (query.isError) {
@@ -57,6 +59,7 @@ export function IncidentDetail({ incidentId }: { incidentId: string }) {
     <div className="flex w-full max-w-[960px] flex-col gap-6">
       <Link
         to="/incidents"
+        search={parseFeedFilters(feedFilters ?? {})}
         className="self-start text-[14px] text-secondary underline decoration-line underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         К списку инцидентов

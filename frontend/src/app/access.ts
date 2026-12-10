@@ -27,7 +27,7 @@ export type AppPath = keyof typeof ROUTE_ACCESS
 
 // The first allowed page is where login and forbidden routes lead. /notifications always matches
 const HOME_ORDER = [
-  '/incidents',
+  '/',
   '/cameras',
   '/system',
   '/notifications',

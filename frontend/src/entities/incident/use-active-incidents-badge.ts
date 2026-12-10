@@ -6,8 +6,8 @@ const FEED_LIMIT_MAX = 200
 const REFRESH_INTERVAL_MS = 30_000
 
 // There is no count endpoint, so the count comes from one page of the feed: a next cursor means "more"
-export function useActiveIncidentsBadge(enabled: boolean): string | undefined {
-  const { data } = useQuery({
+export function useActiveIncidentsCount(enabled: boolean) {
+  return useQuery({
     queryKey: ['incidents', 'active-count'],
     enabled,
     refetchInterval: REFRESH_INTERVAL_MS,
@@ -22,6 +22,10 @@ export function useActiveIncidentsBadge(enabled: boolean): string | undefined {
       return { count: result.data.items.length, hasMore: result.data.next_cursor !== null }
     },
   })
+}
+
+export function useActiveIncidentsBadge(enabled: boolean): string | undefined {
+  const { data } = useActiveIncidentsCount(enabled)
 
   if (!data || data.count === 0) return undefined
   return data.hasMore ? `${data.count}+` : String(data.count)

@@ -36,8 +36,8 @@ from app.services.incident_queries import (
     CameraRef,
     CardData,
     FeedFilters,
-    InvalidCursor,
 )
+from app.services.paging import InvalidCursor
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 

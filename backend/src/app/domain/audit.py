@@ -23,6 +23,21 @@ class AuditObjectType(StrEnum):
     ML_NODE = "ml_node"
 
 
+# Entries about incidents and their data, whoever made them (SRS §10 row
+# 22): the Head of Security sees all of them.
+INCIDENT_OBJECT_TYPES = frozenset(
+    {
+        AuditObjectType.INCIDENT,
+        AuditObjectType.CLIP,
+        AuditObjectType.PARTICIPANT,
+        AuditObjectType.EVENT,
+    }
+)
+# Entries about identification (row 23): the Head of Security only, never
+# anyone else, not even their own (SRS §8.9).
+IDENTIFICATION_OBJECT_TYPES = frozenset({AuditObjectType.IDENTIFICATION})
+
+
 def audit_context(request_id: str | None, **values: Any) -> dict[str, Any]:
     """An entry's access_context: the request id (SRS §8.11) and more.
 

@@ -11,9 +11,9 @@ from app.db.models import Camera, Incident
 from app.domain.incident import IncidentStatus, IncidentType, severity_for
 from app.services.incident_queries import (
     FeedFilters,
-    InvalidCursor,
     feed,
 )
+from app.services.paging import InvalidCursor
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 MakeCamera = Callable[[str], Awaitable[Camera]]

@@ -39,10 +39,7 @@ from app.domain.incident import (
     Role,
     TimerState,
 )
-
-
-class InvalidCursor(ValueError):
-    """The cursor was not made by this API (or was changed)."""
+from app.services.paging import InvalidCursor
 
 
 @dataclass(frozen=True)

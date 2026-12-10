@@ -27,6 +27,8 @@ class AuditEntry(Base):
         ),
         # "All entries for incident X" (BE-FR-76).
         Index("ix_audit_entries_object", "object_type", "object_id"),
+        # "My own entries, newest first" (SRS §8.9, row 21).
+        Index("ix_audit_entries_actor", "actor_id", "id"),
     )
 
     # Increasing numbers show the insert order. Gaps mean nothing: a rolled

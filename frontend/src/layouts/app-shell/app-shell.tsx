@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Session } from '@/app/session'
+import { AlertToasts } from './alert-toasts'
 import { Sidebar } from './sidebar'
 import { TopBar } from './top-bar'
 
@@ -11,6 +12,7 @@ export function AppShell({ session, children }: { session: Session; children: Re
         <TopBar />
         <main className="flex max-w-[1360px] flex-col gap-6 p-8">{children}</main>
       </div>
+      <AlertToasts user={session.user} />
     </div>
   )
 }

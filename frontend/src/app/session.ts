@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { ROLES, type Role, type User } from '@/entities/user/model'
 import type { Permission } from '@/entities/user/permissions'
+import { clearAlerts } from './alerts'
 import { clearUserQueries } from './query-client'
 
 export interface Session {
@@ -14,6 +15,7 @@ const MAX_TIMEOUT_MS = 2_147_000_000
 
 let activeSession: Session | null = null
 let expirationTimer: ReturnType<typeof setTimeout> | undefined
+let sessionRevision = 0
 const listeners = new Set<() => void>()
 
 export function subscribeSession(listener: () => void) {
@@ -26,6 +28,7 @@ function getServerSession(): null {
 }
 
 function notifySessionChange() {
+  sessionRevision += 1
   listeners.forEach((listener) => listener())
 }
 
@@ -106,6 +109,10 @@ export function getSession(): Session | null {
   return activeSession
 }
 
+export function getSessionRevision(): number {
+  return sessionRevision
+}
+
 export function useSession(): Session | null {
   return useSyncExternalStore(subscribeSession, getSession, getServerSession)
 }
@@ -122,6 +129,7 @@ export function setSession(session: Session): boolean {
   activeSession = session
   storeSession(session)
   clearUserQueries()
+  clearAlerts()
   notifySessionChange()
   expireAtDeadline()
   return true
@@ -131,10 +139,10 @@ export function setSession(session: Session): boolean {
 export function refreshSessionUser(token: string, user: User): void {
   if (!activeSession || activeSession.token !== token || sameUser(activeSession.user, user)) return
 
-  const userChanged = activeSession.user.id !== user.id
   activeSession = { ...activeSession, user }
   storeSession(activeSession)
-  if (userChanged) clearUserQueries()
+  clearUserQueries()
+  clearAlerts()
   notifySessionChange()
 }
 

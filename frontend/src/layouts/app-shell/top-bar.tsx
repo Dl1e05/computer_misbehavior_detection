@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { BellIcon, SearchIcon } from '@/shared/ui/icons/icons'
 import { LiveIndicator } from './live-indicator'
+import { SoundControls } from './sound-controls'
 
 export function TopBar() {
   return (
@@ -21,6 +22,8 @@ export function TopBar() {
       <div className="min-w-0 flex-[1_1_0]" />
 
       <LiveIndicator />
+
+      <SoundControls />
 
       <Link
         to="/notifications"

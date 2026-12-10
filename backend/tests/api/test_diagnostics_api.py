@@ -10,7 +10,14 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import AnalyticsNode, AuditEntry, DeadLetter, Timer
+from app.db.models import (
+    AnalyticsNode,
+    AuditEntry,
+    Camera,
+    ClockSkewRecord,
+    DeadLetter,
+    Timer,
+)
 from app.domain.analytics import AnalyticsNodeStatus
 from app.domain.audit import AuditResult
 from app.domain.incident import Role, TimerKind
@@ -21,6 +28,7 @@ Headers = Callable[[Role], Awaitable[dict[str, str]]]
 Sessions = async_sessionmaker[AsyncSession]
 
 DIAGNOSTICS = "/api/v1/diagnostics"
+SKEWED_EVENT = uuid.UUID("7d1e3c4b-5a6f-4e8d-9c0b-1a2b3c4d5e6f")
 
 
 async def some_of_everything(session: AsyncSession, incident_id: uuid.UUID) -> datetime:
@@ -62,6 +70,16 @@ async def some_of_everything(session: AsyncSession, incident_id: uuid.UUID) -> d
         now=now,
         broker_connected=True,
         last_event_at=now - timedelta(seconds=30),
+    )
+    camera = await session.scalar(select(Camera))
+    assert camera is not None
+    session.add(
+        ClockSkewRecord(
+            camera_id=camera.id,
+            event_id=SKEWED_EVENT,
+            occurred_at=now - timedelta(seconds=63),
+            received_at=now - timedelta(seconds=60),
+        )
     )
     await session.flush()
     return now
@@ -106,6 +124,17 @@ async def test_administrator_sees_everything(
         False,
         None,
     )
+    skew = body["clock_skew"]
+    assert skew["warn_seconds"] == 2  # CLOCK_SKEW_WARN_SECONDS default
+    assert datetime.fromisoformat(skew["since"]) == datetime.fromisoformat(
+        body["checked_at"]
+    ) - timedelta(hours=24)
+    (camera,) = skew["cameras"]
+    assert (camera["camera_code"], camera["records"]) == ("cam-01", 1)
+    assert camera["largest_skew_seconds"] == 3.0
+    assert datetime.fromisoformat(camera["last_received_at"]) == now - timedelta(
+        seconds=60
+    )
     (node,) = body["ml_nodes"]
     assert node == {
         "node_id": "ml-node-1",
@@ -139,7 +168,11 @@ async def test_head_of_security_sees_the_incident_related_part(
     assert body["timers"]["late"] == 1
     assert len(body["dead_letters"]) == 1
     # Camera and system details are the Administrator's (row 25).
-    assert (body["workers"], body["ml_nodes"]) == (None, None)
+    assert (body["workers"], body["ml_nodes"], body["clock_skew"]) == (
+        None,
+        None,
+        None,
+    )
     for hidden in ("ml-node-1", "cam-01", "run-7"):
         assert hidden not in response.text
 
@@ -155,7 +188,8 @@ async def test_nothing_names_an_incident(
 
     for role in (Role.HEAD_OF_SECURITY, Role.ADMINISTRATOR):
         response = await client.get(DIAGNOSTICS, headers=await headers_for(role))
-        for hidden in (str(incident_id), "cam-09", "b" * 64):
+        # The skew summary never names the event (it leads to the incident).
+        for hidden in (str(incident_id), "cam-09", "b" * 64, str(SKEWED_EVENT)):
             assert hidden not in response.text
 
 
@@ -165,6 +199,7 @@ async def test_empty_system(client: AsyncClient, headers_for: Headers) -> None:
     assert body["timers"] == {"late": 0, "oldest_deadline_at": None}
     assert (body["dead_letters"], body["ml_nodes"]) == ([], [])
     assert [w["running"] for w in body["workers"]] == [False, False]
+    assert body["clock_skew"]["cameras"] == []
 
 
 async def test_not_logged_in_is_401(client: AsyncClient) -> None:

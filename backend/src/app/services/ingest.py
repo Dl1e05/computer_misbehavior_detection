@@ -18,7 +18,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AuditEntry, Camera, DeadLetter, ProcessedEvent, Zone
+from app.db.models import (
+    AuditEntry,
+    Camera,
+    ClockSkewRecord,
+    DeadLetter,
+    ProcessedEvent,
+    Zone,
+)
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.event import EventType, FailureCode
 from app.mqtt.events import (
@@ -202,9 +209,9 @@ async def _accept(
         received_at=received_at,
         timings=timings,
     )
-    # After the incident: a rejected event (InvalidTransition) is not warned
-    # about, its dead letter is enough.
-    _warn_if_skewed(event, received_at, timings)
+    # After the incident: a rejected event (InvalidTransition) is not
+    # recorded, its dead letter is enough.
+    _record_if_skewed(session, event, camera, received_at, timings)
 
     # Build the whole result before adding the row: the JSONB column does not
     # track later in-place changes, so the caller gets a copy.
@@ -229,19 +236,36 @@ async def _accept(
     return IngestOutcome(IngestStatus.ACCEPTED, result=dict(result))
 
 
-def _warn_if_skewed(
-    event: MlEvent, received_at: datetime, timings: IncidentTimings
+def _record_if_skewed(
+    session: AsyncSession,
+    event: MlEvent,
+    camera: Camera,
+    received_at: datetime,
+    timings: IncidentTimings,
 ) -> None:
-    # V10, §6.6: a warning only, never a rejection.
-    if timings.is_skewed(event.occurred_at, received_at):
-        logger.warning(
-            "clock skew: camera=%s event=%s occurred_at=%s received_at=%s skew=%.3fs",
-            event.camera_id,
-            event.event_id,
-            event.occurred_at.isoformat(),
-            received_at.isoformat(),
-            (received_at - event.occurred_at).total_seconds(),
+    """V10, §6.6, BE-FR-29: a warning and a record, never a rejection.
+
+    The record is saved with the event's transaction: an event rolled back
+    leaves none, and a duplicate never gets here.
+    """
+    if not timings.is_skewed(event.occurred_at, received_at):
+        return
+    session.add(
+        ClockSkewRecord(
+            camera_id=camera.id,
+            event_id=event.event_id,
+            occurred_at=event.occurred_at,
+            received_at=received_at,
         )
+    )
+    logger.warning(
+        "clock skew: camera=%s event=%s occurred_at=%s received_at=%s skew=%.3fs",
+        event.camera_id,
+        event.event_id,
+        event.occurred_at.isoformat(),
+        received_at.isoformat(),
+        (received_at - event.occurred_at).total_seconds(),
+    )
 
 
 async def _reject(

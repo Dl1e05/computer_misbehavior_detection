@@ -15,6 +15,7 @@ from app.db.models import (
     AuditEntry,
     Camera,
     Clip,
+    ClockSkewRecord,
     DeadLetter,
     Incident,
     Participant,
@@ -190,6 +191,7 @@ async def test_late_suspicion_is_a_dead_letter(
     assert await count(db_session, ProcessedEvent) == 1
     (message,) = caplog.messages
     assert message.startswith("event rejected: INVALID_TRANSITION")
+    assert await count(db_session, ClockSkewRecord) == 0
 
 
 @pytest.mark.usefixtures("camera_id")
@@ -213,7 +215,6 @@ async def test_nothing_is_saved_if_the_caller_rolls_back(
 # V10
 
 
-@pytest.mark.usefixtures("camera_id")
 @pytest.mark.parametrize(
     ("occurred_at", "skew"),
     [
@@ -223,6 +224,7 @@ async def test_nothing_is_saved_if_the_caller_rolls_back(
 )
 async def test_large_skew_is_logged_but_accepted(
     db_session: AsyncSession,
+    camera_id: uuid.UUID,
     caplog: pytest.LogCaptureFixture,
     occurred_at: str,
     skew: str,
@@ -231,6 +233,12 @@ async def test_large_skew_is_logged_but_accepted(
         outcome = await ingest(db_session, encode(event(occurred_at=occurred_at)))
 
     assert outcome.status is IngestStatus.ACCEPTED
+    # BE-FR-29: recorded too, with the camera, the event and both times.
+    record = (await db_session.scalars(select(ClockSkewRecord))).one()
+    assert (record.camera_id, record.event_id) == (camera_id, uuid.UUID(EVENT_ID))
+    assert record.occurred_at == datetime.fromisoformat(occurred_at)
+    assert record.received_at == RECEIVED_AT
+    assert record.skew_seconds == float(skew.removesuffix("s"))
     (message,) = caplog.messages
     # §6.6: camera, event, both times and the skew.
     assert message == (
@@ -250,6 +258,43 @@ async def test_skew_at_the_limit_is_not_logged(
     with caplog.at_level(logging.WARNING, logger="app.services.ingest"):
         await ingest(db_session, encode(event(occurred_at=occurred_at)))
     assert caplog.messages == []
+    assert await count(db_session, ClockSkewRecord) == 0
+
+
+SKEWED = "2026-10-25T09:13:04Z"  # a minute behind
+
+
+@pytest.mark.usefixtures("camera_id")
+async def test_a_skewed_duplicate_is_recorded_once(db_session: AsyncSession) -> None:
+    raw = encode(event(occurred_at=SKEWED))
+    await ingest(db_session, raw)
+
+    assert (await ingest(db_session, raw)).status is IngestStatus.DUPLICATE
+    assert await count(db_session, ClockSkewRecord) == 1
+
+
+@pytest.mark.usefixtures("camera_id")
+async def test_a_rolled_back_event_leaves_no_record(db_session: AsyncSession) -> None:
+    # Saved with the event or not at all; the broker sends it again.
+    await db_session.commit()  # keeps the camera
+    raw = encode(event(occurred_at=SKEWED))
+    await ingest(db_session, raw)
+    await db_session.rollback()
+
+    assert await count(db_session, ClockSkewRecord) == 0
+    await ingest(db_session, raw)
+    assert await count(db_session, ClockSkewRecord) == 1
+
+
+@pytest.mark.usefixtures("camera_id")
+async def test_a_rejected_skewed_event_leaves_no_record(
+    db_session: AsyncSession,
+) -> None:
+    # Its dead letter is enough.
+    await ingest(db_session, encode(event(occurred_at=SKEWED, incident_type="x")))
+
+    assert await count(db_session, DeadLetter) == 1
+    assert await count(db_session, ClockSkewRecord) == 0
 
 
 # V16

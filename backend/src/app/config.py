@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, PositiveInt, SecretStr, model_validator
+from pydantic import Field, HttpUrl, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -24,51 +24,160 @@ class Settings(BaseSettings):
     clip_pre_roll_seconds: int = Field(default=5, ge=0)
     clip_post_roll_seconds: int = Field(default=5, ge=0)
     clock_skew_warn_seconds: int = Field(default=2, ge=0)
+    # V9: an event further in the future than this is rejected; smaller skew
+    # is only a warning (V10). Proposed value, the SRS sets none.
+    event_max_future_seconds: PositiveInt = 60
     signed_link_ttl_seconds: PositiveInt = 60
+    # An ML node with no heartbeat for longer than this is lost (SRS §15 F1).
+    # ML sends one every 5 s; at least two of them may be missed before
+    # analytics shows as lost, since QoS 0 heartbeats can be dropped.
+    ml_heartbeat_timeout_seconds: int = Field(default=15, ge=10)
 
     # Identification
     ident_top_k: PositiveInt = 5
     ident_match_threshold: float | None = Field(default=None, ge=0, le=1)
     ident_margin: float | None = Field(default=None, ge=0, le=1)
+    # Length of a face embedding (InsightFace: 512 assumed, to be confirmed
+    # by the ML team).
+    embedding_dim: PositiveInt = 512
 
     # Event processing
     event_ack_mode: Literal["after_commit"] = "after_commit"
 
-    # Database connection
+    # Database connection. DB_USER is the limited app login (member of the
+    # app_runtime role); it must not own the schema (BE-FR-75).
     db_host: str
     db_port: int = Field(ge=1, le=65535)
     db_user: str
     db_name: str
     db_password: SecretStr
+    # Schema owner, used only by Alembic (migrations/env.py). Optional: the
+    # running app does not need, and should not get, the owner password.
+    db_migration_user: str | None = None
+    db_migration_password: SecretStr | None = None
 
     # MQTT connection
     mqtt_host: str
     mqtt_port: int = Field(ge=1, le=65535)
     mqtt_username: str
     mqtt_password: SecretStr
+    # Fixed, so the broker keeps this subscriber's persistent session (and
+    # its messages) while the event worker is down. Only one worker may use it:
+    # a second connection with the same id disconnects the first.
+    mqtt_client_id: str = Field(default="be-events", min_length=1)
+
+    # Login sessions (SRS §14.1). Proposed values: one shift, and a short
+    # lock after repeated failed logins.
+    session_ttl_seconds: PositiveInt = 8 * 60 * 60
+    login_max_failures: PositiveInt = 5
+    login_lock_seconds: PositiveInt = 15 * 60
 
     # Independent signing secrets (SRS §14.4): long enough for HMAC-SHA256
     # and never the same, so a clip link can't pass as a session token.
     session_signing_key: SecretStr = Field(min_length=32)
     clip_link_signing_key: SecretStr = Field(min_length=32)
+    # The ML service's login for its read endpoint (SRS §8.3, SVC-ML): not a
+    # user, so not a session; one shared secret, sent as a Bearer token.
+    ml_service_token: SecretStr = Field(min_length=32)
+
+    # Landing payments through Stripe Checkout (landing/BILLING.md). Both
+    # optional: without them the billing endpoints answer 503 and the rest of
+    # the system works. A restricted key (rk_...) with write access to
+    # Checkout Sessions is enough; a secret key (sk_...) also works.
+    stripe_secret_key: SecretStr | None = None
+    # whsec_... of the webhook endpoint (or of `stripe listen` locally).
+    stripe_webhook_secret: SecretStr | None = None
+    # Where the buyer comes back after paying, e.g. https://crimetor.kz.
+    # Unset: the address the request came to.
+    public_base_url: HttpUrl | None = None
+
+    # The landing's AI assistant (landing/assistant.html), a DeepSeek chat.
+    # Without a key the chat endpoint answers 503.
+    deepseek_api_key: SecretStr | None = None
+    deepseek_base_url: HttpUrl = HttpUrl("https://api.deepseek.com")
+    deepseek_model: str = Field(default="deepseek-chat", min_length=1)
+    # The user the assistant reads the system as (cameras, incidents): a
+    # normal login, so its role and the audit apply. Unset: the assistant
+    # reads only the public health endpoints.
+    assistant_login: str | None = None
+    assistant_password: SecretStr | None = None
 
     @model_validator(mode="after")
-    def _signing_keys_differ(self) -> Self:
+    def _secrets_differ(self) -> Self:
+        # One leaked secret must not open what another one guards.
+        secrets = [
+            self.session_signing_key.get_secret_value(),
+            self.clip_link_signing_key.get_secret_value(),
+            self.ml_service_token.get_secret_value(),
+        ]
+        if len(set(secrets)) != len(secrets):
+            raise ValueError(
+                "SESSION_SIGNING_KEY, CLIP_LINK_SIGNING_KEY and ML_SERVICE_TOKEN "
+                "must differ"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _app_is_not_schema_owner(self) -> Self:
+        # An owner ignores GRANT/REVOKE, so the append-only audit would
+        # silently stop being append-only.
         if (
-            self.session_signing_key.get_secret_value()
-            == self.clip_link_signing_key.get_secret_value()
+            self.db_migration_user is not None
+            and self.db_user == self.db_migration_user
         ):
             raise ValueError(
-                "SESSION_SIGNING_KEY and CLIP_LINK_SIGNING_KEY must differ"
+                "DB_USER must differ from DB_MIGRATION_USER: the app must not "
+                "connect as the schema owner"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _assistant_login_complete(self) -> Self:
+        if (self.assistant_login is None) != (self.assistant_password is None):
+            raise ValueError(
+                "ASSISTANT_LOGIN and ASSISTANT_PASSWORD go together: set both or "
+                "neither"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _future_limit_above_warning(self) -> Self:
+        # Skew up to the warning threshold is only a warning (V10), so the
+        # rejection threshold (V9) must not be below it.
+        if self.event_max_future_seconds < self.clock_skew_warn_seconds:
+            raise ValueError(
+                "EVENT_MAX_FUTURE_SECONDS must be >= CLOCK_SKEW_WARN_SECONDS"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _clip_window_not_empty(self) -> Self:
+        # The clips table requires end_at > start_at. An empty window would
+        # make every alarm fail to save, so its event would come back forever.
+        if self.clip_pre_roll_seconds + self.clip_post_roll_seconds == 0:
+            raise ValueError(
+                "CLIP_PRE_ROLL_SECONDS + CLIP_POST_ROLL_SECONDS must be > 0"
             )
         return self
 
     @property
     def database_url(self) -> URL:
+        return self._url(self.db_user, self.db_password)
+
+    @property
+    def migration_database_url(self) -> URL:
+        if self.db_migration_user is None or self.db_migration_password is None:
+            raise RuntimeError(
+                "DB_MIGRATION_USER and DB_MIGRATION_PASSWORD are required "
+                "to run migrations"
+            )
+        return self._url(self.db_migration_user, self.db_migration_password)
+
+    def _url(self, user: str, password: SecretStr) -> URL:
         return URL.create(
             drivername="postgresql+asyncpg",
-            username=self.db_user,
-            password=self.db_password.get_secret_value(),
+            username=user,
+            password=password.get_secret_value(),
             host=self.db_host,
             port=self.db_port,
             database=self.db_name,

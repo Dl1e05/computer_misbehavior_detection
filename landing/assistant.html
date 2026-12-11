@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b10">
+  <meta name="description" content="ИИ-помощник Crimetor: навигация по сайту, тарифы и пошаговый показ оплаты.">
+  <title>ИИ-помощник Crimetor</title>
+  <link rel="stylesheet" href="./site.css">
+  <link rel="stylesheet" href="./transitions.css">
+  <link rel="stylesheet" href="./assistant-widget.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="./index.html" aria-label="Crimetor, к демонстрации">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        <span>CRIMETOR</span>
+        <span class="brand-note">ПОМОЩНИК</span>
+      </a>
+      <nav class="site-nav" aria-label="Главная навигация">
+        <a href="./index.html">Демо</a>
+        <a href="./pricing.html">Тарифы</a>
+        <a class="login-link" href="/app/">Войти</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell assistant-page">
+    <section class="page-hero" aria-labelledby="page-title">
+      <h1 class="page-title" id="page-title">ИИ-помощник</h1>
+      <p class="page-lede">Спросите о демо, тарифах или оплате. Помощник может сам открыть нужную страницу и показать, что нажать.</p>
+    </section>
+
+    <section class="chat-card" aria-label="Чат с ИИ-помощником">
+      <p class="chat-intro">Работает на DeepSeek. Вопросы отправляются на сервер сайта и в DeepSeek, не пишите в чат пароли и данные карт. Тот же помощник доступен кнопкой «ИИ» на других страницах. <button class="chat-clear" id="chat-clear" type="button">Очистить чат</button></p>
+      <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-relevant="additions text"></div>
+      <div class="chat-chips" id="chat-chips"></div>
+      <form class="chat-form" id="chat-form">
+        <label class="visually-hidden" for="chat-question">Ваш вопрос</label>
+        <input id="chat-question" type="text" maxlength="1000" autocomplete="off" placeholder="Напишите вопрос" required>
+        <button type="submit">Отправить</button>
+      </form>
+      <p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <footer class="footer-line"><span>CRIMETOR / DEMO</span><span>ИИ-помощник на DeepSeek</span></footer>
+
+  <script defer src="./assistant-widget.js"></script>
+</body>
+</html>

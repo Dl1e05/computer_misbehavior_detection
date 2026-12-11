@@ -17,6 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, EntityMixin
 from app.domain.incident import (
     SEVERITY_BY_TYPE,
+    TERMINAL_STATUSES,
     ClipRecordState,
     ClipState,
     IncidentStatus,
@@ -35,8 +36,21 @@ _SEVERITY_PAIRS = ", ".join(
     for incident_type, severity in SEVERITY_BY_TYPE.items()
 )
 
+# [x1, y1, x2, y2] as fractions of the frame; arrays are 1-indexed. array_position
+# is needed: "0 <= ALL" with a NULL element is NULL, and a NULL CHECK passes.
+_BBOX_NORMALIZED = (
+    "bbox IS NULL OR (array_position(bbox, NULL) IS NULL "
+    "AND 0 <= ALL (bbox) AND 1 >= ALL (bbox) "
+    "AND bbox[1] <= bbox[3] AND bbox[2] <= bbox[4])"
+)
+
 # Built from the enum, so the partial indexes cannot silently match nothing.
 _TIMER_PENDING = f"state = '{TimerState.PENDING.value}'"
+
+# Sorted, so the text (and the migration) does not change between runs.
+_INCIDENT_OPEN = "status NOT IN ({})".format(
+    ", ".join(f"'{status.value}'" for status in sorted(TERMINAL_STATUSES))
+)
 
 
 class Incident(EntityMixin, Base):
@@ -62,6 +76,22 @@ class Incident(EntityMixin, Base):
             "OR zone_id IS NOT NULL",
             name="zone_intrusion_requires_zone",
         ),
+        CheckConstraint("cardinality(bbox) = 4", name="bbox_has_4_values"),
+        CheckConstraint(_BBOX_NORMALIZED, name="bbox_normalized"),
+        CheckConstraint(
+            "confidence >= 0 AND confidence <= 1", name="confidence_in_range"
+        ),
+        # One open fight per camera and episode: a suspicion and its
+        # confirmation find the same incident, and two copies of one event
+        # that arrive together cannot both create one. After a fight ends,
+        # the same episode_id may start a new incident. NULLs never clash.
+        Index(
+            "uq_incidents_open_episode",
+            "camera_id",
+            "episode_id",
+            unique=True,
+            postgresql_where=text(_INCIDENT_OPEN),
+        ),
     )
 
     incident_type: Mapped[IncidentType]
@@ -71,7 +101,21 @@ class Incident(EntityMixin, Base):
     zone_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("zones.id"), index=True
     )
+    # Version of the zone ML used; the zone may have been edited since.
+    zone_version: Mapped[int | None]
+    # Detection pipeline version. On the incident too, because a fire has no
+    # participants.
+    model_version: Mapped[str]
+    # Confidence of the whole event; not an identity score.
+    confidence: Mapped[float | None]
+    # Where the fire is; other types have boxes on their participants.
+    bbox: Mapped[list[float] | None] = mapped_column(ARRAY(Float))
+    # Measures taken, written at closing (T8, SRS §5.7).
     measures: Mapped[str | None]
+    # The operator's words with a decision: the note on confirming (T6) or
+    # the reason for a false alarm (T7). Free text, so kept here and not in
+    # the audit's reason column, which holds codes and no personal data.
+    decision_note: Mapped[str | None]
     clip_state: Mapped[ClipState] = mapped_column(
         server_default=ClipState.PENDING.value
     )
@@ -89,29 +133,38 @@ class Incident(EntityMixin, Base):
     rejected_at: Mapped[datetime | None]
     closed_at: Mapped[datetime | None]
 
+    # Fights only: links a suspicion to its confirmation (from ML).
+    episode_id: Mapped[str | None]
+
 
 class Participant(EntityMixin, Base):
     """A person ML tracked in an incident; repeat events update the same row."""
 
     __tablename__ = "participants"
     __table_args__ = (
-        # One row per tracked person per incident. Also serves as the index
-        # for incident_id, since it is the first column.
-        UniqueConstraint("incident_id", "track_id"),
+        # One row per tracked person per incident (so per camera); track ids
+        # start again in each run of ML. Also serves as the index for
+        # incident_id, since it is the first column.
+        UniqueConstraint("incident_id", "run_id", "track_id"),
         CheckConstraint(
             "confidence >= 0 AND confidence <= 1", name="confidence_in_range"
         ),
         CheckConstraint("cardinality(bbox) = 4", name="bbox_has_4_values"),
+        CheckConstraint(_BBOX_NORMALIZED, name="bbox_normalized"),
+        CheckConstraint("track_id >= 0", name="track_id_not_negative"),
     )
 
     # A participant means nothing without its incident.
     incident_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("incidents.id", ondelete="CASCADE")
     )
-    # Tracker id from ML, unique only within one incident.
-    track_id: Mapped[str]
+    # The run of the ML process that gave the track id.
+    run_id: Mapped[str]
+    # Tracker id from ML, unique per camera and run. BigInteger: the contract
+    # allows any 64-bit number.
+    track_id: Mapped[int] = mapped_column(BigInteger)
     confidence: Mapped[float]
-    # [x1, y1, x2, y2] in image pixels, floats; optional (SRS §7.3).
+    # [x1, y1, x2, y2] as fractions of the frame (0..1); optional (SRS §7.3).
     bbox: Mapped[list[float] | None] = mapped_column(ARRAY(Float))
     # Link to the stored snapshot, not the image itself.
     snapshot_ref: Mapped[str | None]

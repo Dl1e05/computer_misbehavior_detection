@@ -1,11 +1,20 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.errors import install_error_handlers
+from app.api.request_id import install_request_id
 from app.api.v1 import main_router
 from app.config import get_settings
-from app.db.session import build_engine, create_session_factory
+from app.db.session import (
+    build_engine,
+    check_app_role_is_limited,
+    create_session_factory,
+)
+from app.realtime.hub import Hub
+from app.realtime.listener import Listener, listen_dsn
 
 
 def create_app() -> FastAPI:
@@ -15,14 +24,28 @@ def create_app() -> FastAPI:
         # DB engine once at startup and closes it at shutdown.
         settings = get_settings()
         engine = build_engine(settings)
-        app.state.engine = engine
-        app.state.session_factory = create_session_factory(engine)
+        listening: asyncio.Task[None] | None = None
         try:
+            await check_app_role_is_limited(engine)
+            sessions = create_session_factory(engine)
+            app.state.engine = engine
+            app.state.session_factory = sessions
+            # Realtime (SRS §9): each API process listens for committed
+            # changes and pushes them to its own connected clients.
+            app.state.hub = Hub()
+            app.state.listener = Listener(app.state.hub, listen_dsn(settings), sessions)
+            listening = asyncio.create_task(app.state.listener.run())
             yield
         finally:
+            if listening is not None:
+                listening.cancel()
+                # Whatever the task ended with, the engine is still closed.
+                await asyncio.gather(listening, return_exceptions=True)
             await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)
+    install_error_handlers(app)
+    install_request_id(app)
     app.include_router(main_router)
 
     return app

@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -7,22 +8,27 @@ from app.config import Settings
 
 LONG_KEY_A = "a" * 32
 LONG_KEY_B = "b" * 32
+LONG_KEY_C = "c" * 32
 
 
-def make_settings(session_key: str, clip_key: str) -> Settings:
-    return Settings(
-        db_host="localhost",
-        db_port=5432,
-        db_user="app",
-        db_name="testdb",
-        db_password="test",
-        mqtt_host="localhost",
-        mqtt_port=1883,
-        mqtt_username="test",
-        mqtt_password="test",
-        session_signing_key=session_key,
-        clip_link_signing_key=clip_key,
-    )
+def make_settings(
+    session_key: str = LONG_KEY_A, clip_key: str = LONG_KEY_B, **overrides: Any
+) -> Settings:
+    values: dict[str, Any] = {
+        "db_host": "localhost",
+        "db_port": 5432,
+        "db_user": "app",
+        "db_name": "testdb",
+        "db_password": "test",
+        "mqtt_host": "localhost",
+        "mqtt_port": 1883,
+        "mqtt_username": "test",
+        "mqtt_password": "test",
+        "session_signing_key": session_key,
+        "clip_link_signing_key": clip_key,
+        "ml_service_token": LONG_KEY_C,
+    }
+    return Settings(**(values | overrides))
 
 
 def test_valid_signing_keys_are_accepted() -> None:
@@ -43,6 +49,20 @@ def test_signing_keys_must_differ() -> None:
         make_settings(LONG_KEY_A, LONG_KEY_A)
 
 
+@pytest.mark.parametrize("same_as", [LONG_KEY_A, LONG_KEY_B])
+def test_ml_token_must_differ_from_the_signing_keys(same_as: str) -> None:
+    with pytest.raises(ValidationError, match="must differ"):
+        make_settings(ml_service_token=same_as)
+
+
+def test_short_ml_token_is_rejected_without_echoing_it() -> None:
+    with pytest.raises(ValidationError) as error:
+        make_settings(ml_service_token="short-token")
+
+    assert "ml_service_token" in str(error.value)
+    assert "short-token" not in str(error.value)
+
+
 def test_shell_leftovers_are_removed_from_environment() -> None:
     # The autouse fixture deletes every Settings variable that tests do not
     # set explicitly, so values exported in the developer's shell (e.g. after
@@ -53,3 +73,69 @@ def test_shell_leftovers_are_removed_from_environment() -> None:
         if not field.is_required() and name.upper() in os.environ
     ]
     assert leftovers == []
+
+
+def test_app_user_must_not_be_the_schema_owner() -> None:
+    # An owner ignores GRANT/REVOKE, so the audit would not be append-only.
+    with pytest.raises(ValidationError, match="must not connect as the schema owner"):
+        make_settings(
+            db_user="owner",
+            db_migration_user="owner",
+            db_migration_password="test",
+        )
+
+
+def test_future_limit_must_not_be_below_skew_warning() -> None:
+    # Skew up to the warning is only a warning (V10); rejecting it (V9)
+    # would contradict that.
+    with pytest.raises(ValidationError, match="EVENT_MAX_FUTURE_SECONDS"):
+        make_settings(clock_skew_warn_seconds=120, event_max_future_seconds=60)
+
+
+def test_clip_window_must_not_be_empty() -> None:
+    # The clips table refuses an empty window, so no alarm could be saved.
+    with pytest.raises(ValidationError, match="CLIP_PRE_ROLL_SECONDS"):
+        make_settings(clip_pre_roll_seconds=0, clip_post_roll_seconds=0)
+
+
+@pytest.mark.parametrize(("pre", "post"), [(0, 5), (5, 0)])
+def test_clip_window_may_be_one_sided(pre: int, post: int) -> None:
+    settings = make_settings(clip_pre_roll_seconds=pre, clip_post_roll_seconds=post)
+    assert settings.clip_pre_roll_seconds == pre
+    assert settings.clip_post_roll_seconds == post
+
+
+def test_ml_heartbeat_timeout_defaults_to_three_heartbeats() -> None:
+    # ML sends one every 5 s and calls a node lost after 15 s.
+    assert make_settings().ml_heartbeat_timeout_seconds == 15
+
+
+@pytest.mark.parametrize("seconds", [10, 60])
+def test_ml_heartbeat_timeout_can_be_set(seconds: int) -> None:
+    assert (
+        make_settings(ml_heartbeat_timeout_seconds=seconds).ml_heartbeat_timeout_seconds
+        == seconds
+    )
+
+
+@pytest.mark.parametrize("seconds", [0, 5, 9])
+def test_ml_heartbeat_timeout_allows_a_missed_heartbeat(seconds: int) -> None:
+    # Shorter would show analytics lost after one dropped QoS 0 heartbeat.
+    with pytest.raises(ValidationError, match="ml_heartbeat_timeout_seconds"):
+        make_settings(ml_heartbeat_timeout_seconds=seconds)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"assistant_login": "assistant"}, {"assistant_password": "secret-password"}],
+)
+def test_assistant_login_needs_both_parts(overrides: dict[str, str]) -> None:
+    with pytest.raises(ValidationError, match="ASSISTANT_LOGIN and ASSISTANT_PASSWORD"):
+        make_settings(**overrides)
+
+
+def test_assistant_login_with_both_parts_is_accepted() -> None:
+    settings = make_settings(
+        assistant_login="assistant", assistant_password="secret-password"
+    )
+    assert settings.assistant_login == "assistant"

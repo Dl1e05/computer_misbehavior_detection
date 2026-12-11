@@ -7,6 +7,8 @@ import { subscribeSession } from './session'
 
 export const router = createRouter({
   routeTree,
+  // Vite's base without the trailing slash: the app lives under /app/
+  basepath: import.meta.env.BASE_URL.replace(/\/$/, ''),
   context: { queryClient },
   defaultPreload: 'intent',
   defaultNotFoundComponent: NotFoundPage,

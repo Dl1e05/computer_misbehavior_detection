@@ -49,6 +49,24 @@ API часть проекта computermisbehaviordetection.
    Запустить таймеры (T4 через 10 с, эскалация через 30 с; достаточно одного экземпляра): `uv run python -m app.workers.timers`
 8. Отправить тестовое событие, как это делает ML (симулятор, только для разработки): `uv run python -m app.dev.publish_event fall`. Все варианты: `uv run python -m app.dev.publish_event --help`. Камера `cam-01` должна существовать в базе, иначе событие уйдёт в dead letters (`UNKNOWN_CAMERA`).
 
+## Docker-образ
+
+`Dockerfile` собирает один образ для всех процессов бэкенда; процесс выбирается командой:
+
+| Команда | Процесс |
+| --- | --- |
+| (по умолчанию) | API, uvicorn на порту 8000 |
+| `python -m app.workers.events` | обработчик событий ML (только один экземпляр) |
+| `python -m app.workers.timers` | таймеры и потерянные ML-узлы |
+| `alembic upgrade head` | миграции (нужны `DB_MIGRATION_USER` и `DB_MIGRATION_PASSWORD`) |
+| `python -m app.dev.create_user --login ... --role ...` | пользователь (запускать с `-it`, пароль спрашивается) |
+
+```bash
+docker build -t crimetor-backend .
+```
+
+Настройки приходят только из переменных окружения: `.env`, тесты и файлы Mosquitto и PostgreSQL в образ не попадают (`.dockerignore`). Внутри контейнера `DB_HOST` и `MQTT_HOST` - имена сервисов Compose, а `DB_PORT` и `MQTT_PORT` - их внутренние порты (5432, 1883). API запускается с `--proxy-headers`: адрес посетителя (лимит ИИ-помощника) берется из `X-Forwarded-For` шлюза, если адрес шлюза есть в `FORWARDED_ALLOW_IPS` (по умолчанию доверяется только `127.0.0.1`). Процессы работают от пользователя без прав root и корректно завершаются по `docker stop`.
+
 ## Проверки
 
 ### Pre-commit (при каждом коммите)

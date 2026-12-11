@@ -1,0 +1,19 @@
+# Only what the image needs: pyproject.toml, uv.lock, README.md, src,
+# alembic.ini, migrations. Secrets above all must never enter it.
+.env
+.env.*
+mosquitto/
+postgres/
+BE_SRS.md
+
+.venv
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+tests/
+compose*.yaml
+Dockerfile
+.dockerignore
+.git

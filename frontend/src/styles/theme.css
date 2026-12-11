@@ -1,0 +1,59 @@
+@theme {
+  --color-*: initial;
+
+  --color-bg: #090b10;
+  --color-panel: #0c0f14;
+  --color-card: #11151c;
+  --color-raised: #171c22;
+  --color-video: #0b1118;
+  --color-overlay: rgba(9, 11, 16, 0.84);
+
+  --color-ink: #f0eee9;
+  --color-ink-soft: #d9ded3;
+  --color-nav: #b7bbc1;
+  --color-secondary: #a3a8af;
+  --color-muted: #8f959c;
+
+  --color-line: rgba(239, 238, 232, 0.15);
+  --color-line-faint: rgba(239, 238, 232, 0.1);
+  --color-field: #454a52;
+
+  --color-accent: #ef5148;
+  --color-accent-soft: #ff8a77;
+  --color-accent-tint: rgba(239, 81, 72, 0.11);
+  --color-accent-line: rgba(239, 81, 72, 0.55);
+
+  --color-amber: #f2a33a;
+  --color-amber-tint: rgba(242, 163, 58, 0.12);
+  --color-amber-line: rgba(242, 163, 58, 0.5);
+
+  --color-blue: #6fa8ff;
+  --color-blue-tint: rgba(111, 168, 255, 0.12);
+  --color-blue-line: rgba(111, 168, 255, 0.5);
+
+  --color-green: #5fbf8f;
+  --color-violet: #b48cf0;
+  --color-teal: #4fc1b0;
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, serif;
+
+  /* Square corners everywhere: only the counter pill and status dots are rounded */
+  --radius-*: initial;
+  --radius-pill: 8px;
+  --radius-dot: 50%;
+
+  --shadow-glow: 0 0 14px rgba(239, 81, 72, 0.8);
+
+  --animate-live-pulse: live-pulse 1.8s ease-in-out infinite;
+
+  @keyframes live-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+}

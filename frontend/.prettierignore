@@ -1,0 +1,5 @@
+node_modules
+dist
+package-lock.json
+src/routeTree.gen.ts
+src/shared/api/schema.gen.ts

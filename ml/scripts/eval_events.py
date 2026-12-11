@@ -90,18 +90,21 @@ def run_videos(rows, rules: dict, args, app) -> tuple[dict, dict, dict]:
     return events, last_t, status
 
 
-def evaluate(rows, ivs, events, task, args, multi: bool = False) -> dict:
+def evaluate(rows, ivs, events, task, args, multi: bool = False, inc: str | None = None) -> dict:
+    """task — имя правила (для подписи); inc — его incident_type: по нему разметка и события
+    (fall_model даёт события fall и сверяется с разметкой fall)."""
+    inc = inc or task
     by_vid = defaultdict(list)
     for iv in ivs:
-        if iv.type == task:
+        if iv.type == inc:
             by_vid[iv.video_id].append(iv)
     out = {}
-    for level in LEVELS.get(task, ["detection"]):
+    for level in LEVELS.get(inc, ["detection"]):
         results = []
         for r in rows:
             dur = r.duration_s + args.hold_s
             intervals = [(iv.start_s, dur if iv.to_end else iv.end_s) for iv in by_vid.get(r.video_id, [])]
-            ts = [t for inc, et, t, _ in events.get(r.video_id, []) if inc == task and et == level]
+            ts = [t for i, et, t, _ in events.get(r.video_id, []) if i == inc and et == level]
             results.append(match_video(r.video_id, dur, intervals, ts, args.before_s, args.after_s))
         tags = sorted({t for r in rows for t in r.tags.split(";") if t})
         by_tag = {}
@@ -159,6 +162,32 @@ def to_md(report: dict) -> str:
     return "\n".join(lines)
 
 
+def rescore(args, rows, ivs) -> None:
+    """Метрики заново по событиям уже сделанного прогона: тот же .events.csv, те же правила из .json."""
+    from vision.rules import RULES
+    out_dir = ROOT / "reports" / "eval"
+    report = json.loads((out_dir / f"{args.rescore}.json").read_text(encoding="utf-8"))
+    if report["videos"] != len(rows):
+        raise SystemExit(f"в отчёте {report['videos']} роликов, сейчас выбрано {len(rows)} — другой --videos?")
+    c = report["config"]
+    args.hold_s, args.before_s, args.after_s = c["hold_s"], c["before_s"], c["after_s"]
+    events: dict[str, list] = defaultdict(list)
+    with (out_dir / f"{args.rescore}.events.csv").open(encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            inc, _, et = r["event_type"].partition("/")
+            events[r["video_id"]].append((inc, et, float(r["t_s"]), float(r["confidence"])))
+    names = list(report["config"]["rule_params"])
+    report["levels"] = {k: v for n in names
+                        for k, v in evaluate(rows, ivs, events, n, args, len(names) > 1 or n != args.task,
+                                             RULES[n].incident_type).items()}
+    report["rescored"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+    (out_dir / f"{args.rescore}.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    md = to_md(report)
+    (out_dir / f"{args.rescore}.md").write_text(md, encoding="utf-8")
+    print(md)
+    print(f"-> {out_dir / args.rescore}.md  (пересчёт по сохранённым событиям, прогона не было)")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--task", required=True, choices=sorted(LEVELS))
@@ -178,6 +207,8 @@ def main() -> None:
     p.add_argument("--videos", help="файл со списком video_id: брать только их (напр. data/splits/fire_rwf_measure_v2.txt)")
     p.add_argument("--fire-weights", help="веса огня вместо app.yaml (кандидат), конфиг не трогаем")
     p.add_argument("--fire-version", help="версия модели огня для отчёта; обязательна с --fire-weights")
+    p.add_argument("--rescore", help="имя отчёта (без расширения): пересчитать метрики из его .events.csv, "
+                                     "без прогона и без записи в test_runs.csv (исправление подсчёта)")
     args = p.parse_args()
     if bool(args.fire_weights) != bool(args.fire_version):
         p.error("--fire-weights и --fire-version задаются вместе")
@@ -200,6 +231,9 @@ def main() -> None:
     if not rows:
         p.error(f"нет роликов {args.task}/{args.split}")
     ivs = read_intervals(ROOT / "data/annotations/events.csv") + read_intervals(ROOT / "data/annotations/manual.csv")
+    if args.rescore:
+        rescore(args, rows, ivs)
+        return
     if args.split == "test":
         print("ВНИМАНИЕ: test — смотрим один раз, после выбора порогов на dev. Запуск записан в "
               "reports/eval/test_runs.csv", flush=True)
@@ -232,7 +266,8 @@ def main() -> None:
                    "model_version": "; ".join(ModelVersions(app.get("versions", {})).for_incident(
                        n, set(RULES[n].requires)) for n in names)},
         "levels": {k: v for n in names
-                   for k, v in evaluate(rows, ivs, events, n, args, len(names) > 1 or n != args.task).items()},
+                   for k, v in evaluate(rows, ivs, events, n, args, len(names) > 1 or n != args.task,
+                                        RULES[n].incident_type).items()},
     }
     out_dir = ROOT / "reports" / "eval"
     out_dir.mkdir(parents=True, exist_ok=True)

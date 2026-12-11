@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script defer src="./scene3d.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -157,7 +158,15 @@
       content: "";
       pointer-events: none;
     }
-    .classroom-art { display: block; width: 100%; height: 100%; }
+    .classroom-art { display: block; width: 100%; height: 100%; transition: opacity .6s ease; }
+    /* The 3D scene (scene3d.js) covers the SVG once it renders; the SVG stays
+       underneath for screen readers and as the fallback without WebGL. */
+    .scene-3d { position: absolute; inset: 0; pointer-events: none; }
+    .scene-3d-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; }
+    .visual-stage.is-3d .scene-3d-canvas { opacity: 1; }
+    .visual-stage.is-3d .classroom-art { opacity: 0; }
+    /* The 3D story opens outside the building, the SVG one on the camera. */
+    html:not(.scene-3d-ready) .copy-3d, .scene-3d-ready .copy-2d { display: none !important; }
     .phone-overlay {
       --phone-offset: 420px;
       position: absolute;
@@ -628,13 +637,17 @@
               </g>
             </defs>
           </svg>
+          <div class="scene-3d" data-crimetor-scene3d aria-hidden="true"></div>
         </div>
 
         <div class="chapter-panel" aria-live="off">
           <article class="chapter-card is-active" data-chapter="0">
-            <div class="chapter-kicker">01 / Наблюдение</div>
-            <h1>Сначала - только камера.</h1>
-            <p>Прокрутите, чтобы отдалить план и увидеть, что происходит в аудитории.</p>
+            <div class="chapter-kicker copy-2d">01 / Наблюдение</div>
+            <h1 class="copy-2d">Сначала - только камера.</h1>
+            <p class="copy-2d">Прокрутите, чтобы отдалить план и увидеть, что происходит в аудитории.</p>
+            <div class="chapter-kicker copy-3d">01 / Кампус</div>
+            <h1 class="copy-3d">Ночь. Корпус пуст.</h1>
+            <p class="copy-3d">Прокрутите: камера влетит в окно аудитории 204 и покажет, что там происходит.</p>
           </article>
           <article class="chapter-card" data-chapter="1" aria-hidden="true">
             <div class="chapter-kicker">02 / Контекст</div>
@@ -887,6 +900,7 @@
         chapterNumber.textContent = String(active + 1).padStart(2, "0");
         fill.style.width = `${(p * 100).toFixed(1)}%`;
         progressTrack.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+        window.CrimetorScene3D?.setState({ progress: p, scenario: state.scenario, compact: mobileViewport.matches });
       }
 
       document.querySelectorAll("[data-scenario-option]").forEach((button) => {

@@ -1,0 +1,83 @@
+# ${API_UPSTREAM}, ${MEDIA_UPSTREAM} and ${RESOLVER} are filled in at start
+# (nginx image templates, NGINX_ENVSUBST_FILTER); every other $ is nginx's.
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Relative Location headers: the published port is not 8080.
+    absolute_redirect off;
+    server_tokens off;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    resolver ${RESOLVER} valid=10s ipv6=off;
+    # In variables, so nginx resolves them per request (see resolver).
+    set $api_upstream ${API_UPSTREAM};
+    set $media_upstream ${MEDIA_UPSTREAM};
+
+    # This gateway is the edge: the visitor's address is the connection's,
+    # never one a client wrote into X-Forwarded-For (it would dodge the
+    # assistant's per-address limit). The API trusts only this header.
+    # All headers live here: a location with any proxy_set_header of its
+    # own would inherit none of these.
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # WebSocket upgrade where asked for (realtime, MediaMTX), else close.
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+
+    # Backend API. A variable in proxy_pass sends the request URI as it came.
+    location = /api/v1/realtime {
+        proxy_pass $api_upstream;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+
+    location /api/ {
+        proxy_pass $api_upstream;
+        # The assistant waits for the model (up to 60 s per call, a few
+        # calls per question).
+        proxy_read_timeout 300s;
+    }
+
+    # MediaMTX without the /media prefix.
+    location /media/ {
+        rewrite ^/media/(.*)$ /$1 break;
+        proxy_pass $media_upstream;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+
+    # Operator UI: a single-page app built for /app/.
+    location = /app {
+        return 301 /app/;
+    }
+
+    location /app/ {
+        try_files $uri $uri/ /app/index.html;
+    }
+
+    # Built files have a content hash in their name: cache them for good.
+    location /app/assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri =404;
+    }
+
+    # Landing pages; anything else is a 404, not the app.
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

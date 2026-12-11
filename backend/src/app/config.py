@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, PositiveInt, SecretStr, model_validator
+from pydantic import Field, HttpUrl, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -79,6 +79,17 @@ class Settings(BaseSettings):
     # The ML service's login for its read endpoint (SRS §8.3, SVC-ML): not a
     # user, so not a session; one shared secret, sent as a Bearer token.
     ml_service_token: SecretStr = Field(min_length=32)
+
+    # Landing payments through Stripe Checkout (landing/BILLING.md). Both
+    # optional: without them the billing endpoints answer 503 and the rest of
+    # the system works. A restricted key (rk_...) with write access to
+    # Checkout Sessions is enough; a secret key (sk_...) also works.
+    stripe_secret_key: SecretStr | None = None
+    # whsec_... of the webhook endpoint (or of `stripe listen` locally).
+    stripe_webhook_secret: SecretStr | None = None
+    # Where the buyer comes back after paying, e.g. https://crimetor.kz.
+    # Unset: the address the request came to.
+    public_base_url: HttpUrl | None = None
 
     @model_validator(mode="after")
     def _secrets_differ(self) -> Self:

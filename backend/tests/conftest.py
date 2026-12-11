@@ -1,3 +1,7 @@
+import hashlib
+import hmac
+import json
+import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import UTC, datetime
@@ -188,3 +192,57 @@ async def incident_id(db_session: AsyncSession, camera_id: uuid.UUID) -> uuid.UU
     db_session.add(incident)
     await db_session.flush()
     return incident.id
+
+
+# Stripe webhooks (landing payments). A real signature, made the way Stripe
+# makes it, so the real verification runs, with no network.
+
+STRIPE_WEBHOOK_SECRET = "whsec_test_0123456789abcdef"
+StripeEvent = Callable[..., tuple[bytes, str]]
+
+
+@pytest.fixture
+def stripe_event() -> StripeEvent:
+    """Builds a checkout webhook: (payload, Stripe-Signature header).
+
+    The session is a paid Start/month purchase unless keyword arguments
+    replace its fields; event_type and secret change the rest.
+    """
+
+    def make(
+        event_type: str = "checkout.session.completed",
+        secret: str = STRIPE_WEBHOOK_SECRET,
+        **session: object,
+    ) -> tuple[bytes, str]:
+        checkout: dict[str, object] = {
+            "id": "cs_test_a1B2c3",
+            "object": "checkout.session",
+            "status": "complete",
+            "payment_status": "paid",
+            "amount_total": 2_990_000,
+            "currency": "kzt",
+            "customer_email": "form@example.kz",
+            "customer_details": {"email": "buyer@example.kz"},
+            "payment_intent": "pi_test_1",
+            "metadata": {
+                "plan": "start",
+                "period": "month",
+                "cameras": "3",
+                "organization": "KBTU",
+            },
+        } | session
+        payload = json.dumps(
+            {
+                "id": "evt_test_1",
+                "object": "event",
+                "type": event_type,
+                "data": {"object": checkout},
+            }
+        ).encode()
+        timestamp = int(time.time())
+        mac = hmac.new(
+            secret.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256
+        ).hexdigest()
+        return payload, f"t={timestamp},v1={mac}"
+
+    return make

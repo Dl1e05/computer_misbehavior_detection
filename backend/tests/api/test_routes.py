@@ -23,6 +23,11 @@ PUBLIC = {
     ("POST", "/api/v1/auth/login"),
     ("GET", "/api/v1/health/live"),
     ("GET", "/api/v1/health/ready"),
+    # Landing payments: the pricing page is public, and Stripe signs its
+    # webhook instead of logging in.
+    ("POST", "/api/v1/billing/checkout"),
+    ("GET", "/api/v1/billing/checkout/{checkout_id}"),
+    ("POST", "/api/v1/billing/stripe/webhook"),
 }
 # Any logged-in user, whatever the role (SRS §10 row 1).
 ANY_USER = {

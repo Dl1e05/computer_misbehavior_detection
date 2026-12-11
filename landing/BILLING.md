@@ -34,25 +34,23 @@ FreedomPay и Halyk стоит сравнить на этапе разового
 
 ## Оплата через Stripe (тестовый режим)
 
-На `landing/pricing.html` кнопка «Оплатить через Stripe» включается, только когда все поля формы заполнены. Страница отправляет тариф, период, число камер, организацию и почту на `POST /api/checkout`. `landing/server.py` (FastAPI) проверяет лимит камер, сам считает сумму в KZT и создает Stripe Checkout Session в режиме разовой оплаты (`mode=payment`). Затем браузер переходит на страницу оплаты Stripe. Данные карты вводятся только там.
+На `landing/pricing.html` кнопка «Оплатить через Stripe» включается, только когда все поля формы заполнены. Страница отправляет тариф, период, число камер, организацию и почту на `POST /api/v1/billing/checkout`. Бэкенд (`backend/src/app/api/v1/billing.py`) проверяет лимит камер, сам считает сумму в KZT по тарифу (`backend/src/app/domain/billing.py`) и создает Stripe Checkout Session в режиме разовой оплаты (`mode=payment`). Затем браузер переходит на страницу оплаты Stripe. Данные карты вводятся только там.
 
-После оплаты Stripe возвращает покупателя на `pricing.html?checkout=success&session_id=...`, и страница показывает статус через `GET /api/checkout/{session_id}`. Этот статус только информирует покупателя. Оплата считается подтвержденной после webhook `checkout.session.completed` на `POST /api/stripe/webhook`: сервер проверяет подпись Stripe, `payment_status=paid`, сумму и валюту по тарифу из metadata и записывает оплату в `landing/payments.sqlite3`. Повторная доставка того же события второй записи не создает.
+После оплаты Stripe возвращает покупателя на `pricing.html?checkout=success&session_id=...`, и страница показывает статус через `GET /api/v1/billing/checkout/{session_id}`. Этот статус только информирует покупателя. Оплата считается подтвержденной после webhook `checkout.session.completed` (или `checkout.session.async_payment_succeeded`) на `POST /api/v1/billing/stripe/webhook`: бэкенд проверяет подпись Stripe, `payment_status=paid`, сумму и валюту по тарифу из metadata и записывает оплату в таблицу `payments` основной базы PostgreSQL. Повторная доставка того же события второй записи не создает, а изменять записи об оплате приложению запрещено на уровне прав базы.
 
-Запуск из папки `landing`:
+Ключи задаются в `backend/.env` (шаблон `backend/.env.example`):
 
-```
-python -m pip install -r requirements.txt
-copy .env.example .env
-python server.py
-```
+- `STRIPE_SECRET_KEY` - лучше ограниченный ключ `rk_test_...` с правом записи Checkout Sessions, подойдет и `sk_test_...` из Stripe Dashboard;
+- `STRIPE_WEBHOOK_SECRET` - `whsec_...` эндпоинта webhook или тот, что печатает `stripe listen`;
+- `PUBLIC_BASE_URL` - адрес сайта для возврата со Stripe, например `http://localhost:8080`; пустой - адрес, на который пришел запрос.
 
-В `.env` указать `STRIPE_SECRET_KEY=sk_test_...` из Stripe Dashboard. Для webhook локально запустить `stripe listen --forward-to localhost:8000/api/stripe/webhook` и записать выданный `whsec_...` в `STRIPE_WEBHOOK_SECRET`. Сайт открывается по адресу http://localhost:8000/pricing.html. Если открыть страницу как файл, оплата не сработает. Тестовая карта: `4242 4242 4242 4242`, любой будущий срок и любой CVC.
+Без ключей эндпоинты оплаты отвечают 503, а страница предлагает скачать черновик заявки; остальная система работает. Для webhook локально запустить `stripe listen --forward-to localhost:8080/api/v1/billing/stripe/webhook`. Сайт открывается через шлюз проекта по адресу http://localhost:8080/pricing.html. Если открыть страницу как файл, оплата не сработает. Тестовая карта: `4242 4242 4242 4242`, любой будущий срок и любой CVC.
 
-Сервер отдает только файлы `.html`, `.css` и `.js` из папки `landing`, поэтому `.env`, база и код сервера наружу не попадают. Для реального приема платежей нужен аккаунт Stripe на юрлицо из поддерживаемой страны (см. выше).
+Лендинг - только статические файлы, их отдает шлюз; ключи и база остаются на бэкенде. Для реального приема платежей нужен аккаунт Stripe на юрлицо из поддерживаемой страны (см. выше).
 
 ## Расчет и скачивание черновика
 
-В `landing/pricing.html`, строки 130-134, цена за год вычисляется из месячной ставки и скидки. Эту функцию используют итог в форме и текст черновика. Та же формула продублирована в `plan_amount()` в `landing/server.py`, и сумму оплаты считает сервер.
+В `landing/pricing.html`, строки 132-136, цена за год вычисляется из месячной ставки и скидки. Эту функцию используют итог в форме и текст черновика. Та же формула есть в `price_kzt()` в `backend/src/app/domain/billing.py`, и сумму оплаты считает бэкенд.
 
 ```js
 const annualDiscount = 0.15;
@@ -62,7 +60,7 @@ const quoteAmount = () => {
 };
 ```
 
-В `landing/pricing.html`, строки 223-228, браузер формирует текстовый файл и запускает его скачивание.
+В `landing/pricing.html`, строки 244-249, браузер формирует текстовый файл и запускает его скачивание.
 
 ```js
 const url = URL.createObjectURL(new Blob(["\uFEFF", lines.join("\r\n")], { type: "text/plain;charset=utf-8" }));

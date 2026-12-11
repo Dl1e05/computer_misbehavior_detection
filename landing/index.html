@@ -281,6 +281,9 @@
     .chapter-nav a { padding: 8px 0; color: #b7bbc1; font-size: 13px; text-decoration: none; }
     .chapter-nav a:hover { color: var(--paper); }
     .page-links { display: flex; align-items: center; gap: clamp(14px, 2vw, 26px); }
+    /* The operator panel (served at /app/ by the gateway). */
+    .page-links .login-link { padding: 7px 14px; border: 1px solid var(--red); border-radius: 999px; color: var(--paper); }
+    .page-links .login-link:hover { background: var(--red); }
     .footer-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 22px; padding: 18px clamp(20px, 5vw, 76px); color: #707780; font-size: 9px; letter-spacing: .1em; }
     .footer-links { display: flex; align-items: center; gap: 18px; color: #b7bbc1; font-size: 13px; letter-spacing: normal; }
     .footer-links a { padding: 8px 0; color: inherit; text-decoration: none; }
@@ -369,6 +372,7 @@
       <nav class="page-links" aria-label="Страницы сайта">
         <a href="./pricing.html">Тарифы</a>
         <a href="./assistant.html">ИИ-помощник</a>
+        <a class="login-link" href="/app/">Войти</a>
       </nav>
     </div>
   </header>

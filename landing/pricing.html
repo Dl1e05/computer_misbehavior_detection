@@ -22,6 +22,7 @@
         <a href="./index.html">Демо</a>
         <a href="./assistant.html">ИИ-помощник</a>
         <a href="#quote-form">Заявка и оплата</a>
+        <a class="login-link" href="/app/">Войти</a>
       </nav>
     </div>
   </header>
@@ -138,6 +139,25 @@
         total.textContent = `Итого: ${money.format(quoteAmount())} ₸ ${period.value === "year" ? "за год" : "за месяц"}`;
       }
 
+      // Backend errors come as {"error": {"code", "details"}}; the texts for
+      // people are here, in Russian.
+      const fieldTitles = { plan: "тариф", period: "оплата", cameras: "количество камер", organization: "организация", email: "рабочая почта" };
+      function errorText(result, fallback) {
+        const error = result && result.error;
+        if (!error) return fallback;
+        if (error.code === "VALIDATION_ERROR") {
+          const fields = ((error.details && error.details.fields) || [])
+            .map((field) => fieldTitles[String(field).split(".").pop()])
+            .filter(Boolean);
+          return fields.length ? `Проверьте поля формы: ${[...new Set(fields)].join(", ")}.` : "Проверьте поля формы.";
+        }
+        return {
+          BILLING_NOT_CONFIGURED: "Оплата пока не настроена на сервере. Скачайте черновик заявки.",
+          PAYMENT_PROVIDER_ERROR: "Stripe сейчас не отвечает. Попробуйте позже.",
+          NOT_FOUND: "Оплата не найдена."
+        }[error.code] || fallback;
+      }
+
       function setStatus(text, tone = "") {
         status.textContent = text;
         status.dataset.tone = tone;
@@ -174,7 +194,7 @@
         event.preventDefault();
         if (paying || !form.reportValidity()) return;
         if (location.protocol === "file:") {
-          setStatus("Оплата работает только через сервер: запустите server.py в папке landing и откройте http://localhost:8000/pricing.html", "error");
+          setStatus("Оплата работает только через сервер: запустите проект (docker compose up) и откройте http://localhost:8080/pricing.html", "error");
           return;
         }
         const data = new FormData(form);
@@ -183,7 +203,7 @@
         pay.textContent = "Переходим к оплате...";
         setStatus("Создаем страницу оплаты Stripe...", "info");
         try {
-          const response = await fetch("/api/checkout", {
+          const response = await fetch("/api/v1/billing/checkout", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -196,13 +216,13 @@
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.url) {
-            throw new Error(typeof result.detail === "string" ? result.detail : "Не удалось создать оплату. Проверьте данные и попробуйте снова.");
+            throw new Error(errorText(result, "Не удалось создать оплату. Проверьте данные и попробуйте снова."));
           }
           window.location.assign(result.url);
         } catch (error) {
           paying = false;
           pay.textContent = "Оплатить через Stripe";
-          setStatus(error instanceof TypeError ? "Сервер оплаты недоступен. Проверьте, что server.py запущен." : error.message, "error");
+          setStatus(error instanceof TypeError ? "Сервер оплаты недоступен. Попробуйте позже." : error.message, "error");
           syncButtons();
         }
       });
@@ -244,9 +264,9 @@
         if (result !== "success" || !sessionId) return;
         setStatus("Проверяем статус оплаты...", "info");
         try {
-          const response = await fetch(`/api/checkout/${encodeURIComponent(sessionId)}`);
+          const response = await fetch(`/api/v1/billing/checkout/${encodeURIComponent(sessionId)}`);
           const info = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(typeof info.detail === "string" ? info.detail : "Не удалось получить статус оплаты.");
+          if (!response.ok) throw new Error(errorText(info, "Не удалось получить статус оплаты."));
           const periodText = info.period === "year" ? "за год" : "за месяц";
           if (info.payment_status === "paid") {
             setStatus(`Оплата прошла: ${info.plan}, ${periodText}, ${money.format(info.amount)} ₸. Мы свяжемся с вами для подключения.`, "ok");

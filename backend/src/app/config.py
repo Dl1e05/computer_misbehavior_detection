@@ -91,6 +91,17 @@ class Settings(BaseSettings):
     # Unset: the address the request came to.
     public_base_url: HttpUrl | None = None
 
+    # The landing's AI assistant (landing/assistant.html), a DeepSeek chat.
+    # Without a key the chat endpoint answers 503.
+    deepseek_api_key: SecretStr | None = None
+    deepseek_base_url: HttpUrl = HttpUrl("https://api.deepseek.com")
+    deepseek_model: str = Field(default="deepseek-chat", min_length=1)
+    # The user the assistant reads the system as (cameras, incidents): a
+    # normal login, so its role and the audit apply. Unset: the assistant
+    # reads only the public health endpoints.
+    assistant_login: str | None = None
+    assistant_password: SecretStr | None = None
+
     @model_validator(mode="after")
     def _secrets_differ(self) -> Self:
         # One leaked secret must not open what another one guards.
@@ -117,6 +128,15 @@ class Settings(BaseSettings):
             raise ValueError(
                 "DB_USER must differ from DB_MIGRATION_USER: the app must not "
                 "connect as the schema owner"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _assistant_login_complete(self) -> Self:
+        if (self.assistant_login is None) != (self.assistant_password is None):
+            raise ValueError(
+                "ASSISTANT_LOGIN and ASSISTANT_PASSWORD go together: set both or "
+                "neither"
             )
         return self
 

@@ -28,6 +28,8 @@ PUBLIC = {
     ("POST", "/api/v1/billing/checkout"),
     ("GET", "/api/v1/billing/checkout/{checkout_id}"),
     ("POST", "/api/v1/billing/stripe/webhook"),
+    # The landing's AI assistant, rate-limited per address.
+    ("POST", "/api/v1/assistant/chat"),
 }
 # Any logged-in user, whatever the role (SRS §10 row 1).
 ANY_USER = {

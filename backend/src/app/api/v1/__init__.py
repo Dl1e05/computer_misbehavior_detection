@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.analytics import router as analytics_router
+from app.api.v1.assistant import router as assistant_router
 from app.api.v1.audit import router as audit_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.billing import router as billing_router
@@ -24,5 +25,6 @@ main_router.include_router(audit_router)
 main_router.include_router(ml_router)
 main_router.include_router(realtime_router)
 main_router.include_router(billing_router)
+main_router.include_router(assistant_router)
 
 __all__ = ["main_router"]

@@ -123,3 +123,19 @@ def test_ml_heartbeat_timeout_allows_a_missed_heartbeat(seconds: int) -> None:
     # Shorter would show analytics lost after one dropped QoS 0 heartbeat.
     with pytest.raises(ValidationError, match="ml_heartbeat_timeout_seconds"):
         make_settings(ml_heartbeat_timeout_seconds=seconds)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"assistant_login": "assistant"}, {"assistant_password": "secret-password"}],
+)
+def test_assistant_login_needs_both_parts(overrides: dict[str, str]) -> None:
+    with pytest.raises(ValidationError, match="ASSISTANT_LOGIN and ASSISTANT_PASSWORD"):
+        make_settings(**overrides)
+
+
+def test_assistant_login_with_both_parts_is_accepted() -> None:
+    settings = make_settings(
+        assistant_login="assistant", assistant_password="secret-password"
+    )
+    assert settings.assistant_login == "assistant"

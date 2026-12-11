@@ -38,7 +38,7 @@ FreedomPay и Halyk стоит сравнить на этапе разового
 
 После оплаты Stripe возвращает покупателя на `pricing.html?checkout=success&session_id=...`, и страница показывает статус через `GET /api/v1/billing/checkout/{session_id}`. Этот статус только информирует покупателя. Оплата считается подтвержденной после webhook `checkout.session.completed` (или `checkout.session.async_payment_succeeded`) на `POST /api/v1/billing/stripe/webhook`: бэкенд проверяет подпись Stripe, `payment_status=paid`, сумму и валюту по тарифу из metadata и записывает оплату в таблицу `payments` основной базы PostgreSQL. Повторная доставка того же события второй записи не создает, а изменять записи об оплате приложению запрещено на уровне прав базы.
 
-Ключи задаются в `backend/.env` (шаблон `backend/.env.example`):
+Ключи задаются в корневом `.env` (шаблон `.env.example`, запуск `docker compose up -d --build`); при запуске бэкенда без Docker - в `backend/.env`:
 
 - `STRIPE_SECRET_KEY` - лучше ограниченный ключ `rk_test_...` с правом записи Checkout Sessions, подойдет и `sk_test_...` из Stripe Dashboard;
 - `STRIPE_WEBHOOK_SECRET` - `whsec_...` эндпоинта webhook или тот, что печатает `stripe listen`;

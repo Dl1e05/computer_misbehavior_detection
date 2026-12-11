@@ -30,7 +30,8 @@ server {
     # All headers live here: a location with any proxy_set_header of its
     # own would inherit none of these.
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    # With the port: the API builds return links (Stripe) from it.
+    proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;

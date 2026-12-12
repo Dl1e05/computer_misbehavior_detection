@@ -36,6 +36,7 @@ TIMINGS = IncidentTimings(
     clip_pre_roll=timedelta(seconds=5),
     clip_post_roll=timedelta(seconds=5),
     clock_skew_warn=timedelta(seconds=2),
+    repeat_window=timedelta(seconds=60),
 )
 BOTH = [Role.HEAD_OF_SECURITY, Role.OPERATOR]
 
@@ -127,7 +128,11 @@ async def test_confirmation_without_suspicion_is_only_an_alarm(
     await handle(db_session, camera, fight("confirmation"))
     await handle(db_session, camera, fight("confirmation"))  # a repeat
 
-    assert await sent(db_session) == [("incident.created", BOTH)]
+    # The repeat is attached: an update, never a second alarm.
+    assert await sent(db_session) == [
+        ("incident.created", BOTH),
+        ("incident.updated", BOTH),
+    ]
 
 
 # From timers

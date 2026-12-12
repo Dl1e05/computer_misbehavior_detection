@@ -37,6 +37,7 @@ TIMINGS = IncidentTimings(
     clip_pre_roll=timedelta(seconds=5),
     clip_post_roll=timedelta(seconds=5),
     clock_skew_warn=timedelta(seconds=2),
+    repeat_window=timedelta(seconds=60),
 )
 TOPIC = "videoanalytics/v1/cameras/cam-01/events"
 EVENT_ID = "5f0c2a7e-3b9d-4c1a-9e8f-2d7b6a1c0e42"

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Self
 
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import exists, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +43,7 @@ class IncidentTimings:
     clip_pre_roll: timedelta
     clip_post_roll: timedelta
     clock_skew_warn: timedelta
+    repeat_window: timedelta
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
@@ -52,6 +53,7 @@ class IncidentTimings:
             clip_pre_roll=timedelta(seconds=settings.clip_pre_roll_seconds),
             clip_post_roll=timedelta(seconds=settings.clip_post_roll_seconds),
             clock_skew_warn=timedelta(seconds=settings.clock_skew_warn_seconds),
+            repeat_window=timedelta(seconds=settings.repeat_window_seconds),
         )
 
     def is_skewed(self, occurred_at: datetime, received_at: datetime) -> bool:
@@ -68,15 +70,24 @@ async def create_from_detection(
     received_at: datetime,
     timings: IncidentTimings,
 ) -> Incident:
-    """Create a NEW incident with its participants, timer, clip and audit entry.
+    """Create a NEW incident with its participants, timer, clip and audit
+    entry, or attach the event to the open incident it repeats (BE-FR-19).
 
     Does not commit: the caller saves everything together with the processed
     event, or nothing at all.
     """
     _require_transition(None, IncidentStatus.NEW, event)
 
-    # Every detection creates an incident for now; attaching repeats (BE-FR-19)
-    # needs OQ-04 first.
+    # Held until commit: of two events of this camera and type at the same
+    # moment, the second waits here and then finds the first one's incident.
+    await _lock_repeats(session, camera.id, event)
+    repeated = await _open_repeat_target(
+        session, camera.id, event, received_at, timings
+    )
+    if repeated is not None:
+        await _attach_repeat(session, repeated, event)
+        return repeated
+
     incident = Incident(
         incident_type=event.incident_type,
         severity=severity_for(event.incident_type),
@@ -114,6 +125,83 @@ async def create_from_detection(
     await session.flush()
     await announce(session, MessageType.INCIDENT_CREATED, incident)
     return incident
+
+
+async def _lock_repeats(
+    session: AsyncSession, camera_id: uuid.UUID, event: MlEvent
+) -> None:
+    # A lock on a name, not on a row: there may be no incident to lock yet.
+    # Not the camera row either: heartbeats lock camera rows, and mixing the
+    # two orders could deadlock. Released at commit or rollback.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"repeat:{camera_id}:{event.incident_type.value}"},
+    )
+
+
+async def _open_repeat_target(
+    session: AsyncSession,
+    camera_id: uuid.UUID,
+    event: MlEvent,
+    received_at: datetime,
+    timings: IncidentTimings,
+) -> Incident | None:
+    """The open incident this detection repeats, if any (§6.2, OQ-04, OQ-05).
+
+    Same camera and same type (OQ-04), created less than the repeat window
+    before this event arrived. The window is fixed from creation (OQ-05):
+    repeats do not extend it. BE's receive time, so a wrong ML clock cannot
+    move it. Several matches: the newest.
+    """
+    statement = (
+        select(Incident)
+        .where(
+            Incident.camera_id == camera_id,
+            Incident.incident_type == event.incident_type,
+            Incident.status.not_in(TERMINAL_STATUSES),
+            Incident.created_received_at > received_at - timings.repeat_window,
+        )
+        .order_by(Incident.created_received_at.desc(), Incident.id.desc())
+        .limit(1)
+        # Lock order as everywhere: the incident first. An operator action at
+        # the same moment waits, or this waits for it.
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return await session.scalar(statement)
+
+
+async def _attach_repeat(
+    session: AsyncSession, incident: Incident, event: MlEvent
+) -> None:
+    """A repeat adds its people and is recorded (§6.2); nothing else changes.
+
+    No status change, no new alarm sound, no new escalation timer and no new
+    clip window: only the first alarm starts those.
+    """
+    await _save_participants(session, incident.id, event)
+    # A real UPDATE, so the version grows and the screens see a change.
+    incident.updated_at = func.now()
+    session.add(
+        AuditEntry(
+            actor_id=None,
+            actor_role=None,
+            action=REPEAT_ATTACHED,
+            object_type=AuditObjectType.INCIDENT,
+            object_id=str(incident.id),
+            result=AuditResult.SUCCESS,
+            access_context={
+                "event_id": str(event.event_id),
+                "trigger": Actor.ML_EVENT.value,
+                "participants": len(event.participants),
+            },
+        )
+    )
+    await session.flush()
+    await announce(session, MessageType.INCIDENT_UPDATED, incident)
+
+
+REPEAT_ATTACHED = "incident.repeat_attached"
 
 
 class InvalidTransition(Exception):
@@ -179,7 +267,9 @@ async def handle_confirmation(
         await announce(session, MessageType.INCIDENT_CREATED, fight)
         return fight
     if fight.status is not IncidentStatus.SUSPECTED:
-        # Already confirmed: a repeat. Attaching its data comes with 10d.
+        # Already confirmed: a repeat (§7.3). Fights match by episode, not by
+        # the repeat window: ML sends one confirmation per episode.
+        await _attach_repeat(session, fight, event)
         return fight
     await _confirm(session, fight, event, received_at=received_at, timings=timings)
     await announce(session, MessageType.SUSPICION_RESOLVED, fight)

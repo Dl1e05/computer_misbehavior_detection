@@ -48,6 +48,7 @@ BOX = [0.1, 0.2, 0.3, 0.4]
 # The make_camera fixture (tests/conftest.py); test modules cannot import
 # conftest types.
 MakeCamera = Callable[[str], Awaitable[Camera]]
+MakeZone = Callable[[uuid.UUID], Awaitable[Zone]]
 
 
 def event(**changes: Any) -> MlEvent:
@@ -477,6 +478,32 @@ async def test_repeated_suspicion_changes_nothing(
     assert len(await history(db_session)) == 1
 
 
+async def test_repeated_suspicion_keeps_its_people(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    first = await handle(db_session, fight("suspicion"), camera)
+    repeat = await handle(
+        db_session,
+        fight(
+            "suspicion",
+            participants=[
+                {"track_id": 17, "confidence": 0.5},
+                {"track_id": 40, "confidence": 0.6},
+            ],
+        ),
+        camera,
+        RECEIVED_AT + timedelta(seconds=5),
+    )
+
+    assert repeat.id == first.id
+    assert repeat.status is IncidentStatus.SUSPECTED
+    assert sorted(p.track_id for p in await stored(db_session, Participant)) == [
+        17,
+        40,
+    ]
+    assert len(await repeats(db_session)) == 1
+
+
 async def test_repeated_confirmation_is_attached(
     db_session: AsyncSession, camera: Camera
 ) -> None:
@@ -654,15 +681,23 @@ async def detect(
     session: AsyncSession,
     camera: Camera,
     after: timedelta = timedelta(0),
+    *,
+    zone: Zone | None = None,
     **changes: Any,
 ) -> Incident:
     """A detection arriving `after` the first one."""
+    if zone is not None:
+        changes |= {
+            "incident_type": "zone_intrusion",
+            "zone_id": str(zone.id),
+            "zone_version": zone.version,
+        }
     detection = event(event_id=str(uuid.uuid4()), **changes)
     return await create_from_detection(
         session,
         detection,
         camera=camera,
-        zone=None,
+        zone=zone,
         received_at=RECEIVED_AT + after,
         timings=TIMINGS,
     )
@@ -687,7 +722,7 @@ async def test_repeat_within_the_window_is_attached(
         23,
     ]
     (attached,) = await repeats(db_session)
-    assert (attached.object_id, attached.access_context["participants"]) == (
+    assert (attached.object_id, attached.access_context["event_participants"]) == (
         str(first.id),
         1,
     )
@@ -775,6 +810,73 @@ async def test_window_counts_from_receipt_not_the_ml_clock(
 
     assert first.occurred_at == later.occurred_at
     assert later.id != first.id
+
+
+async def test_backlog_keeps_separate_incidents(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # After an outage the ML outbox delivers falls from 09:09 and 09:14 a
+    # few milliseconds apart: two falls, two alarms.
+    first = await detect(db_session, camera, occurred_at="2026-10-25T09:09:03.217Z")
+    second = await detect(db_session, camera, timedelta(milliseconds=50))
+
+    assert second.id != first.id
+    assert await repeats(db_session) == []
+
+
+async def test_ml_clock_difference_at_the_window_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    first = await detect(db_session, camera, occurred_at="2026-10-25T09:13:03.217Z")
+    second = await detect(db_session, camera, timedelta(seconds=1))
+
+    assert second.id != first.id
+
+
+@pytest.mark.parametrize(
+    "occurred_at",
+    ["2026-10-25T09:12:03.217Z", "2026-10-25T09:13:03.217Z"],
+    ids=["much-older", "at-the-window"],
+)
+async def test_older_backlog_event_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera, occurred_at: str
+) -> None:
+    # A live fall at 09:14:03; a fall from the ML backlog, from a minute or
+    # more before, arrives just after it.
+    first = await detect(db_session, camera)
+    older = await detect(
+        db_session, camera, timedelta(seconds=1), occurred_at=occurred_at
+    )
+
+    assert older.id != first.id
+
+
+async def test_constant_ml_clock_offset_does_not_matter(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # ML's clock is a minute behind, for both events: they are 20 s apart.
+    first = await detect(db_session, camera, occurred_at="2026-10-25T09:13:03.217Z")
+    second = await detect(
+        db_session,
+        camera,
+        timedelta(seconds=20),
+        occurred_at="2026-10-25T09:13:23.217Z",
+    )
+
+    assert second.id == first.id
+
+
+async def test_zone_intrusion_in_another_zone_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera, make_zone: MakeZone
+) -> None:
+    # Another zone is another place to send someone to.
+    zone_a, zone_b = await make_zone(camera.id), await make_zone(camera.id)
+    first = await detect(db_session, camera, zone=zone_a)
+    other_zone = await detect(db_session, camera, timedelta(seconds=30), zone=zone_b)
+    same_zone = await detect(db_session, camera, timedelta(seconds=40), zone=zone_a)
+
+    assert other_zone.id != first.id
+    assert same_zone.id == first.id
 
 
 async def test_another_type_is_a_new_incident(

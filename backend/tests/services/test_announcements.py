@@ -111,11 +111,12 @@ async def test_suspicion_then_confirmation(
     db_session: AsyncSession, camera: Camera
 ) -> None:
     await handle(db_session, camera, fight("suspicion"))
-    await handle(db_session, camera, fight("suspicion"))  # a repeat: nothing
+    await handle(db_session, camera, fight("suspicion"))  # a repeat: an update
     await handle(db_session, camera, fight("confirmation"))
 
     assert await sent(db_session) == [
         ("incident.created", BOTH),
+        ("incident.updated", BOTH),
         ("suspicion.created", BOTH),
         ("suspicion.resolved", BOTH),
     ]

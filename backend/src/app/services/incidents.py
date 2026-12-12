@@ -25,6 +25,7 @@ from app.domain.incident import (
     TERMINAL_STATUSES,
     ClipState,
     IncidentStatus,
+    IncidentType,
     TimerKind,
     TimerState,
     severity_for,
@@ -82,7 +83,7 @@ async def create_from_detection(
     # moment, the second waits here and then finds the first one's incident.
     await _lock_repeats(session, camera.id, event)
     repeated = await _open_repeat_target(
-        session, camera.id, event, received_at, timings
+        session, camera.id, zone, event, received_at, timings
     )
     if repeated is not None:
         await _attach_repeat(session, repeated, event)
@@ -142,29 +143,47 @@ async def _lock_repeats(
 async def _open_repeat_target(
     session: AsyncSession,
     camera_id: uuid.UUID,
+    zone: Zone | None,
     event: MlEvent,
     received_at: datetime,
     timings: IncidentTimings,
 ) -> Incident | None:
     """The open incident this detection repeats, if any (§6.2, OQ-04, OQ-05).
 
-    Same camera and same type (OQ-04), created less than the repeat window
-    before this event arrived. The window is fixed from creation (OQ-05):
-    repeats do not extend it. BE's receive time, so a wrong ML clock cannot
-    move it. Several matches: the newest.
+    Same camera and same type (OQ-04); for a zone intrusion also the same
+    zone, since another zone is another place to send someone to. Within
+    the repeat window on both clocks:
+    - BE's receive time: created less than the window before this event
+      arrived. Fixed from creation (OQ-05): repeats do not extend it.
+    - ML's own clock: the two happened less than the window apart. After an
+      outage the ML outbox delivers a backlog all at once; two falls five
+      minutes apart must stay two incidents. Only the difference counts, so
+      a constant offset of the ML clock does not matter.
+    Several matches: the newest. Several worker clocks may differ slightly;
+    no upper bound on the receive time, as attaching is then the safer
+    outcome.
     """
+    window = timings.repeat_window
+    conditions = [
+        Incident.camera_id == camera_id,
+        Incident.incident_type == event.incident_type,
+        Incident.status.not_in(TERMINAL_STATUSES),
+        Incident.created_received_at > received_at - window,
+        Incident.occurred_at > event.occurred_at - window,
+        Incident.occurred_at < event.occurred_at + window,
+    ]
+    if event.incident_type is IncidentType.ZONE_INTRUSION and zone is not None:
+        # The parser requires a zone for every zone intrusion.
+        conditions.append(Incident.zone_id == zone.id)
     statement = (
         select(Incident)
-        .where(
-            Incident.camera_id == camera_id,
-            Incident.incident_type == event.incident_type,
-            Incident.status.not_in(TERMINAL_STATUSES),
-            Incident.created_received_at > received_at - timings.repeat_window,
-        )
+        .where(*conditions)
         .order_by(Incident.created_received_at.desc(), Incident.id.desc())
+        # Postgres locks the rows before applying the LIMIT: a newest match
+        # closed while this waits for its lock is skipped and the next one
+        # is locked (test_newest_match_closed_while_waiting_keeps_the_older).
         .limit(1)
-        # Lock order as everywhere: the incident first. An operator action at
-        # the same moment waits, or this waits for it.
+        # Lock order as everywhere: the incident first.
         .with_for_update()
         .execution_options(populate_existing=True)
     )
@@ -193,7 +212,8 @@ async def _attach_repeat(
             access_context={
                 "event_id": str(event.event_id),
                 "trigger": Actor.ML_EVENT.value,
-                "participants": len(event.participants),
+                # The tracks the event carried; known ones are only updated.
+                "event_participants": len(event.participants),
             },
         )
     )
@@ -237,7 +257,9 @@ async def handle_suspicion(
         await announce(session, MessageType.SUSPICION_CREATED, suspected)
         return suspected
     if fight.status is IncidentStatus.SUSPECTED:
-        # A repeated suspicion changes nothing; the timer keeps its deadline.
+        # A repeat: its people are kept; the status and the timer's deadline
+        # stay (a repeat must not delay T4).
+        await _attach_repeat(session, fight, event)
         return fight
     raise InvalidTransition(f"suspicion for a {fight.status.value} fight")
 

@@ -286,7 +286,8 @@ async def test_unsaved_message_comes_again(
 
     await processed(sessions, 2)
     assert tries[:2] == [first, first]
-    assert await count(sessions, Incident) == 2
+    # Both saved; the second fall of the camera repeats the first (BE-FR-19).
+    assert await count(sessions, Incident) == 1
 
 
 async def test_crash_before_acknowledgement_gives_a_duplicate(

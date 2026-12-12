@@ -92,6 +92,14 @@ class Incident(EntityMixin, Base):
             unique=True,
             postgresql_where=text(_INCIDENT_OPEN),
         ),
+        # "The open incident of this camera and type from the last 60 s"
+        # (repeat window, BE-FR-19).
+        Index(
+            "ix_incidents_repeat",
+            "camera_id",
+            "incident_type",
+            "created_received_at",
+        ),
     )
 
     incident_type: Mapped[IncidentType]

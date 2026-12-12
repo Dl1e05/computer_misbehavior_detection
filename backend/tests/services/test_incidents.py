@@ -39,13 +39,16 @@ TIMINGS = IncidentTimings(
     clip_pre_roll=timedelta(seconds=5),
     clip_post_roll=timedelta(seconds=7),
     clock_skew_warn=timedelta(seconds=2),
+    repeat_window=timedelta(seconds=60),
 )
 EVENT_ID = "5f0c2a7e-3b9d-4c1a-9e8f-2d7b6a1c0e42"
+OTHER_EVENT_ID = "8d1e4b2f-6a3c-4e5d-9f0a-1b2c3d4e5f60"
 BOX = [0.1, 0.2, 0.3, 0.4]
 
 # The make_camera fixture (tests/conftest.py); test modules cannot import
 # conftest types.
 MakeCamera = Callable[[str], Awaitable[Camera]]
+MakeZone = Callable[[uuid.UUID], Awaitable[Zone]]
 
 
 def event(**changes: Any) -> MlEvent:
@@ -302,6 +305,7 @@ def test_timings_come_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CLIP_PRE_ROLL_SECONDS", "12")
     monkeypatch.setenv("CLIP_POST_ROLL_SECONDS", "13")
     monkeypatch.setenv("CLOCK_SKEW_WARN_SECONDS", "14")
+    monkeypatch.setenv("REPEAT_WINDOW_SECONDS", "15")
     get_settings.cache_clear()
     settings: Settings = get_settings()
 
@@ -311,6 +315,7 @@ def test_timings_come_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
         clip_pre_roll=timedelta(seconds=12),
         clip_post_roll=timedelta(seconds=13),
         clock_skew_warn=timedelta(seconds=14),
+        repeat_window=timedelta(seconds=15),
     )
 
 
@@ -355,13 +360,29 @@ async def handle(
     )
 
 
+async def repeats(session: AsyncSession) -> list[AuditEntry]:
+    """The repeat-attached entries, oldest first."""
+    entries = await stored(session, AuditEntry)
+    return sorted(
+        (entry for entry in entries if entry.action == "incident.repeat_attached"),
+        key=lambda entry: entry.id,
+    )
+
+
 def timer_states(timers: Sequence[Timer]) -> dict[TimerKind, TimerState]:
     return {timer.kind: timer.state for timer in timers}
 
 
 async def history(session: AsyncSession) -> list[tuple[str, str | None, str]]:
-    """The audit entries as (action, from status, to status), oldest first."""
-    entries = sorted(await stored(session, AuditEntry), key=lambda entry: entry.id)
+    """The status steps as (action, from status, to status), oldest first."""
+    entries = sorted(
+        (
+            entry
+            for entry in await stored(session, AuditEntry)
+            if entry.action in ("incident.created", "incident.transition")
+        ),
+        key=lambda entry: entry.id,
+    )
     return [
         (
             entry.action,
@@ -457,16 +478,66 @@ async def test_repeated_suspicion_changes_nothing(
     assert len(await history(db_session)) == 1
 
 
-async def test_repeated_confirmation_changes_nothing(
+async def test_repeated_suspicion_keeps_its_people(
     db_session: AsyncSession, camera: Camera
 ) -> None:
+    first = await handle(db_session, fight("suspicion"), camera)
+    repeat = await handle(
+        db_session,
+        fight(
+            "suspicion",
+            participants=[
+                {"track_id": 17, "confidence": 0.5},
+                {"track_id": 40, "confidence": 0.6},
+            ],
+        ),
+        camera,
+        RECEIVED_AT + timedelta(seconds=5),
+    )
+
+    assert repeat.id == first.id
+    assert repeat.status is IncidentStatus.SUSPECTED
+    assert sorted(p.track_id for p in await stored(db_session, Participant)) == [
+        17,
+        40,
+    ]
+    assert len(await repeats(db_session)) == 1
+
+
+async def test_repeated_confirmation_is_attached(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # Already NEW: a repeat (§7.3). It adds its people; no new status step,
+    # clip or escalation timer.
     first = await handle(db_session, fight("confirmation"), camera)
-    repeat = await handle(db_session, fight("confirmation"), camera, CONFIRMED_AT)
+    repeat = await handle(
+        db_session,
+        fight(
+            "confirmation",
+            event_id=OTHER_EVENT_ID,
+            participants=[
+                {"track_id": 17, "confidence": 0.6},
+                {"track_id": 40, "confidence": 0.7},
+            ],
+        ),
+        camera,
+        CONFIRMED_AT,
+    )
 
     assert repeat.id == first.id
     assert len(await stored(db_session, Incident)) == 1
     assert len(await stored(db_session, Clip)) == 1
     assert len(await history(db_session)) == 2
+    assert sorted(p.track_id for p in await stored(db_session, Participant)) == [
+        17,
+        40,
+    ]
+    escalations = [
+        t for t in await stored(db_session, Timer) if t.kind is TimerKind.ESCALATION
+    ]
+    assert len(escalations) == 1
+    (attached,) = await repeats(db_session)
+    assert attached.access_context["event_id"] == OTHER_EVENT_ID
 
 
 async def test_suspicion_after_confirmation_is_an_invalid_transition(
@@ -601,3 +672,334 @@ async def test_confirmation_updates_the_suspicion_participants(
     ] == [(0, 0.7, None, 1), (17, 0.95, BOX, 2)]
     # The confidence belongs to the model that gave it.
     assert {row.model_version for row in participants} == {"fight-confirmation-1.0"}
+
+
+# The repeat window (BE-FR-19; OQ-04 camera + type, OQ-05 fixed)
+
+
+async def detect(
+    session: AsyncSession,
+    camera: Camera,
+    after: timedelta = timedelta(0),
+    *,
+    zone: Zone | None = None,
+    **changes: Any,
+) -> Incident:
+    """A detection arriving `after` the first one."""
+    if zone is not None:
+        changes |= {
+            "incident_type": "zone_intrusion",
+            "zone_id": str(zone.id),
+            "zone_version": zone.version,
+        }
+    detection = event(event_id=str(uuid.uuid4()), **changes)
+    return await create_from_detection(
+        session,
+        detection,
+        camera=camera,
+        zone=zone,
+        received_at=RECEIVED_AT + after,
+        timings=TIMINGS,
+    )
+
+
+async def test_repeat_within_the_window_is_attached(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # T-DED-01: one incident, the second person added.
+    first = await detect(db_session, camera)
+    repeat = await detect(
+        db_session,
+        camera,
+        timedelta(seconds=20),
+        participants=[{"track_id": 23, "confidence": 0.8}],
+    )
+
+    assert repeat.id == first.id
+    assert len(await stored(db_session, Incident)) == 1
+    assert sorted(p.track_id for p in await stored(db_session, Participant)) == [
+        17,
+        23,
+    ]
+    (attached,) = await repeats(db_session)
+    assert (attached.object_id, attached.access_context["event_participants"]) == (
+        str(first.id),
+        1,
+    )
+
+
+async def test_repeat_changes_no_status_timer_or_clip(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # Only the first alarm starts those (§6.2).
+    first = await detect(db_session, camera)
+    version = first.version
+    await detect(db_session, camera, timedelta(seconds=20))
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.status is IncidentStatus.NEW
+    # Changed, so the screens see an update.
+    assert incident.version == version + 1
+    (timer,) = await stored(db_session, Timer)
+    assert timer.deadline_at == RECEIVED_AT + timedelta(seconds=30)
+    (clip,) = await stored(db_session, Clip)
+    assert clip.start_at == datetime(2026, 10, 25, 9, 13, 58, 217000, tzinfo=UTC)
+    assert len(await history(db_session)) == 1
+
+
+async def test_known_track_is_not_added_twice(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    await detect(db_session, camera)
+    await detect(
+        db_session,
+        camera,
+        timedelta(seconds=5),
+        participants=[{"track_id": 17, "confidence": 0.99, "bbox": BOX}],
+    )
+
+    (participant,) = await stored(db_session, Participant)
+    assert (participant.track_id, participant.confidence) == (17, 0.99)
+
+
+async def test_fire_repeat_has_no_people(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    fire: dict[str, Any] = {"incident_type": "fire", "participants": [], "bbox": BOX}
+    first = await detect(db_session, camera, **fire)
+    repeat = await detect(db_session, camera, timedelta(seconds=10), **fire)
+
+    assert repeat.id == first.id
+    assert await stored(db_session, Participant) == []
+    assert len(await repeats(db_session)) == 1
+
+
+@pytest.mark.parametrize(
+    "after",
+    [timedelta(seconds=60), timedelta(seconds=70)],
+    ids=["at-the-window", "after-the-window"],
+)
+async def test_after_the_window_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera, after: timedelta
+) -> None:
+    # T-DED-02; exactly 60 s is already outside.
+    first = await detect(db_session, camera)
+    later = await detect(db_session, camera, after)
+
+    assert later.id != first.id
+    assert await repeats(db_session) == []
+
+
+async def test_window_is_fixed_from_creation(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # OQ-05: a repeat at 50 s does not extend the window to 110 s.
+    first = await detect(db_session, camera)
+    await detect(db_session, camera, timedelta(seconds=50))
+    third = await detect(db_session, camera, timedelta(seconds=65))
+
+    assert third.id != first.id
+
+
+async def test_window_counts_from_receipt_not_the_ml_clock(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # Both say they happened at the same moment; BE got them 70 s apart.
+    first = await detect(db_session, camera)
+    later = await detect(db_session, camera, timedelta(seconds=70))
+
+    assert first.occurred_at == later.occurred_at
+    assert later.id != first.id
+
+
+async def test_backlog_keeps_separate_incidents(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # After an outage the ML outbox delivers falls from 09:09 and 09:14 a
+    # few milliseconds apart: two falls, two alarms.
+    first = await detect(db_session, camera, occurred_at="2026-10-25T09:09:03.217Z")
+    second = await detect(db_session, camera, timedelta(milliseconds=50))
+
+    assert second.id != first.id
+    assert await repeats(db_session) == []
+
+
+async def test_ml_clock_difference_at_the_window_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    first = await detect(db_session, camera, occurred_at="2026-10-25T09:13:03.217Z")
+    second = await detect(db_session, camera, timedelta(seconds=1))
+
+    assert second.id != first.id
+
+
+@pytest.mark.parametrize(
+    "occurred_at",
+    ["2026-10-25T09:12:03.217Z", "2026-10-25T09:13:03.217Z"],
+    ids=["much-older", "at-the-window"],
+)
+async def test_older_backlog_event_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera, occurred_at: str
+) -> None:
+    # A live fall at 09:14:03; a fall from the ML backlog, from a minute or
+    # more before, arrives just after it.
+    first = await detect(db_session, camera)
+    older = await detect(
+        db_session, camera, timedelta(seconds=1), occurred_at=occurred_at
+    )
+
+    assert older.id != first.id
+
+
+async def test_constant_ml_clock_offset_does_not_matter(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # ML's clock is a minute behind, for both events: they are 20 s apart.
+    first = await detect(db_session, camera, occurred_at="2026-10-25T09:13:03.217Z")
+    second = await detect(
+        db_session,
+        camera,
+        timedelta(seconds=20),
+        occurred_at="2026-10-25T09:13:23.217Z",
+    )
+
+    assert second.id == first.id
+
+
+async def test_zone_intrusion_in_another_zone_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera, make_zone: MakeZone
+) -> None:
+    # Another zone is another place to send someone to.
+    zone_a, zone_b = await make_zone(camera.id), await make_zone(camera.id)
+    first = await detect(db_session, camera, zone=zone_a)
+    other_zone = await detect(db_session, camera, timedelta(seconds=30), zone=zone_b)
+    same_zone = await detect(db_session, camera, timedelta(seconds=40), zone=zone_a)
+
+    assert other_zone.id != first.id
+    assert same_zone.id == first.id
+
+
+async def test_another_type_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # OQ-04: camera and type.
+    fall = await detect(db_session, camera)
+    fire = await detect(
+        db_session,
+        camera,
+        timedelta(seconds=5),
+        incident_type="fire",
+        participants=[],
+        bbox=BOX,
+    )
+
+    assert fire.id != fall.id
+
+
+async def test_another_camera_is_a_new_incident(
+    db_session: AsyncSession, camera: Camera, make_camera: MakeCamera
+) -> None:
+    other = await make_camera("cam-02")
+    first = await detect(db_session, camera)
+    second = await detect(db_session, other, timedelta(seconds=5), camera_id="cam-02")
+
+    assert second.id != first.id
+
+
+@pytest.mark.parametrize("status", [IncidentStatus.FALSE_ALARM, IncidentStatus.CLOSED])
+async def test_ended_incident_is_not_repeated(
+    db_session: AsyncSession, camera: Camera, status: IncidentStatus
+) -> None:
+    first = await detect(db_session, camera)
+    await db_session.execute(
+        update(Incident)
+        .where(Incident.id == first.id)
+        .values(status=status, measures="Checked.", decision_note="No one.")
+    )
+
+    second = await detect(db_session, camera, timedelta(seconds=5))
+
+    assert second.id != first.id
+
+
+@pytest.mark.parametrize(
+    "status", [IncidentStatus.IN_PROGRESS, IncidentStatus.CONFIRMED]
+)
+async def test_open_incident_in_work_is_repeated(
+    db_session: AsyncSession, camera: Camera, status: IncidentStatus
+) -> None:
+    first = await detect(db_session, camera)
+    await db_session.execute(
+        update(Incident).where(Incident.id == first.id).values(status=status)
+    )
+
+    second = await detect(db_session, camera, timedelta(seconds=5))
+
+    assert second.id == first.id
+
+
+async def test_repeat_reads_the_incident_from_the_database(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # The session still holds the incident as NEW; an operator took it
+    # meanwhile. An old copy would make the repeat's update fail.
+    first = await detect(db_session, camera)
+    version = first.version
+    await db_session.execute(
+        update(Incident)
+        .where(Incident.id == first.id)
+        .values(status=IncidentStatus.IN_PROGRESS, version=Incident.version + 1)
+        .execution_options(synchronize_session=False)
+    )
+
+    repeat = await detect(db_session, camera, timedelta(seconds=5))
+
+    assert repeat.id == first.id
+    assert (repeat.status, repeat.version) == (IncidentStatus.IN_PROGRESS, version + 2)
+
+
+async def test_newest_open_incident_is_chosen(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # Two open ones of this camera and type in the window (e.g. the first
+    # was created before this rule): the newest takes the repeat.
+    older = await detect(db_session, camera)
+    newer_id = uuid.uuid4()
+    db_session.add(
+        Incident(
+            id=newer_id,
+            incident_type=older.incident_type,
+            severity=older.severity,
+            status=IncidentStatus.NEW,
+            camera_id=camera.id,
+            occurred_at=older.occurred_at,
+            created_received_at=RECEIVED_AT + timedelta(seconds=10),
+            model_version="fall-1.0",
+        )
+    )
+    await db_session.flush()
+
+    repeat = await detect(db_session, camera, timedelta(seconds=20))
+
+    assert repeat.id == newer_id
+
+
+async def test_repeat_lookup_takes_the_lock_and_locks_the_incident(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    await detect(db_session, camera)
+    statements: list[str] = []
+
+    def capture(*args: Any) -> None:
+        statements.append(args[2])  # (connection, cursor, statement, ...)
+
+    engine = (await db_session.connection()).sync_engine
+    sa_event.listen(engine, "before_cursor_execute", capture)
+    try:
+        await detect(db_session, camera, timedelta(seconds=5))
+    finally:
+        sa_event.remove(engine, "before_cursor_execute", capture)
+
+    assert "pg_advisory_xact_lock" in statements[0]
+    assert "FROM incidents" in statements[1]
+    assert statements[1].rstrip().endswith("FOR UPDATE")

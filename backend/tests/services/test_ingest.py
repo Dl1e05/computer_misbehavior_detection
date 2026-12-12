@@ -37,6 +37,7 @@ TIMINGS = IncidentTimings(
     clip_pre_roll=timedelta(seconds=5),
     clip_post_roll=timedelta(seconds=5),
     clock_skew_warn=timedelta(seconds=2),
+    repeat_window=timedelta(seconds=60),
 )
 TOPIC = "videoanalytics/v1/cameras/cam-01/events"
 EVENT_ID = "5f0c2a7e-3b9d-4c1a-9e8f-2d7b6a1c0e42"
@@ -330,6 +331,56 @@ async def test_redelivery_returns_stored_result(db_session: AsyncSession) -> Non
     assert await count(db_session, DeadLetter) == 0
     for model in INCIDENT_ROWS:
         assert await count(db_session, model) == 1
+
+
+REPEAT_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+
+
+def incident_of(outcome: IngestOutcome) -> str:
+    assert outcome.result is not None
+    incident_id: str = outcome.result["incident_id"]
+    return incident_id
+
+
+@pytest.mark.usefixtures("camera_id")
+async def test_repeat_is_accepted_into_the_open_incident(
+    db_session: AsyncSession,
+) -> None:
+    # BE-FR-19 through the whole path: the processed event names the
+    # incident it was attached to.
+    first = await ingest(db_session, encode(event()))
+    repeat = await ingest(
+        db_session,
+        encode(
+            event(
+                event_id=REPEAT_ID,
+                participants=[{"track_id": 23, "confidence": 0.8}],
+            )
+        ),
+    )
+
+    assert repeat.status is IngestStatus.ACCEPTED
+    assert incident_of(repeat) == incident_of(first)
+    assert await count(db_session, Incident) == 1
+    assert await count(db_session, Participant) == 2
+    stored = await db_session.get(ProcessedEvent, uuid.UUID(REPEAT_ID))
+    assert stored is not None
+    assert stored.result["incident_id"] == incident_of(first)
+
+
+@pytest.mark.usefixtures("camera_id")
+async def test_redelivered_repeat_is_attached_once(db_session: AsyncSession) -> None:
+    await ingest(db_session, encode(event()))
+    raw = encode(event(event_id=REPEAT_ID))
+    attached = await ingest(db_session, raw)
+
+    again = await ingest(db_session, raw)
+
+    assert again == IngestOutcome(IngestStatus.DUPLICATE, result=attached.result)
+    repeats = await db_session.scalars(
+        select(AuditEntry).where(AuditEntry.action == "incident.repeat_attached")
+    )
+    assert len(list(repeats)) == 1
 
 
 @pytest.mark.usefixtures("camera_id")

@@ -6,6 +6,8 @@ from pydantic import Field, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
+from app.domain.face import EMBEDDING_DIM
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -37,9 +39,9 @@ class Settings(BaseSettings):
     ident_top_k: PositiveInt = 5
     ident_match_threshold: float | None = Field(default=None, ge=0, le=1)
     ident_margin: float | None = Field(default=None, ge=0, le=1)
-    # Length of a face embedding (InsightFace: 512 assumed, to be confirmed
-    # by the ML team).
-    embedding_dim: PositiveInt = 512
+    # Length of a face embedding (InsightFace: 512, ML contract). Must match
+    # the face_embeddings column (see _embedding_dim_matches_schema).
+    embedding_dim: PositiveInt = EMBEDDING_DIM
 
     # Event processing
     event_ack_mode: Literal["after_commit"] = "after_commit"
@@ -126,6 +128,17 @@ class Settings(BaseSettings):
         if self.clip_pre_roll_seconds + self.clip_post_roll_seconds == 0:
             raise ValueError(
                 "CLIP_PRE_ROLL_SECONDS + CLIP_POST_ROLL_SECONDS must be > 0"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _embedding_dim_matches_schema(self) -> Self:
+        # The column has a fixed length: another value would make every
+        # vector fail to save. Changing it needs a migration.
+        if self.embedding_dim != EMBEDDING_DIM:
+            raise ValueError(
+                f"EMBEDDING_DIM must be {EMBEDDING_DIM}, the length of the "
+                "face_embeddings column; changing it needs a migration"
             )
         return self
 

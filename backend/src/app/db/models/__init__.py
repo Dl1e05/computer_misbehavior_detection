@@ -4,6 +4,9 @@ from app.db.models.audit import AuditEntry as AuditEntry
 from app.db.models.camera import Camera as Camera
 from app.db.models.camera import CameraSecret as CameraSecret
 from app.db.models.camera import Zone as Zone
+from app.db.models.face import Consent as Consent
+from app.db.models.face import FaceEmbedding as FaceEmbedding
+from app.db.models.face import Person as Person
 from app.db.models.incident import Clip as Clip
 from app.db.models.incident import Escalation as Escalation
 from app.db.models.incident import Incident as Incident

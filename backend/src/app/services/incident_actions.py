@@ -204,13 +204,15 @@ async def acknowledge_escalations(
     Escalation, proposed). Raises ActionFailed; the caller commits.
 
     Acknowledging again changes nothing and is not an error: two screens
-    may acknowledge the same escalation, and the first one counts. The
+    may acknowledge the same escalation, and the first one counts. It is
+    still an action on the incident, so it is audited (BE-FR-73), with no
+    levels; only a real change is announced. The
     incident's status never changes, and any status is fine: an escalation
     can still be unseen after the incident was taken or closed.
     """
     # The endpoint's permission check should already have stopped others;
     # this is the second line.
-    if not has_permission(actor_role, Permission.ESCALATIONS_VIEW):
+    if not has_permission(actor_role, Permission.ESCALATIONS_ACKNOWLEDGE):
         raise ActionFailed(403, "FORBIDDEN", "Not allowed for your role.")
     incident = await session.scalar(
         select(Incident)
@@ -255,18 +257,19 @@ async def acknowledge_escalations(
             "This incident has no escalation.",
             current=incident.status,
         )
-    if acknowledged:
-        session.add(
-            AuditEntry(
-                actor_id=actor_id,
-                actor_role=actor_role,
-                action=ACKNOWLEDGE,
-                object_type=AuditObjectType.INCIDENT,
-                object_id=str(incident_id),
-                result=AuditResult.SUCCESS,
-                access_context=audit_context(request_id, levels=sorted(acknowledged)),
-            )
+    session.add(
+        AuditEntry(
+            actor_id=actor_id,
+            actor_role=actor_role,
+            action=ACKNOWLEDGE,
+            object_type=AuditObjectType.INCIDENT,
+            object_id=str(incident_id),
+            result=AuditResult.SUCCESS,
+            # The levels this call acknowledged; [] when all were seen.
+            access_context=audit_context(request_id, levels=sorted(acknowledged)),
         )
+    )
+    if acknowledged:
         await announce(session, MessageType.ESCALATION_ACKNOWLEDGED, incident)
     return escalations
 

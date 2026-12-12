@@ -583,10 +583,12 @@ async def test_two_heads_at_once_one_acknowledgement(
         post(client, incident_id, "escalations/acknowledge", second),
     )
 
-    # Both are told the same: whoever came first.
+    # Both are told the same: whoever came first. Both calls are audited,
+    # but only one acknowledged anything.
     assert [r.status_code for r in responses] == [200, 200]
     assert responses[0].json() == responses[1].json()
-    assert len(await ack_entries(sessions)) == 1
+    levels = sorted(e.access_context["levels"] for e in await ack_entries(sessions))
+    assert levels == [[], [1]]
 
 
 async def test_refused_acknowledgement_changes_nothing(

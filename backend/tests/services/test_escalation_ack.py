@@ -9,6 +9,7 @@ from sqlalchemy import event as sa_event
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.permissions import ROLE_PERMISSIONS, Permission
 from app.db.models import AuditEntry, Escalation, Incident, Notification, User
 from app.domain.audit import AuditResult
 from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
@@ -136,7 +137,8 @@ async def test_first_acknowledgement_is_recorded(
 async def test_acknowledging_again_changes_nothing(
     db_session: AsyncSession, make: Any, heads: list[User]
 ) -> None:
-    # The second screen is told who saw it first; no new entry or message.
+    # The second screen is told who saw it first. Its call is audited too
+    # (BE-FR-73), with no levels; no second message.
     incident = await make()
     await ack(db_session, incident.id, heads[0])
 
@@ -149,7 +151,9 @@ async def test_acknowledging_again_changes_nothing(
         NOW,
     )
     assert escalation.version == 2
-    assert len(await entries(db_session)) == 1
+    first, second = await entries(db_session)
+    assert (first.actor_id, first.access_context["levels"]) == (heads[0].id, [1])
+    assert (second.actor_id, second.access_context["levels"]) == (heads[1].id, [])
     assert len(await notifications(db_session)) == 1
 
 
@@ -232,6 +236,25 @@ async def test_unknown_incident_is_not_found(
         await ack(db_session, uuid.uuid4(), heads[0])
 
     assert (failed.value.status, failed.value.code) == (404, "NOT_FOUND")
+
+
+async def test_seeing_escalations_is_not_enough(
+    db_session: AsyncSession,
+    make: Any,
+    heads: list[User],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    incident = await make()
+    monkeypatch.setitem(
+        ROLE_PERMISSIONS,
+        Role.HEAD_OF_SECURITY,
+        frozenset({Permission.ESCALATIONS_VIEW}),
+    )
+
+    with pytest.raises(ActionFailed) as failed:
+        await ack(db_session, incident.id, heads[0])
+
+    assert failed.value.status == 403
 
 
 @pytest.mark.parametrize("role", [Role.OPERATOR, Role.ADMINISTRATOR])

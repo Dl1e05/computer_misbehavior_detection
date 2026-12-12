@@ -220,7 +220,7 @@ async def acknowledge_escalations(
     incident_id: uuid.UUID,
     request: Request,
     session: SessionDep,
-    user: ViewEscalations,
+    user: Annotated[User, Depends(require(Permission.ESCALATIONS_ACKNOWLEDGE))],
 ) -> list[EscalationOut]:
     """The Head of Security saw the escalation (proposed). Doing it again is
     fine: the answer shows who saw it first. The status does not change."""
@@ -251,7 +251,12 @@ async def acknowledge_escalations(
             what="failed acknowledgement",
             context=f"incident={incident_id} code={failure.code}",
         )
-        raise ApiError(failure.status, failure.code, failure.message) from None
+        details = (
+            {"current_status": failure.current.value}
+            if failure.current is not None
+            else None
+        )
+        raise ApiError(failure.status, failure.code, failure.message, details) from None
     # Built before the commit, which expires the loaded rows.
     answer = [_escalation_out(escalation) for escalation in escalations]
     await session.commit()

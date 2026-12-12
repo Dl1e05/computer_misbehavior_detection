@@ -10,6 +10,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.permissions import ROLE_PERMISSIONS, Permission
 from app.db.models import (
     AuditEntry,
     Camera,
@@ -495,11 +496,14 @@ async def test_head_of_security_acknowledges_an_escalation(
     (entry,) = await ack_entries(db_session)
     assert (entry.actor_id, entry.result) == (head.id, AuditResult.SUCCESS)
 
-    # Again: the same answer, nothing new recorded.
+    # Again: the same answer; the call is audited, with no levels.
     again = await acknowledge(client, incident.id, headers)
     assert again.status_code == 200
     assert again.json() == [escalation]
-    assert len(await ack_entries(db_session)) == 1
+    assert [e.access_context["levels"] for e in await ack_entries(db_session)] == [
+        [1],
+        [],
+    ]
 
 
 @pytest.mark.parametrize("role", [Role.OPERATOR, Role.ADMINISTRATOR])
@@ -538,7 +542,10 @@ async def test_acknowledging_without_an_escalation_is_409(
     )
 
     assert response.status_code == 409
-    assert response.json()["error"]["code"] == "NO_ESCALATION"
+    error = response.json()["error"]
+    assert error["code"] == "NO_ESCALATION"
+    # As every 409 of an incident action (§8.1).
+    assert error["details"] == {"current_status": "NEW"}
     (entry,) = await ack_entries(db_session)
     assert (entry.result, entry.reason) == (AuditResult.FAILED, "NO_ESCALATION")
 
@@ -556,6 +563,35 @@ async def test_acknowledging_an_unknown_incident_is_404(
     assert response.json()["error"]["code"] == "NOT_FOUND"
     (entry,) = await ack_entries(db_session)
     assert (entry.result, entry.object_id) == (AuditResult.DENIED, str(unknown))
+
+
+async def test_seeing_escalations_does_not_allow_acknowledging(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    headers_for: Headers,
+    make: Make,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    incident = await make()
+    db_session.add(Escalation(incident_id=incident.id, level=1, raised_at=T0))
+    await db_session.flush()
+    headers = await headers_for(Role.HEAD_OF_SECURITY)
+    monkeypatch.setitem(
+        ROLE_PERMISSIONS,
+        Role.HEAD_OF_SECURITY,
+        frozenset({Permission.INCIDENTS_VIEW, Permission.ESCALATIONS_VIEW}),
+    )
+
+    assert (
+        await client.get(f"{FEED}/{incident.id}/escalations", headers=headers)
+    ).status_code == 200
+    assert (await acknowledge(client, incident.id, headers)).status_code == 403
+    # Refused by the endpoint's own check, which names the permission.
+    denied = await db_session.scalar(
+        select(AuditEntry).where(AuditEntry.action == "auth.denied")
+    )
+    assert denied is not None
+    assert denied.access_context["permission"] == "escalations.acknowledge"
 
 
 async def test_acknowledging_needs_a_login(client: AsyncClient) -> None:

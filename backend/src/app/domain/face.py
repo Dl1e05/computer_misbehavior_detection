@@ -5,6 +5,9 @@ only while a consent allows it (BE-FR-39, ТЗ §10.3); everything here exists
 to keep that true.
 """
 
+import math
+from array import array
+from collections.abc import Sequence
 from datetime import datetime
 from enum import StrEnum
 
@@ -13,6 +16,9 @@ from enum import StrEnum
 EMBEDDING_DIM = 512
 # The scope a consent must name for identification search (§11.8).
 IDENTIFICATION_SCOPE = "identification"
+# ML sends unit vectors; this much rounding is allowed (ML contract). The
+# face_embeddings table checks the same.
+UNIT_LENGTH_TOLERANCE = 0.01
 
 
 class PersonStatus(StrEnum):
@@ -38,3 +44,21 @@ def allows_search(
         and IDENTIFICATION_SCOPE in scope
         and expires_at > now
     )
+
+
+def vector_problem(vector: Sequence[float]) -> str | None:
+    """What is wrong with a face vector, or None if it can be stored.
+
+    The length is worked out on the values rounded to 4-byte floats, as
+    pgvector stores and measures them: a vector at the edge of the
+    tolerance then passes here only if the table check passes too.
+    """
+    if len(vector) != EMBEDDING_DIM:
+        return f"A face vector has {EMBEDDING_DIM} values, not {len(vector)}."
+    stored = array("f", vector)
+    if not all(math.isfinite(value) for value in stored):
+        return "A face vector holds only finite numbers."
+    length = math.sqrt(math.fsum(value * value for value in stored))
+    if abs(length - 1) > UNIT_LENGTH_TOLERANCE:
+        return "A face vector must have length 1."
+    return None

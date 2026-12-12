@@ -1,7 +1,9 @@
 """Timer worker: fires due timers every second (SRS §6.5).
 
 On the same tick it marks ML nodes lost whose heartbeat stopped (SRS §15 F1),
-and every few seconds it reports that it runs, for the health check.
+and every few seconds it reports that it runs, for the health check. Once a
+minute it expires consents past their end, so their persons can no longer
+be searched (BE-FR-65).
 
 Run: python -m app.workers.timers
 
@@ -27,6 +29,7 @@ from app.db.session import (
 )
 from app.domain.worker import WorkerName
 from app.services.analytics import mark_silent_nodes_lost
+from app.services.face_db import expire_consents
 from app.services.timers import fire_due_timers
 from app.services.worker_status import REPORT_EVERY, save_worker_status
 
@@ -35,6 +38,9 @@ logger = logging.getLogger(__name__)
 
 TICK = 1.0  # seconds (SRS §6.5)
 MAX_DELAY = 30.0
+# Seconds between expiry sweeps. Search itself also checks the end date, so
+# a consent is never used after it, even before the sweep marks it.
+CONSENT_SWEEP_EVERY = 60.0
 
 
 async def check_heartbeats(
@@ -53,6 +59,16 @@ async def check_heartbeats(
             silence.total_seconds(),
         )
     return lost
+
+
+async def sweep_consents(sessions: async_sessionmaker[AsyncSession]) -> int:
+    """Expires consents past their end, in one transaction."""
+    async with sessions() as session:
+        expired = await expire_consents(session, now=datetime.now(UTC))
+        await session.commit()
+    if expired:
+        logger.info("expired %d consents", expired)
+    return expired
 
 
 async def report_running(
@@ -77,12 +93,16 @@ async def run(settings: Settings) -> None:
         delay = TICK
         # Monotonic: a clock set back must not stop the reports.
         next_report = time.monotonic()
+        next_sweep = time.monotonic()
         while True:
             try:
                 fired = await fire_due_timers(
                     sessions, datetime.now(UTC), broken=broken
                 )
                 await check_heartbeats(sessions, heartbeat_timeout)
+                if time.monotonic() >= next_sweep:
+                    await sweep_consents(sessions)
+                    next_sweep = time.monotonic() + CONSENT_SWEEP_EVERY
                 # After the work: a worker that keeps failing on it does not
                 # report itself running.
                 if time.monotonic() >= next_report:

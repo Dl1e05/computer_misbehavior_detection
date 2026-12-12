@@ -13,11 +13,14 @@ from app.db.models import AuditEntry, Consent, FaceEmbedding, Person, User
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.face import EMBEDDING_DIM, ConsentStatus, PersonStatus
 from app.domain.incident import Role
+from app.services import face_db
 from app.services.changes import Actor, ChangeFailed
 from app.services.face_db import (
     NewConsent,
+    add_embedding,
     create_consent,
     create_person,
+    expire_consents,
     remove_person,
     set_consent_status,
     update_person,
@@ -25,6 +28,8 @@ from app.services.face_db import (
 
 NOW = datetime(2026, 12, 12, 10, 0, tzinfo=UTC)
 LABEL = "Ivan Petrov, security guard"
+MODEL = "insightface-buffalo_l-1.0"
+UNIT = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
 
 
 def consent_data(**changes: Any) -> NewConsent:
@@ -588,3 +593,279 @@ async def test_every_success_is_audited_as_success(
 
     results = set(await db_session.scalars(select(AuditEntry.result)))
     assert results == {AuditResult.SUCCESS}
+
+
+# Adding face vectors (BE-FR-67)
+
+
+async def embed(
+    session: AsyncSession,
+    actor: Actor,
+    person_id: uuid.UUID,
+    *,
+    vector: list[float] = UNIT,
+    model_version: str = MODEL,
+    now: datetime = NOW,
+) -> FaceEmbedding:
+    return await add_embedding(
+        session,
+        person_id,
+        vector=vector,
+        model_version=model_version,
+        active_model_version=MODEL,
+        actor=actor,
+        now=now,
+    )
+
+
+async def test_vector_is_stored_and_audited_without_itself(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    person, _ = await new_person(db_session, actor)
+    # At the edge of the tolerance once rounded: the table must agree.
+    edge = [1.0100000001] + [0.0] * (EMBEDDING_DIM - 1)
+
+    embedding = await embed(db_session, actor, person.id, vector=edge)
+
+    assert (embedding.person_id, embedding.model_version) == (person.id, MODEL)
+    assert await vectors(db_session, person) == 1
+    (entry,) = await entries(db_session, "face_embedding.create")
+    assert (entry.object_type, entry.object_id) == (
+        AuditObjectType.PERSON,
+        str(person.id),
+    )
+    assert entry.access_context == {
+        "request_id": "req-1",
+        "embedding_id": str(embedding.id),
+        "model_version": MODEL,
+    }
+
+
+@pytest.mark.parametrize(
+    "vector",
+    [
+        pytest.param(UNIT[:-1], id="511"),
+        pytest.param([0.5] + [0.0] * (EMBEDDING_DIM - 1), id="short"),
+        pytest.param([float("nan")] + [0.0] * (EMBEDDING_DIM - 1), id="nan"),
+    ],
+)
+async def test_bad_vector_is_refused(
+    db_session: AsyncSession, actor: Actor, vector: list[float]
+) -> None:
+    person, _ = await new_person(db_session, actor)
+
+    failure = await refused(embed(db_session, actor, person.id, vector=vector))
+
+    assert (failure.status, failure.code) == (400, "INVALID_EMBEDDING")
+    assert await vectors(db_session, person) == 0
+
+
+async def test_vector_of_another_model_is_refused(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    # §11.6: vectors of two models cannot be compared.
+    person, _ = await new_person(db_session, actor)
+
+    failure = await refused(
+        embed(db_session, actor, person.id, model_version="insightface-antelope-2")
+    )
+
+    assert (failure.status, failure.code) == (409, "MODEL_VERSION_MISMATCH")
+    assert await vectors(db_session, person) == 0
+
+
+async def test_vector_for_an_unknown_or_removed_person_is_refused(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    unknown = await refused(embed(db_session, actor, uuid.uuid4()))
+    person, _ = await new_person(db_session, actor)
+    await remove_person(
+        db_session, person.id, expected_version=person.version, actor=actor, now=NOW
+    )
+    removed = await refused(embed(db_session, actor, person.id))
+
+    assert (unknown.status, unknown.code) == (404, "NOT_FOUND")
+    assert (removed.status, removed.code) == (409, "PERSON_REMOVED")
+
+
+async def test_vector_for_a_person_without_consent_is_refused(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    person, consent = await new_person(db_session, actor)
+    await set_consent_status(
+        db_session,
+        consent.id,
+        expected_version=consent.version,
+        status=ConsentStatus.REVOKED,
+        actor=actor,
+        now=NOW,
+    )
+
+    failure = await refused(embed(db_session, actor, person.id))
+
+    assert (failure.status, failure.code) == (409, "PERSON_NOT_SEARCHABLE")
+
+
+async def test_vector_after_the_end_date_is_refused_before_the_sweep(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    # Still marked searchable (the sweep has not run), but the consent has
+    # ended: the trigger would let it in, the service must not.
+    person, consent = await new_person(db_session, actor)
+    assert person.search_enabled
+
+    failure = await refused(embed(db_session, actor, person.id, now=consent.expires_at))
+
+    assert (failure.status, failure.code) == (409, "PERSON_NOT_SEARCHABLE")
+    assert await vectors(db_session, person) == 0
+
+
+# The expiry sweep (BE-FR-65)
+
+
+async def sweep(session: AsyncSession, now: datetime) -> int:
+    return await expire_consents(session, now=now)
+
+
+async def test_sweep_expires_the_only_consent(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    person, consent = await new_person(db_session, actor)
+    await embed(db_session, actor, person.id)
+    await embed(db_session, actor, person.id)
+
+    # Due at its end date exactly: a consent allows search only before it.
+    expired = await sweep(db_session, consent.expires_at)
+
+    assert expired == 1
+    await db_session.refresh(consent)
+    await db_session.refresh(person)
+    assert (consent.status, consent.revoked_at) == (ConsentStatus.EXPIRED, None)
+    assert (person.search_enabled, person.active_consent_id) == (False, None)
+    assert await vectors(db_session, person) == 0
+    (entry,) = await entries(db_session, "consent.expired")
+    assert (entry.actor_id, entry.actor_role, entry.result) == (
+        None,
+        None,
+        AuditResult.SUCCESS,
+    )
+    assert (entry.object_type, entry.object_id) == (
+        AuditObjectType.CONSENT,
+        str(consent.id),
+    )
+    assert entry.access_context == {
+        "trigger": "consent_expiry",
+        "person_id": str(person.id),
+        "search_enabled": False,
+        "vectors_deleted": 2,
+    }
+
+
+async def test_sweep_keeps_a_person_with_another_consent(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    person, longest = await new_person(db_session, actor)
+    shorter = await new_consent(
+        db_session, actor, person_id=person.id, expires_at=NOW + timedelta(days=30)
+    )
+    await embed(db_session, actor, person.id)
+
+    expired = await sweep(db_session, NOW + timedelta(days=31))
+
+    assert expired == 1
+    await db_session.refresh(shorter)
+    await db_session.refresh(longest)
+    await db_session.refresh(person)
+    assert (shorter.status, longest.status) == (
+        ConsentStatus.EXPIRED,
+        ConsentStatus.VALID,
+    )
+    assert (person.search_enabled, person.active_consent_id) == (True, longest.id)
+    assert await vectors(db_session, person) == 1
+
+
+async def test_sweep_expires_unlinked_consents(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    consent = await new_consent(db_session, actor)
+
+    expired = await sweep(db_session, consent.expires_at + timedelta(seconds=1))
+
+    assert expired == 1
+    await db_session.refresh(consent)
+    assert consent.status is ConsentStatus.EXPIRED
+    (entry,) = await entries(db_session, "consent.expired")
+    assert entry.access_context == {"trigger": "consent_expiry"}
+
+
+async def test_sweep_leaves_current_and_closed_consents(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    person, current = await new_person(db_session, actor)
+    revoked = await new_consent(
+        db_session, actor, person_id=person.id, expires_at=NOW + timedelta(days=1)
+    )
+    await set_consent_status(
+        db_session,
+        revoked.id,
+        expected_version=revoked.version,
+        status=ConsentStatus.REVOKED,
+        actor=actor,
+        now=NOW,
+    )
+    unlinked = await new_consent(db_session, actor)
+
+    expired = await sweep(db_session, current.expires_at - timedelta(seconds=1))
+
+    assert expired == 0
+    for consent, status in [
+        (current, ConsentStatus.VALID),
+        (revoked, ConsentStatus.REVOKED),
+        (unlinked, ConsentStatus.VALID),
+    ]:
+        await db_session.refresh(consent)
+        assert consent.status is status
+    assert await entries(db_session, "consent.expired") == []
+
+
+async def test_sweep_keeps_a_revoked_consent_revoked(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    # Both are past their end; only the valid one expires. A revocation is
+    # a legal record and is never rewritten.
+    person, valid = await new_person(db_session, actor)
+    revoked = await new_consent(
+        db_session, actor, person_id=person.id, expires_at=NOW + timedelta(days=1)
+    )
+    await set_consent_status(
+        db_session,
+        revoked.id,
+        expected_version=revoked.version,
+        status=ConsentStatus.REVOKED,
+        actor=actor,
+        now=NOW,
+    )
+
+    expired = await sweep(db_session, NOW + timedelta(days=400))
+
+    assert expired == 1
+    await db_session.refresh(valid)
+    await db_session.refresh(revoked)
+    assert valid.status is ConsentStatus.EXPIRED
+    assert (revoked.status, revoked.revoked_at) == (ConsentStatus.REVOKED, NOW)
+
+
+async def test_sweep_takes_a_batch_at_a_time(
+    db_session: AsyncSession, actor: Actor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(face_db, "SWEEP_BATCH", 1)
+    first, _ = await new_person(db_session, actor)
+    second, _ = await new_person(db_session, actor)
+    later = NOW + timedelta(days=400)
+
+    assert await sweep(db_session, later) == 1
+    assert await sweep(db_session, later) == 1
+    assert await sweep(db_session, later) == 0
+    for person in (first, second):
+        await db_session.refresh(person)
+        assert person.search_enabled is False

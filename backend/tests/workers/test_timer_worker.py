@@ -15,15 +15,25 @@ from app.config import Settings
 from app.db.models import (
     AnalyticsNode,
     Camera,
+    Consent,
     Escalation,
     Incident,
+    Person,
     Timer,
+    User,
     WorkerStatus,
 )
 from app.db.session import build_engine, create_session_factory
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraSourceType
-from app.domain.incident import IncidentStatus, IncidentType, Severity, TimerKind
+from app.domain.face import ConsentStatus
+from app.domain.incident import (
+    IncidentStatus,
+    IncidentType,
+    Role,
+    Severity,
+    TimerKind,
+)
 from app.domain.worker import WorkerName
 from app.mqtt.heartbeat import parse_heartbeat
 from app.services.analytics import (
@@ -31,6 +41,8 @@ from app.services.analytics import (
     apply_heartbeat,
     mark_silent_nodes_lost,
 )
+from app.services.changes import Actor
+from app.services.face_db import NewConsent, create_consent, create_person
 from app.services.timers import fire_due_timers
 from app.services.worker_status import save_worker_status
 from app.workers import timers as worker
@@ -54,7 +66,8 @@ async def sessions(
                 await connection.execute(
                     text(
                         "TRUNCATE cameras, audit_entries, analytics_nodes, "
-                        "notifications, worker_status CASCADE"
+                        "notifications, worker_status, users, persons, "
+                        "consents CASCADE"
                     )
                 )
                 await connection.execute(
@@ -411,3 +424,83 @@ async def test_a_failing_tick_is_not_reported_as_running(
         await asyncio.gather(task, return_exceptions=True)
 
     assert await reports(sessions) == []
+
+
+async def add_person_whose_consent_ended(
+    sessions: async_sessionmaker[AsyncSession],
+) -> Person:
+    now = datetime.now(UTC)
+    then = now - timedelta(days=1)  # when it was recorded, still current
+    async with sessions() as session:
+        user = User(login="adm-sweep", password_hash="x", role=Role.ADMINISTRATOR)
+        session.add(user)
+        await session.flush()
+        actor = Actor(id=user.id, role=user.role, request_id=None)
+        consent = await create_consent(
+            session,
+            NewConsent(
+                basis="Written consent",
+                granted_at=now - timedelta(days=2),
+                scope=["identification"],
+                expires_at=now - timedelta(seconds=1),
+                confirmation_ref="HR-1",
+            ),
+            person_id=None,
+            actor=actor,
+            now=then,
+        )
+        person = await create_person(
+            session, display_label="P", consent_id=consent.id, actor=actor, now=then
+        )
+        await session.commit()
+        return person
+
+
+async def test_worker_expires_ended_consents(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    person = await add_person_whose_consent_ended(sessions)
+
+    async def searchable() -> bool:
+        async with sessions() as session:
+            found = await session.get_one(Person, person.id)
+            return found.search_enabled
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await searchable():  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    async with sessions() as session:
+        statuses = list(await session.scalars(select(Consent.status)))
+    assert statuses == [ConsentStatus.EXPIRED]
+
+
+async def test_worker_sweeps_consents_once_a_minute(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On the first tick, then not on every 1 s tick.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    swept = 0
+
+    async def counting(*args: Any, **kwargs: Any) -> int:
+        nonlocal swept
+        swept += 1
+        return 0
+
+    monkeypatch.setattr("app.workers.timers.expire_consents", counting)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        await asyncio.sleep(0.5)  # dozens of ticks
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert swept == 1

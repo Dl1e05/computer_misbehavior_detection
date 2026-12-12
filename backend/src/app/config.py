@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     # Length of a face embedding (InsightFace: 512, ML contract). Must match
     # the face_embeddings column (see _embedding_dim_matches_schema).
     embedding_dim: PositiveInt = EMBEDDING_DIM
+    # The face model the Face DB vectors were made with (§11.6). A vector of
+    # another model is refused: comparing across models is meaningless, and
+    # switching needs the migration procedure (OQ-20).
+    face_db_model_version: str = Field(
+        default="insightface-buffalo_l-1.0", min_length=1, pattern=r"\S"
+    )
 
     # Event processing
     event_ack_mode: Literal["after_commit"] = "after_commit"

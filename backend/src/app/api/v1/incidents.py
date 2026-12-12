@@ -19,7 +19,7 @@ from app.api.deps import SessionDep, require, save_refusal
 from app.api.errors import ApiError, request_id_of, validation_error
 from app.api.validators import StorableStr
 from app.auth.permissions import Permission
-from app.db.models import Incident, User
+from app.db.models import Escalation, Incident, User
 from app.domain.incident import (
     ClipRecordState,
     ClipState,
@@ -132,6 +132,8 @@ class HistoryEntry(BaseModel):
 class EscalationOut(BaseModel):
     level: int
     raised_at: datetime
+    # The Head of Security who saw it first, and when; None: not seen yet.
+    acknowledged_by: uuid.UUID | None
     acknowledged_at: datetime | None
 
 
@@ -208,13 +210,66 @@ async def incident_escalations(
     if not await incident_queries.exists(session, incident_id):
         raise _not_found()
     return [
-        EscalationOut(
-            level=escalation.level,
-            raised_at=escalation.raised_at,
-            acknowledged_at=escalation.acknowledged_at,
-        )
+        _escalation_out(escalation)
         for escalation in await incident_queries.escalations(session, incident_id)
     ]
+
+
+@router.post("/{incident_id}/escalations/acknowledge")
+async def acknowledge_escalations(
+    incident_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    user: Annotated[User, Depends(require(Permission.ESCALATIONS_ACKNOWLEDGE))],
+) -> list[EscalationOut]:
+    """The Head of Security saw the escalation (proposed). Doing it again is
+    fine: the answer shows who saw it first. The status does not change."""
+    # Read before a rollback, which expires the loaded user.
+    actor_id, actor_role = user.id, user.role
+    request_id = request_id_of(request)
+    try:
+        escalations = await incident_actions.acknowledge_escalations(
+            session,
+            incident_id,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            now=datetime.now(UTC),
+            request_id=request_id,
+        )
+    except ActionFailed as failure:
+        await save_refusal(
+            session,
+            # partial: captures `failure` now (see _act).
+            functools.partial(
+                incident_actions.acknowledge_failed_entry,
+                incident_id=incident_id,
+                failure=failure,
+                actor_id=actor_id,
+                actor_role=actor_role,
+                request_id=request_id,
+            ),
+            what="failed acknowledgement",
+            context=f"incident={incident_id} code={failure.code}",
+        )
+        details = (
+            {"current_status": failure.current.value}
+            if failure.current is not None
+            else None
+        )
+        raise ApiError(failure.status, failure.code, failure.message, details) from None
+    # Built before the commit, which expires the loaded rows.
+    answer = [_escalation_out(escalation) for escalation in escalations]
+    await session.commit()
+    return answer
+
+
+def _escalation_out(escalation: Escalation) -> EscalationOut:
+    return EscalationOut(
+        level=escalation.level,
+        raised_at=escalation.raised_at,
+        acknowledged_by=escalation.acknowledged_by,
+        acknowledged_at=escalation.acknowledged_at,
+    )
 
 
 def _not_found() -> ApiError:

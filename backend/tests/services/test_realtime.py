@@ -221,6 +221,7 @@ async def test_messages_of_one_change_share_the_version_not_the_id(
         (MessageType.INCIDENT_CREATED, [Role.HEAD_OF_SECURITY, Role.OPERATOR]),
         (MessageType.INCIDENT_UPDATED, [Role.HEAD_OF_SECURITY, Role.OPERATOR]),
         (MessageType.ESCALATION_RAISED, [Role.HEAD_OF_SECURITY]),
+        (MessageType.ESCALATION_ACKNOWLEDGED, [Role.HEAD_OF_SECURITY]),
         (MessageType.CAMERA_STATUS_CHANGED, EVERY_ROLE),
         (MessageType.ANALYTICS_STATUS_CHANGED, EVERY_ROLE),
     ],

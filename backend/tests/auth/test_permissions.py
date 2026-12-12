@@ -25,6 +25,7 @@ MATRIX: dict[Permission, tuple[bool, bool, bool]] = {
     P.INCIDENT_CONFIRM: (True, False, False),  # row 8 (OQ-03 default)
     P.INCIDENT_REJECT: (True, False, False),  # row 8 (OQ-03 default)
     P.ESCALATIONS_VIEW: (False, True, False),  # row 9
+    P.ESCALATIONS_ACKNOWLEDGE: (False, True, False),  # row 9 (proposed)
     P.INCIDENT_CLOSE: (False, True, False),  # row 10
     P.ARCHIVE_VIEW: (True, True, False),  # row 11
     P.CANDIDATE_VIEW: (True, True, False),  # row 12

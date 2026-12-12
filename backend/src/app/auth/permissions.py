@@ -25,6 +25,9 @@ class Permission(StrEnum):
     INCIDENT_CONFIRM = "incidents.confirm"  # row 8 (T6)
     INCIDENT_REJECT = "incidents.reject"  # row 8 (T7)
     ESCALATIONS_VIEW = "escalations.view"  # row 9
+    # Row 9 too (proposed): marking one seen changes stored data, so it is
+    # not implied by being allowed to read escalations.
+    ESCALATIONS_ACKNOWLEDGE = "escalations.acknowledge"
     INCIDENT_CLOSE = "incidents.close"  # row 10 (T8)
     ARCHIVE_VIEW = "archive.view"  # row 11
     CANDIDATE_VIEW = "identification.candidate.view"  # row 12
@@ -66,6 +69,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ZONES_VIEW,
             Permission.INCIDENTS_VIEW,
             Permission.ESCALATIONS_VIEW,
+            Permission.ESCALATIONS_ACKNOWLEDGE,
             Permission.INCIDENT_CLOSE,
             Permission.ARCHIVE_VIEW,
             Permission.CANDIDATE_VIEW,

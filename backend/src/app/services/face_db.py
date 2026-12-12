@@ -21,19 +21,20 @@ text or a vector: those are personal data.
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AuditEntry, Consent, FaceEmbedding, Person
-from app.domain.audit import AuditObjectType, AuditResult
+from app.domain.audit import AuditObjectType, AuditResult, audit_context
 from app.domain.face import (
     ConsentStatus,
     PersonStatus,
     allows_search,
     vector_problem,
 )
+from app.domain.state_machine import Actor as Trigger
 from app.services.changes import (
     Actor,
     ChangeFailed,
@@ -51,12 +52,22 @@ EMBEDDING_ADD = "face_embedding.create"
 # Written by the expiry sweep, not by a person.
 CONSENT_EXPIRED = "consent.expired"
 
-# Persons handled by one sweep: keeps its transaction short. More wait for
-# the next sweep.
+# Persons (and unlinked consents) handled by one sweep: keeps its
+# transaction short. A full batch asks for another sweep at once.
 SWEEP_BATCH = 100
+# How far ahead of the server's clock a granted_at may be: a browser that
+# fills in "now" from a clock a little fast must not be refused.
+CLOCK_TOLERANCE = timedelta(seconds=60)
 
 # The statuses a consent may be set to by hand (§8.8); both are final.
 CLOSING_STATUSES = frozenset({ConsentStatus.REVOKED, ConsentStatus.EXPIRED})
+
+
+@dataclass(frozen=True)
+class SweepResult:
+    expired: int
+    # A batch was full: there may be more due now, so sweep again soon.
+    more: bool
 
 
 @dataclass(frozen=True)
@@ -84,7 +95,7 @@ async def create_consent(
         raise ChangeFailed(
             400, "EXPIRES_BEFORE_GRANTED", "The consent must end after it starts."
         )
-    if new.granted_at > now:
+    if new.granted_at > now + CLOCK_TOLERANCE:
         raise ChangeFailed(
             400, "GRANTED_IN_FUTURE", "The consent cannot be granted in the future."
         )
@@ -263,7 +274,13 @@ async def set_consent_status(
     # The person first (lock order), then the consent, read again under the
     # lock. A consent's person never changes once set, so reading it before
     # locking is safe.
-    person = await _locked_person(session, row[0]) if row[0] is not None else None
+    # A removed person's consents are all closed: the consent check below
+    # then says so, rather than "person removed".
+    person = (
+        await _locked_person(session, row[0], removed_ok=True)
+        if row[0] is not None
+        else None
+    )
     consent = await session.scalar(
         select(Consent)
         .where(Consent.id == consent_id)
@@ -317,6 +334,8 @@ async def add_embedding(
     Raises ChangeFailed; the caller commits. The vector is not in the audit
     entry, and the caller must not send it back.
     """
+    # The person first: for a wrong id, a 404 says what to fix.
+    person = await _locked_person(session, person_id)
     problem = vector_problem(vector)
     if problem is not None:
         raise ChangeFailed(400, "INVALID_EMBEDDING", problem)
@@ -327,7 +346,6 @@ async def add_embedding(
             "MODEL_VERSION_MISMATCH",
             "The vector was made by another face model than the Face DB uses.",
         )
-    person = await _locked_person(session, person_id)
     consents = await _locked_consents(session, person.id)
     # The consents, not the search_enabled flag: one past its end that the
     # sweep has not reached yet must not let a vector in. (The trigger
@@ -360,12 +378,12 @@ async def add_embedding(
     return embedding
 
 
-async def expire_consents(session: AsyncSession, *, now: datetime) -> int:
+async def expire_consents(session: AsyncSession, *, now: datetime) -> SweepResult:
     """The expiry sweep (BE-FR-65): marks consents past their end expired,
-    and their persons follow at once. Returns how many consents expired.
+    and their persons follow at once. One batch; `more` asks for the next.
 
     A person another transaction holds (an Administrator saving) is skipped,
-    not waited for: the timer worker must not stall. The next sweep takes
+    not waited for: the timer worker must not stall. A later sweep takes
     them. The caller commits.
     """
     due = (Consent.status == ConsentStatus.VALID) & (Consent.expires_at <= now)
@@ -390,13 +408,15 @@ async def expire_consents(session: AsyncSession, *, now: datetime) -> int:
         for consent in ended:
             consent.status = ConsentStatus.EXPIRED
         deleted = await _recompute_search(session, person, now=now, consents=consents)
-        for consent in ended:
+        for index, consent in enumerate(ended):
             session.add(
                 _expiry_entry(
                     consent,
                     person_id=str(person.id),
                     search_enabled=person.search_enabled,
-                    vectors_deleted=deleted,
+                    # Once per person: added up, the entries must not count
+                    # the same vectors twice.
+                    vectors_deleted=deleted if index == 0 else None,
                 )
             )
         expired += len(ended)
@@ -414,7 +434,10 @@ async def expire_consents(session: AsyncSession, *, now: datetime) -> int:
         consent.status = ConsentStatus.EXPIRED
         session.add(_expiry_entry(consent))
     await session.flush()
-    return expired + len(unlinked)
+    return SweepResult(
+        expired=expired + len(unlinked),
+        more=len(persons) == SWEEP_BATCH or len(unlinked) == SWEEP_BATCH,
+    )
 
 
 def _expiry_entry(consent: Consent, **context: object) -> AuditEntry:
@@ -425,11 +448,14 @@ def _expiry_entry(consent: Consent, **context: object) -> AuditEntry:
         object_type=AuditObjectType.CONSENT,
         object_id=str(consent.id),
         result=AuditResult.SUCCESS,
-        access_context={"trigger": "consent_expiry", **context},
+        # Like the other timer-made entries; no request behind it.
+        access_context=audit_context(None, trigger=Trigger.TIMER.value, **context),
     )
 
 
-async def _locked_person(session: AsyncSession, person_id: uuid.UUID) -> Person:
+async def _locked_person(
+    session: AsyncSession, person_id: uuid.UUID, *, removed_ok: bool = False
+) -> Person:
     person = await session.scalar(
         select(Person)
         .where(Person.id == person_id)
@@ -440,7 +466,7 @@ async def _locked_person(session: AsyncSession, person_id: uuid.UUID) -> Person:
     )
     if person is None:
         raise not_found("Person")
-    if person.status is PersonStatus.REMOVED:
+    if person.status is PersonStatus.REMOVED and not removed_ok:
         raise ChangeFailed(409, "PERSON_REMOVED", "The person was removed.")
     return person
 

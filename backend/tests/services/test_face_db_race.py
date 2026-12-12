@@ -176,10 +176,10 @@ async def test_sweep_skips_a_person_being_changed(
             actor=actor,
         )  # holds the person row
         async with asyncio.timeout(5):
-            assert await expire_consents(sweeping, now=later) == 0
+            assert (await expire_consents(sweeping, now=later)).expired == 0
         await sweeping.rollback()
         await editing.commit()
 
     async with sessions() as sweeping:
-        assert await expire_consents(sweeping, now=later) == 1
+        assert (await expire_consents(sweeping, now=later)).expired == 1
         await sweeping.commit()

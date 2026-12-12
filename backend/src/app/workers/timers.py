@@ -38,8 +38,10 @@ logger = logging.getLogger(__name__)
 
 TICK = 1.0  # seconds (SRS §6.5)
 MAX_DELAY = 30.0
-# Seconds between expiry sweeps. Search itself also checks the end date, so
-# a consent is never used after it, even before the sweep marks it.
+# Seconds between expiry sweeps; with a backlog, every tick until it is
+# cleared. A consent can still look valid for up to this long, so the
+# identification search must also filter on its end date, not only on
+# search_enabled.
 CONSENT_SWEEP_EVERY = 60.0
 
 
@@ -61,14 +63,25 @@ async def check_heartbeats(
     return lost
 
 
-async def sweep_consents(sessions: async_sessionmaker[AsyncSession]) -> int:
-    """Expires consents past their end, in one transaction."""
-    async with sessions() as session:
-        expired = await expire_consents(session, now=datetime.now(UTC))
-        await session.commit()
-    if expired:
-        logger.info("expired %d consents", expired)
-    return expired
+async def sweep_consents(sessions: async_sessionmaker[AsyncSession]) -> bool:
+    """Expires one batch of consents past their end, in one transaction.
+
+    Returns whether more may be due. A bug here is logged, not raised: it
+    must not stop the incident timers. An unreachable database is raised,
+    for the loop's usual wait.
+    """
+    try:
+        async with sessions() as session:
+            result = await expire_consents(session, now=datetime.now(UTC))
+            await session.commit()
+    except Exception as error:
+        if is_database_unavailable(error):
+            raise
+        logger.exception("consent expiry sweep failed")
+        return False
+    if result.expired:
+        logger.info("expired %d consents", result.expired)
+    return result.more
 
 
 async def report_running(
@@ -101,8 +114,8 @@ async def run(settings: Settings) -> None:
                 )
                 await check_heartbeats(sessions, heartbeat_timeout)
                 if time.monotonic() >= next_sweep:
-                    await sweep_consents(sessions)
-                    next_sweep = time.monotonic() + CONSENT_SWEEP_EVERY
+                    more = await sweep_consents(sessions)
+                    next_sweep = time.monotonic() + (0 if more else CONSENT_SWEEP_EVERY)
                 # After the work: a worker that keeps failing on it does not
                 # report itself running.
                 if time.monotonic() >= next_report:

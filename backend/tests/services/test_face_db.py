@@ -17,6 +17,7 @@ from app.services import face_db
 from app.services.changes import Actor, ChangeFailed
 from app.services.face_db import (
     NewConsent,
+    SweepResult,
     add_embedding,
     create_consent,
     create_person,
@@ -724,7 +725,7 @@ async def test_vector_after_the_end_date_is_refused_before_the_sweep(
 
 
 async def sweep(session: AsyncSession, now: datetime) -> int:
-    return await expire_consents(session, now=now)
+    return (await expire_consents(session, now=now)).expired
 
 
 async def test_sweep_expires_the_only_consent(
@@ -754,7 +755,7 @@ async def test_sweep_expires_the_only_consent(
         str(consent.id),
     )
     assert entry.access_context == {
-        "trigger": "consent_expiry",
+        "trigger": "TIMER",
         "person_id": str(person.id),
         "search_enabled": False,
         "vectors_deleted": 2,
@@ -795,7 +796,7 @@ async def test_sweep_expires_unlinked_consents(
     await db_session.refresh(consent)
     assert consent.status is ConsentStatus.EXPIRED
     (entry,) = await entries(db_session, "consent.expired")
-    assert entry.access_context == {"trigger": "consent_expiry"}
+    assert entry.access_context == {"trigger": "TIMER"}
 
 
 async def test_sweep_leaves_current_and_closed_consents(
@@ -862,10 +863,91 @@ async def test_sweep_takes_a_batch_at_a_time(
     first, _ = await new_person(db_session, actor)
     second, _ = await new_person(db_session, actor)
     later = NOW + timedelta(days=400)
+    # A full batch asks for another at once; a short one does not.
+    results = [await expire_consents(db_session, now=later) for _ in range(3)]
 
-    assert await sweep(db_session, later) == 1
-    assert await sweep(db_session, later) == 1
-    assert await sweep(db_session, later) == 0
+    assert results == [
+        SweepResult(expired=1, more=True),
+        SweepResult(expired=1, more=True),
+        SweepResult(expired=0, more=False),
+    ]
     for person in (first, second):
         await db_session.refresh(person)
         assert person.search_enabled is False
+
+
+async def test_full_batch_of_unlinked_consents_asks_for_more(
+    db_session: AsyncSession, actor: Actor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(face_db, "SWEEP_BATCH", 1)
+    await new_consent(db_session, actor)
+    later = NOW + timedelta(days=400)
+
+    assert await expire_consents(db_session, now=later) == SweepResult(1, more=True)
+    assert await expire_consents(db_session, now=later) == SweepResult(0, more=False)
+
+
+async def test_two_consents_ending_together_count_vectors_once(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    # Added up, the entries must give the vectors really deleted.
+    person, _ = await new_person(db_session, actor)
+    await new_consent(db_session, actor, person_id=person.id)
+    await embed(db_session, actor, person.id)
+    await embed(db_session, actor, person.id)
+
+    assert await sweep(db_session, NOW + timedelta(days=400)) == 2
+
+    found = await entries(db_session, "consent.expired")
+    counted = [entry.access_context.get("vectors_deleted") for entry in found]
+    assert sorted(counted, key=str) == [2, None]
+    assert all(entry.access_context["search_enabled"] is False for entry in found)
+
+
+async def test_bad_vector_for_an_unknown_person_is_not_found(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    # The id is what to fix, not the vector.
+    failure = await refused(
+        embed(db_session, actor, uuid.uuid4(), vector=UNIT[:10], model_version="x")
+    )
+
+    assert (failure.status, failure.code) == (404, "NOT_FOUND")
+
+
+async def test_consent_of_a_removed_person_is_closed(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    person, consent = await new_person(db_session, actor)
+    await remove_person(
+        db_session, person.id, expected_version=person.version, actor=actor, now=NOW
+    )
+    await db_session.refresh(consent)
+
+    failure = await refused(
+        set_consent_status(
+            db_session,
+            consent.id,
+            expected_version=consent.version,
+            status=ConsentStatus.EXPIRED,
+            actor=actor,
+            now=NOW,
+        )
+    )
+
+    assert (failure.status, failure.code) == (409, "CONSENT_CLOSED")
+
+
+async def test_granted_a_little_ahead_of_the_server_clock(
+    db_session: AsyncSession, actor: Actor
+) -> None:
+    # A browser clock a few seconds fast fills in "now".
+    consent = await new_consent(
+        db_session, actor, granted_at=NOW + timedelta(seconds=30)
+    )
+    failure = await refused(
+        new_consent(db_session, actor, granted_at=NOW + timedelta(minutes=2))
+    )
+
+    assert consent.granted_at == NOW + timedelta(seconds=30)
+    assert (failure.status, failure.code) == (400, "GRANTED_IN_FUTURE")

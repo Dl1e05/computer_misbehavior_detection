@@ -1,4 +1,5 @@
-"""Operator actions on an incident: take, confirm, reject, close (§8.5).
+"""Actions on an incident: take, confirm, reject, close (§8.5), and the
+Head of Security acknowledging its escalation.
 
 One action is one transaction: the status, its time, the text, the
 cancelled escalation timer and the audit entry are saved together or not at
@@ -12,7 +13,8 @@ from datetime import datetime
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AuditEntry, Incident, Timer
+from app.auth.permissions import Permission, has_permission
+from app.db.models import AuditEntry, Escalation, Incident, Timer
 from app.domain.audit import AuditObjectType, AuditResult, audit_context
 from app.domain.incident import IncidentStatus, Role, TimerKind, TimerState
 from app.domain.state_machine import (
@@ -183,6 +185,112 @@ async def _stop_escalation(session: AsyncSession, incident_id: uuid.UUID) -> Non
             Timer.state == TimerState.PENDING,
         )
         .values(state=TimerState.CANCELLED, version=Timer.version + 1)
+    )
+
+
+ACKNOWLEDGE = "incident.escalation_acknowledged"
+
+
+async def acknowledge_escalations(
+    session: AsyncSession,
+    incident_id: uuid.UUID,
+    *,
+    actor_id: uuid.UUID,
+    actor_role: Role,
+    now: datetime,
+    request_id: str | None,
+) -> list[Escalation]:
+    """The Head of Security saw the incident's escalation (SRS §12.2
+    Escalation, proposed). Raises ActionFailed; the caller commits.
+
+    Acknowledging again changes nothing and is not an error: two screens
+    may acknowledge the same escalation, and the first one counts. The
+    incident's status never changes, and any status is fine: an escalation
+    can still be unseen after the incident was taken or closed.
+    """
+    # The endpoint's permission check should already have stopped others;
+    # this is the second line.
+    if not has_permission(actor_role, Permission.ESCALATIONS_VIEW):
+        raise ActionFailed(403, "FORBIDDEN", "Not allowed for your role.")
+    incident = await session.scalar(
+        select(Incident)
+        .where(Incident.id == incident_id)
+        # Lock order as everywhere: the incident first. Two acknowledgements
+        # at once then run one after the other, and the timer worker cannot
+        # raise an escalation in between.
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if incident is None:
+        raise ActionFailed(404, "NOT_FOUND", "Incident not found.")
+    acknowledged = (
+        await session.scalars(
+            update(Escalation)
+            .where(
+                Escalation.incident_id == incident_id,
+                Escalation.acknowledged_at.is_(None),
+            )
+            .values(
+                acknowledged_by=actor_id,
+                acknowledged_at=now,
+                version=Escalation.version + 1,
+            )
+            .returning(Escalation.level)
+            # The session may hold older copies of these rows.
+            .execution_options(synchronize_session=False)
+        )
+    ).all()
+    escalations = list(
+        await session.scalars(
+            select(Escalation)
+            .where(Escalation.incident_id == incident_id)
+            .order_by(Escalation.level)
+            .execution_options(populate_existing=True)
+        )
+    )
+    if not escalations:
+        raise ActionFailed(
+            409,
+            "NO_ESCALATION",
+            "This incident has no escalation.",
+            current=incident.status,
+        )
+    if acknowledged:
+        session.add(
+            AuditEntry(
+                actor_id=actor_id,
+                actor_role=actor_role,
+                action=ACKNOWLEDGE,
+                object_type=AuditObjectType.INCIDENT,
+                object_id=str(incident_id),
+                result=AuditResult.SUCCESS,
+                access_context=audit_context(request_id, levels=sorted(acknowledged)),
+            )
+        )
+        await announce(session, MessageType.ESCALATION_ACKNOWLEDGED, incident)
+    return escalations
+
+
+def acknowledge_failed_entry(
+    *,
+    incident_id: uuid.UUID,
+    failure: ActionFailed,
+    actor_id: uuid.UUID,
+    actor_role: Role,
+    request_id: str | None,
+) -> AuditEntry:
+    """The audit entry of a refused acknowledgement: DENIED for a role
+    refused or an unknown incident (BE-FR-72), FAILED for no escalation."""
+    denied = failure.status in (403, 404)
+    return AuditEntry(
+        actor_id=actor_id,
+        actor_role=actor_role,
+        action=ACKNOWLEDGE,
+        object_type=AuditObjectType.INCIDENT,
+        object_id=str(incident_id),
+        result=AuditResult.DENIED if denied else AuditResult.FAILED,
+        reason=failure.code,
+        access_context=audit_context(request_id),
     )
 
 

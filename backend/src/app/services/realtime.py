@@ -55,6 +55,9 @@ class MessageType(StrEnum):
     INCIDENT_CREATED = "incident.created"  # T2 or T3, with sound
     INCIDENT_UPDATED = "incident.updated"  # T5..T8 and other changes
     ESCALATION_RAISED = "escalation.raised"  # HOS only
+    # Proposed: a Head of Security saw it, so the other screens stop showing
+    # it as unhandled (BE-FR-31). HOS only, like the escalation.
+    ESCALATION_ACKNOWLEDGED = "escalation.acknowledged"
     CAMERA_STATUS_CHANGED = "camera.status_changed"  # stream lost or back
     ANALYTICS_STATUS_CHANGED = "analytics.status_changed"  # ML lost or back
 
@@ -66,6 +69,7 @@ INCIDENT_MESSAGE_TYPES = frozenset(
         MessageType.INCIDENT_CREATED,
         MessageType.INCIDENT_UPDATED,
         MessageType.ESCALATION_RAISED,
+        MessageType.ESCALATION_ACKNOWLEDGED,
     }
 )
 
@@ -76,6 +80,7 @@ _KIND = {
     MessageType.INCIDENT_CREATED: NotificationKind.ALARM,
     MessageType.INCIDENT_UPDATED: NotificationKind.INCIDENT_UPDATE,
     MessageType.ESCALATION_RAISED: NotificationKind.ESCALATION,
+    MessageType.ESCALATION_ACKNOWLEDGED: NotificationKind.ESCALATION,
     MessageType.CAMERA_STATUS_CHANGED: NotificationKind.CAMERA_STATUS,
     MessageType.ANALYTICS_STATUS_CHANGED: NotificationKind.ANALYTICS_STATUS,
 }
@@ -89,6 +94,7 @@ _NEEDS = {
     MessageType.INCIDENT_CREATED: Permission.INCIDENTS_VIEW,
     MessageType.INCIDENT_UPDATED: Permission.INCIDENTS_VIEW,
     MessageType.ESCALATION_RAISED: Permission.ESCALATIONS_VIEW,
+    MessageType.ESCALATION_ACKNOWLEDGED: Permission.ESCALATIONS_VIEW,
     MessageType.CAMERA_STATUS_CHANGED: Permission.CAMERAS_VIEW,
     MessageType.ANALYTICS_STATUS_CHANGED: Permission.CAMERAS_VIEW,
 }

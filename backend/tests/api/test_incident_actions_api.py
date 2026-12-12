@@ -20,7 +20,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.auth.passwords import hash_password
 from app.auth.sessions import LoginPolicy, login
 from app.config import Settings
-from app.db.models import AuditEntry, Camera, Incident, Timer, User
+from app.db.models import (
+    AuditEntry,
+    Camera,
+    Escalation,
+    Incident,
+    Notification,
+    Timer,
+    User,
+)
 from app.db.session import build_engine, create_session_factory
 from app.domain.audit import AuditResult
 from app.domain.camera import CameraSourceType
@@ -504,3 +512,110 @@ async def test_two_takes_at_once_exactly_one_wins(
             .where(Incident.status == IncidentStatus.IN_PROGRESS)
         )
     assert taken == 1
+
+
+# Acknowledging an escalation: saved for real, and refusals change nothing
+
+
+ACKNOWLEDGED = "incident.escalation_acknowledged"
+
+
+async def escalated(make: Make, sessions: Sessions) -> uuid.UUID:
+    incident_id = await make(IncidentStatus.NEW)
+    async with sessions() as session:
+        session.add(Escalation(incident_id=incident_id, level=1, raised_at=NOW))
+        await session.commit()
+    return incident_id
+
+
+async def stored_escalation(sessions: Sessions, incident_id: uuid.UUID) -> Escalation:
+    async with sessions() as session:
+        found = await session.scalar(
+            select(Escalation).where(Escalation.incident_id == incident_id)
+        )
+        assert found is not None
+        return found
+
+
+async def ack_entries(sessions: Sessions) -> list[AuditEntry]:
+    async with sessions() as session:
+        statement = select(AuditEntry).where(AuditEntry.action == ACKNOWLEDGED)
+        return list(await session.scalars(statement))
+
+
+async def test_acknowledgement_is_saved(
+    client: AsyncClient, sessions: Sessions, headers_for: Headers, make: Make
+) -> None:
+    incident_id = await escalated(make, sessions)
+
+    response = await post(
+        client,
+        incident_id,
+        "escalations/acknowledge",
+        await headers_for(Role.HEAD_OF_SECURITY),
+    )
+
+    assert response.status_code == 200
+    escalation = await stored_escalation(sessions, incident_id)
+    assert str(escalation.acknowledged_by) == response.json()[0]["acknowledged_by"]
+    assert escalation.acknowledged_at is not None
+    assert [e.result for e in await ack_entries(sessions)] == [AuditResult.SUCCESS]
+    async with sessions() as session:
+        refs = await session.scalars(
+            select(Notification.payload_ref).where(
+                Notification.incident_id == incident_id
+            )
+        )
+        assert list(refs) == ["escalation.acknowledged"]
+
+
+async def test_two_heads_at_once_one_acknowledgement(
+    client: AsyncClient, sessions: Sessions, headers_for: Headers, make: Make
+) -> None:
+    incident_id = await escalated(make, sessions)
+    first, second = (
+        await headers_for(Role.HEAD_OF_SECURITY),
+        await headers_for(Role.HEAD_OF_SECURITY),
+    )
+
+    responses = await asyncio.gather(
+        post(client, incident_id, "escalations/acknowledge", first),
+        post(client, incident_id, "escalations/acknowledge", second),
+    )
+
+    # Both are told the same: whoever came first.
+    assert [r.status_code for r in responses] == [200, 200]
+    assert responses[0].json() == responses[1].json()
+    assert len(await ack_entries(sessions)) == 1
+
+
+async def test_refused_acknowledgement_changes_nothing(
+    client: AsyncClient, sessions: Sessions, headers_for: Headers, make: Make
+) -> None:
+    incident_id = await escalated(make, sessions)
+
+    response = await post(
+        client, incident_id, "escalations/acknowledge", await headers_for(Role.OPERATOR)
+    )
+
+    assert response.status_code == 403
+    escalation = await stored_escalation(sessions, incident_id)
+    assert (escalation.acknowledged_by, escalation.acknowledged_at) == (None, None)
+
+
+async def test_failed_acknowledgement_is_recorded(
+    client: AsyncClient, sessions: Sessions, headers_for: Headers, make: Make
+) -> None:
+    # Saved although the request fails.
+    incident_id = await make(IncidentStatus.NEW)
+
+    response = await post(
+        client,
+        incident_id,
+        "escalations/acknowledge",
+        await headers_for(Role.HEAD_OF_SECURITY),
+    )
+
+    assert response.status_code == 409
+    (entry,) = await ack_entries(sessions)
+    assert (entry.result, entry.reason) == (AuditResult.FAILED, "NO_ESCALATION")

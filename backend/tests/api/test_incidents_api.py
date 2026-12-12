@@ -3,9 +3,11 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -14,6 +16,7 @@ from app.db.models import (
     Escalation,
     Incident,
     Participant,
+    User,
 )
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import IncidentStatus, IncidentType, Role, severity_for
@@ -414,7 +417,12 @@ async def test_escalations_are_for_head_of_security(
     )
 
     assert response.json() == [
-        {"level": 1, "raised_at": "2026-12-01T09:00:00Z", "acknowledged_at": None}
+        {
+            "level": 1,
+            "raised_at": "2026-12-01T09:00:00Z",
+            "acknowledged_by": None,
+            "acknowledged_at": None,
+        }
     ]
 
 
@@ -438,3 +446,119 @@ async def test_history_and_escalations_of_unknown_incident(
         headers=await headers_for(Role.HEAD_OF_SECURITY),
     )
     assert response.status_code == 404
+
+
+# Acknowledging an escalation (proposed)
+
+
+async def acknowledge(
+    client: AsyncClient, incident_id: uuid.UUID, headers: dict[str, str]
+) -> Any:
+    return await client.post(
+        f"{FEED}/{incident_id}/escalations/acknowledge", headers=headers
+    )
+
+
+async def ack_entries(session: AsyncSession) -> list[AuditEntry]:
+    return list(
+        await session.scalars(
+            select(AuditEntry)
+            .where(AuditEntry.action == "incident.escalation_acknowledged")
+            .order_by(AuditEntry.id)
+        )
+    )
+
+
+async def test_head_of_security_acknowledges_an_escalation(
+    client: AsyncClient, db_session: AsyncSession, headers_for: Headers, make: Make
+) -> None:
+    incident = await make()
+    db_session.add(Escalation(incident_id=incident.id, level=1, raised_at=T0))
+    await db_session.flush()
+    headers = await headers_for(Role.HEAD_OF_SECURITY)
+    head = (
+        await db_session.scalars(select(User).where(User.role == Role.HEAD_OF_SECURITY))
+    ).one()
+
+    response = await acknowledge(client, incident.id, headers)
+
+    assert response.status_code == 200, response.text
+    (escalation,) = response.json()
+    assert escalation["level"] == 1
+    assert escalation["acknowledged_by"] == str(head.id)
+    assert escalation["acknowledged_at"] is not None
+    # The list shows it too, and the status did not change.
+    listed = await client.get(f"{FEED}/{incident.id}/escalations", headers=headers)
+    assert listed.json() == [escalation]
+    card = await client.get(f"{FEED}/{incident.id}", headers=headers)
+    assert card.json()["status"] == "NEW"
+    (entry,) = await ack_entries(db_session)
+    assert (entry.actor_id, entry.result) == (head.id, AuditResult.SUCCESS)
+
+    # Again: the same answer, nothing new recorded.
+    again = await acknowledge(client, incident.id, headers)
+    assert again.status_code == 200
+    assert again.json() == [escalation]
+    assert len(await ack_entries(db_session)) == 1
+
+
+@pytest.mark.parametrize("role", [Role.OPERATOR, Role.ADMINISTRATOR])
+async def test_other_roles_may_not_acknowledge(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    headers_for: Headers,
+    make: Make,
+    role: Role,
+) -> None:
+    incident = await make()
+    db_session.add(Escalation(incident_id=incident.id, level=1, raised_at=T0))
+    await db_session.flush()
+
+    response = await acknowledge(client, incident.id, await headers_for(role))
+
+    assert response.status_code == 403
+    # The denied attempt is recorded by the permission check (BE-FR-72).
+    denied = await db_session.scalar(
+        select(AuditEntry).where(AuditEntry.action == "auth.denied")
+    )
+    assert denied is not None
+    assert denied.result is AuditResult.DENIED
+    # The refusal rolls back the request's session, which here also holds
+    # the test's rows; "nothing changed" is checked in the service tests.
+    assert await ack_entries(db_session) == []
+
+
+async def test_acknowledging_without_an_escalation_is_409(
+    client: AsyncClient, db_session: AsyncSession, headers_for: Headers, make: Make
+) -> None:
+    incident = await make()
+
+    response = await acknowledge(
+        client, incident.id, await headers_for(Role.HEAD_OF_SECURITY)
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "NO_ESCALATION"
+    (entry,) = await ack_entries(db_session)
+    assert (entry.result, entry.reason) == (AuditResult.FAILED, "NO_ESCALATION")
+
+
+async def test_acknowledging_an_unknown_incident_is_404(
+    client: AsyncClient, db_session: AsyncSession, headers_for: Headers
+) -> None:
+    unknown = uuid.uuid4()
+
+    response = await acknowledge(
+        client, unknown, await headers_for(Role.HEAD_OF_SECURITY)
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+    (entry,) = await ack_entries(db_session)
+    assert (entry.result, entry.object_id) == (AuditResult.DENIED, str(unknown))
+
+
+async def test_acknowledging_needs_a_login(client: AsyncClient) -> None:
+    response = await client.post(f"{FEED}/{uuid.uuid4()}/escalations/acknowledge")
+
+    assert response.status_code == 401

@@ -123,3 +123,26 @@ def test_ml_heartbeat_timeout_allows_a_missed_heartbeat(seconds: int) -> None:
     # Shorter would show analytics lost after one dropped QoS 0 heartbeat.
     with pytest.raises(ValidationError, match="ml_heartbeat_timeout_seconds"):
         make_settings(ml_heartbeat_timeout_seconds=seconds)
+
+
+@pytest.mark.parametrize("dim", [128, 513])
+def test_embedding_dim_must_match_the_column(dim: int) -> None:
+    # face_embeddings.vector has a fixed length; another value would make
+    # every vector fail to save.
+    with pytest.raises(ValidationError, match="EMBEDDING_DIM must be 512"):
+        make_settings(embedding_dim=dim)
+
+
+def test_embedding_dim_default_matches_the_column() -> None:
+    assert make_settings().embedding_dim == 512
+
+
+def test_face_db_model_version_default() -> None:
+    assert make_settings().face_db_model_version == "insightface-buffalo_l-1.0"
+
+
+@pytest.mark.parametrize("version", ["", "   "])
+def test_face_db_model_version_must_not_be_blank(version: str) -> None:
+    # A blank version would match a blank one from a broken batch.
+    with pytest.raises(ValidationError, match="face_db_model_version"):
+        make_settings(face_db_model_version=version)

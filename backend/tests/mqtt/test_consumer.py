@@ -19,8 +19,9 @@ from sqlalchemy.exc import (
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
-from app.db.models import DeadLetter, Incident, ProcessedEvent
+from app.db.models import DeadLetter, FaceMessageHold, Incident, ProcessedEvent
 from app.mqtt.consumer import MAX_ATTEMPTS, Ack, EventMessageHandler
+from app.services.face_ingest import FaceOutcome
 from app.services.ingest import IngestOutcome, ingest_event
 
 RECEIVED_AT = datetime(2026, 10, 25, 9, 14, 4, tzinfo=UTC)
@@ -369,3 +370,62 @@ async def test_logs_never_contain_event_values(
 
     assert caplog.records
     assert SECRET not in caplog.text
+
+
+# Face messages (ML contract) take the same path
+
+
+FACE_TOPIC = "videoanalytics/v1/cameras/cam-01/participants"
+
+
+def face_payload() -> bytes:
+    return json.dumps(
+        {
+            "schema_version": "1.0",
+            "event_id": str(uuid.uuid4()),
+            "camera_id": "cam-01",
+            "track_id": 17,
+            "snapshot_quality": "ok",
+            "snapshot_ref": "snapshots/cam-01/17.jpg",
+            "embedding": [1.0] + [0.0] * 511,
+            "embedding_model_version": "insightface-buffalo_l-1.0",
+        }
+    ).encode()
+
+
+@pytest.mark.usefixtures("camera_id")
+async def test_face_message_is_committed_and_acknowledged(
+    db_session: AsyncSession, handler: EventMessageHandler
+) -> None:
+    # Its event has not come: the message is held, not lost.
+    assert await handler.handle(FACE_TOPIC, face_payload(), RECEIVED_AT) is Ack.ACK
+
+    assert await count(db_session, FaceMessageHold) == 1
+    assert await count(db_session, ProcessedEvent) == 0
+
+
+@pytest.mark.usefixtures("camera_id")
+async def test_failing_face_message_leaves_no_face_data(
+    db_session: AsyncSession,
+    handler: EventMessageHandler,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    errors = [RuntimeError("bug")] * MAX_ATTEMPTS
+
+    async def broken(*args: Any, **kwargs: Any) -> FaceOutcome:
+        raise errors.pop()
+
+    monkeypatch.setattr("app.mqtt.consumer.ingest_face_message", broken)
+    raw = face_payload()
+
+    for _ in range(MAX_ATTEMPTS - 1):
+        assert await handler.handle(FACE_TOPIC, raw, RECEIVED_AT) is Ack.RETRY
+    assert await handler.handle(FACE_TOPIC, raw, RECEIVED_AT) is Ack.ACK
+
+    dead_letter = (await db_session.scalars(select(DeadLetter))).one()
+    assert dead_letter.failure_code == "PROCESSING_ERROR"
+    assert dead_letter.raw_payload is not None
+    assert dead_letter.raw_payload["track_id"] == 17
+    assert not {"embedding", "embedding_model_version", "snapshot_ref"} & set(
+        dead_letter.raw_payload
+    )

@@ -1,6 +1,7 @@
 """One MQTT event message in, one acknowledgement decision out (SRS §7.1, §7.5).
 
-Heartbeats have a handler of their own at the end.
+Face messages (ML contract) go through the same handler: they are saved and
+acknowledged the same way. Heartbeats have a handler of their own at the end.
 
 The broker sends an unacknowledged message again only after a reconnect. So
 ACK means "saved, acknowledge it", and RETRY means "nothing was saved: do not
@@ -23,8 +24,18 @@ from app.domain.event import FailureCode
 from app.mqtt.events import EventLimits
 from app.mqtt.heartbeat import InvalidHeartbeat, node_of, parse_heartbeat
 from app.services.analytics import apply_heartbeat
+from app.services.face_ingest import (
+    FaceOutcome,
+    ingest_face_message,
+    is_face_topic,
+)
 from app.services.incidents import IncidentTimings
-from app.services.ingest import ingest_event, load_object, storable_payload
+from app.services.ingest import (
+    IngestOutcome,
+    ingest_event,
+    load_object,
+    storable_payload,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +50,7 @@ class Ack(StrEnum):
 
 
 class EventMessageHandler:
-    """Processes event messages one at a time; not safe for parallel use."""
+    """Processes event and face messages one at a time; not for parallel use."""
 
     def __init__(
         self,
@@ -49,6 +60,7 @@ class EventMessageHandler:
         self._session_factory = session_factory
         self._max_future = timedelta(seconds=settings.event_max_future_seconds)
         self._timings = IncidentTimings.from_settings(settings)
+        self._hold_for = timedelta(seconds=settings.face_hold_seconds)
         # Failed attempts per payload hash, for this process only. An entry
         # is removed once its message is saved or given up.
         self._failures: Counter[str] = Counter()
@@ -59,9 +71,22 @@ class EventMessageHandler:
         limits = EventLimits(received_at=received_at, max_future=self._max_future)
         try:
             async with self._session_factory() as session:
-                outcome = await ingest_event(
-                    session, payload, topic=topic, limits=limits, timings=self._timings
-                )
+                if is_face_topic(topic):
+                    outcome: IngestOutcome | FaceOutcome = await ingest_face_message(
+                        session,
+                        payload,
+                        topic=topic,
+                        received_at=received_at,
+                        hold_for=self._hold_for,
+                    )
+                else:
+                    outcome = await ingest_event(
+                        session,
+                        payload,
+                        topic=topic,
+                        limits=limits,
+                        timings=self._timings,
+                    )
                 await session.commit()
         except Exception as error:
             return await self._failed(

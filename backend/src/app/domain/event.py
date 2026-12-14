@@ -35,6 +35,9 @@ class FailureCode(StrEnum):
     DUPLICATE_EVENT = "DUPLICATE_EVENT"
     EVENT_ID_CONFLICT = "EVENT_ID_CONFLICT"
     INVALID_TRANSITION = "INVALID_TRANSITION"
+    # A face message for a participant whose incident may not be searched
+    # (P1/P2, SRS §11.1): a suspicion, or one closed as not an incident.
+    IDENTIFICATION_NOT_ALLOWED = "IDENTIFICATION_NOT_ALLOWED"
     # Proposed, not in the SRS: the message failed to save several times for
     # a reason other than a lost connection (a bug or a value Postgres
     # refuses). Only its hash is kept. Never returned by parse_event.

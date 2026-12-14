@@ -46,7 +46,7 @@ from app.mqtt.limits import INT32_MAX, INT64_MAX, storable_time, without_nul
 # into UUID, datetime and enum fields.
 # allow_inf_nan=False: Python's json reads NaN and Infinity, and Pydantic
 # would accept them as floats.
-_CONTRACT_CONFIG = ConfigDict(
+CONTRACT_CONFIG = ConfigDict(
     extra="ignore", strict=True, frozen=True, allow_inf_nan=False
 )
 
@@ -113,7 +113,7 @@ NormalizedBox = Annotated[
 
 
 class Participant(BaseModel):
-    model_config = _CONTRACT_CONFIG
+    model_config = CONTRACT_CONFIG
 
     # ByteTrack id, counted from 0; unique per camera and run_id.
     track_id: int = Field(ge=0, le=INT64_MAX)
@@ -131,7 +131,7 @@ class Participant(BaseModel):
 
 
 class MlEvent(BaseModel):
-    model_config = _CONTRACT_CONFIG
+    model_config = CONTRACT_CONFIG
 
     schema_version: str = Field(min_length=1)
     # Reused on redelivery of the same event (idempotency key).

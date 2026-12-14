@@ -36,6 +36,7 @@ from app.mqtt.events import (
     Rejection,
     parse_event,
 )
+from app.services.identification import release_held_faces
 from app.services.incidents import (
     IncidentTimings,
     InvalidTransition,
@@ -235,6 +236,15 @@ async def _accept(
         )
     )
     await session.flush()
+    # Face messages that overtook the event (ML contract), now that its
+    # participants exist.
+    await release_held_faces(
+        session,
+        event_id=event.event_id,
+        incident=incident,
+        run_id=event.run_id,
+        received_at=received_at,
+    )
     return IngestOutcome(IngestStatus.ACCEPTED, result=dict(result))
 
 

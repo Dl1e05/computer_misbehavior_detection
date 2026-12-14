@@ -8,6 +8,20 @@ to confirm, never an established identity.
 
 from enum import StrEnum
 
+from app.domain.incident import IncidentStatus
+
+# P1 and P2 (SRS §11.1): the incident was confirmed by the system (a
+# detection, or a fight's confirmation), and the operator has not called it
+# a false alarm. A suspicion (SUSPECTED, NOT_CONFIRMED) never qualifies.
+IDENTIFIABLE_INCIDENT_STATUSES = frozenset(
+    {
+        IncidentStatus.NEW,
+        IncidentStatus.IN_PROGRESS,
+        IncidentStatus.CONFIRMED,
+        IncidentStatus.CLOSED,
+    }
+)
+
 
 class IdentificationStatus(StrEnum):
     """The result states of SRS §11.3."""

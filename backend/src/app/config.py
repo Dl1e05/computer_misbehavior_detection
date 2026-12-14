@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     face_db_model_version: str = Field(
         default="insightface-buffalo_l-1.0", min_length=1, pattern=r"\S"
     )
+    # How long a face message waits for its event (ML contract: 30-60 s).
+    # It is biometric data, so it is kept no longer than that.
+    face_hold_seconds: int = Field(default=60, ge=1, le=300)
 
     # Event processing
     event_ack_mode: Literal["after_commit"] = "after_commit"

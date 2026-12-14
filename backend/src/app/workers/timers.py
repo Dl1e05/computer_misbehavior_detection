@@ -3,7 +3,8 @@
 On the same tick it marks ML nodes lost whose heartbeat stopped (SRS §15 F1),
 and every few seconds it reports that it runs, for the health check. Once a
 minute it expires consents past their end, so their persons can no longer
-be searched (BE-FR-65).
+be searched (BE-FR-65). Every tick it also deletes face messages whose event
+never came: they hold biometric data, kept only for their grace period.
 
 Run: python -m app.workers.timers
 
@@ -30,6 +31,7 @@ from app.db.session import (
 from app.domain.worker import WorkerName
 from app.services.analytics import mark_silent_nodes_lost
 from app.services.face_db import expire_consents
+from app.services.identification import drop_expired_holds
 from app.services.timers import fire_due_timers
 from app.services.worker_status import REPORT_EVERY, save_worker_status
 
@@ -84,6 +86,27 @@ async def sweep_consents(sessions: async_sessionmaker[AsyncSession]) -> bool:
     return result.more
 
 
+async def drop_face_holds(sessions: async_sessionmaker[AsyncSession]) -> int:
+    """Deletes held face messages past their grace period; returns how many.
+
+    Like the consent sweep: a bug is logged, not raised, and an unreachable
+    database is raised for the loop's usual wait.
+    """
+    try:
+        async with sessions() as session:
+            dropped = await drop_expired_holds(session, now=datetime.now(UTC))
+            await session.commit()
+    except Exception as error:
+        if is_database_unavailable(error):
+            raise
+        logger.exception("face message cleanup failed")
+        return 0
+    if dropped:
+        # Their event was rejected or lost: no participant to attach to.
+        logger.warning("dropped %d face messages whose event never came", dropped)
+    return dropped
+
+
 async def report_running(
     sessions: async_sessionmaker[AsyncSession], started_at: datetime
 ) -> None:
@@ -113,6 +136,7 @@ async def run(settings: Settings) -> None:
                     sessions, datetime.now(UTC), broken=broken
                 )
                 await check_heartbeats(sessions, heartbeat_timeout)
+                await drop_face_holds(sessions)
                 if time.monotonic() >= next_sweep:
                     more = await sweep_consents(sessions)
                     next_sweep = time.monotonic() + (0 if more else CONSENT_SWEEP_EVERY)

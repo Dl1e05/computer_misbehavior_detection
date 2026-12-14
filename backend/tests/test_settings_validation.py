@@ -146,3 +146,15 @@ def test_face_db_model_version_must_not_be_blank(version: str) -> None:
     # A blank version would match a blank one from a broken batch.
     with pytest.raises(ValidationError, match="face_db_model_version"):
         make_settings(face_db_model_version=version)
+
+
+def test_face_hold_default() -> None:
+    # ML contract: a face message may wait 30-60 s for its event.
+    assert make_settings().face_hold_seconds == 60
+
+
+@pytest.mark.parametrize("seconds", [0, 301])
+def test_face_hold_is_short(seconds: int) -> None:
+    # Biometric data: kept only for the grace period.
+    with pytest.raises(ValidationError, match="face_hold_seconds"):
+        make_settings(face_hold_seconds=seconds)

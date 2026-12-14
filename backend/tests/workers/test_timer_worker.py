@@ -18,6 +18,7 @@ from app.db.models import (
     Camera,
     Consent,
     Escalation,
+    FaceMessageHold,
     Incident,
     Person,
     Timer,
@@ -28,6 +29,7 @@ from app.db.session import build_engine, create_session_factory
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraSourceType
 from app.domain.face import ConsentStatus
+from app.domain.identification import SnapshotQuality
 from app.domain.incident import (
     IncidentStatus,
     IncidentType,
@@ -578,5 +580,95 @@ async def test_sweep_waits_out_a_database_outage_like_the_rest(
     try:
         with pytest.raises(OperationalError):
             await worker.sweep_consents(create_session_factory(engine))
+    finally:
+        await engine.dispose()
+
+
+# Face messages whose event never came
+
+
+async def add_held_faces(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """One held face message past its grace period, one still within it."""
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        camera = Camera(
+            code="cam-01",
+            name="Camera 1",
+            source_type=CameraSourceType.RTSP,
+            source_ref="rtsp://media-server/cam-01",
+        )
+        session.add(camera)
+        await session.flush()
+        for expires_at in (now - timedelta(seconds=1), now + timedelta(minutes=5)):
+            session.add(
+                FaceMessageHold(
+                    event_id=uuid.uuid4(),
+                    track_id=1,
+                    camera_id=camera.id,
+                    snapshot_quality=SnapshotQuality.NO_USABLE_FACE,
+                    received_at=expires_at - timedelta(seconds=60),
+                    expires_at=expires_at,
+                )
+            )
+        await session.commit()
+
+
+async def held(sessions: async_sessionmaker[AsyncSession]) -> int:
+    async with sessions() as session:
+        statement = select(func.count()).select_from(FaceMessageHold)
+        return await session.scalar(statement) or 0
+
+
+async def test_worker_drops_face_messages_past_their_grace_period(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    await add_held_faces(sessions)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await held(sessions) == 2:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await held(sessions) == 1
+
+
+async def test_a_broken_face_cleanup_does_not_stop_the_timers(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.05)
+
+    async def broken(*args: Any, **kwargs: Any) -> int:
+        raise RuntimeError("bug in the cleanup")
+
+    monkeypatch.setattr("app.workers.timers.drop_expired_holds", broken)
+    await add_due_escalation(sessions)
+
+    await run_until_escalated(migrated_db, sessions)
+
+    assert await escalations(sessions) == 1
+    assert "face message cleanup failed" in caplog.text
+
+
+async def test_face_cleanup_waits_out_a_database_outage_like_the_rest(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def down(*args: Any, **kwargs: Any) -> int:
+        raise OperationalError("DELETE ...", {}, Exception("connection lost"))
+
+    monkeypatch.setattr("app.workers.timers.drop_expired_holds", down)
+    engine = build_engine(migrated_db)
+    try:
+        with pytest.raises(OperationalError):
+            await worker.drop_face_holds(create_session_factory(engine))
     finally:
         await engine.dispose()

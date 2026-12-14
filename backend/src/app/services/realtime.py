@@ -33,7 +33,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import Permission, has_permission
-from app.db.models import Incident, Notification
+from app.db.models import Identification, Incident, Notification
 from app.domain.analytics import (
     AnalyticsLossReason,
     AnalyticsStatus,
@@ -58,6 +58,9 @@ class MessageType(StrEnum):
     # Proposed: a Head of Security saw it, so the other screens stop showing
     # it as unhandled (BE-FR-31). HOS only, like the escalation.
     ESCALATION_ACKNOWLEDGED = "escalation.acknowledged"
+    # A participant's identification changed state. A signal only: the
+    # client reads the result over REST, which is audited (BE-FR-47).
+    IDENTIFICATION_UPDATED = "identification.updated"
     CAMERA_STATUS_CHANGED = "camera.status_changed"  # stream lost or back
     ANALYTICS_STATUS_CHANGED = "analytics.status_changed"  # ML lost or back
 
@@ -81,6 +84,7 @@ _KIND = {
     MessageType.INCIDENT_UPDATED: NotificationKind.INCIDENT_UPDATE,
     MessageType.ESCALATION_RAISED: NotificationKind.ESCALATION,
     MessageType.ESCALATION_ACKNOWLEDGED: NotificationKind.ESCALATION,
+    MessageType.IDENTIFICATION_UPDATED: NotificationKind.IDENTIFICATION_UPDATE,
     MessageType.CAMERA_STATUS_CHANGED: NotificationKind.CAMERA_STATUS,
     MessageType.ANALYTICS_STATUS_CHANGED: NotificationKind.ANALYTICS_STATUS,
 }
@@ -95,6 +99,8 @@ _NEEDS = {
     MessageType.INCIDENT_UPDATED: Permission.INCIDENTS_VIEW,
     MessageType.ESCALATION_RAISED: Permission.ESCALATIONS_VIEW,
     MessageType.ESCALATION_ACKNOWLEDGED: Permission.ESCALATIONS_VIEW,
+    # Never the Administrator (BE-FR-71).
+    MessageType.IDENTIFICATION_UPDATED: Permission.CANDIDATE_VIEW,
     MessageType.CAMERA_STATUS_CHANGED: Permission.CAMERAS_VIEW,
     MessageType.ANALYTICS_STATUS_CHANGED: Permission.CAMERAS_VIEW,
 }
@@ -134,6 +140,27 @@ async def announce(
             # BE-FR-32: only a new incident rings; a suspicion never does
             # (BE-FR-25).
             "sound": message_type is MessageType.INCIDENT_CREATED,
+        },
+    )
+
+
+async def announce_identification(
+    session: AsyncSession, identification: Identification
+) -> None:
+    """Announces a new identification state once the transaction commits.
+
+    Ids and the state only: never a candidate, a score or a face (§9.4).
+    """
+    await session.flush()
+    await _send(
+        session,
+        MessageType.IDENTIFICATION_UPDATED,
+        identification.incident_id,
+        {
+            "incident_id": str(identification.incident_id),
+            "participant_id": str(identification.participant_id),
+            "identification_id": str(identification.id),
+            "status": identification.status.value,
         },
     )
 

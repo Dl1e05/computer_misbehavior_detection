@@ -48,6 +48,13 @@ _INCIDENT_FIELDS = (
 )
 PAYLOAD_FIELDS: dict[MessageType, tuple[str, ...]] = {
     **dict.fromkeys(INCIDENT_MESSAGE_TYPES, _INCIDENT_FIELDS),
+    MessageType.IDENTIFICATION_UPDATED: (
+        "message_id",
+        "incident_id",
+        "participant_id",
+        "identification_id",
+        "status",
+    ),
     MessageType.CAMERA_STATUS_CHANGED: (
         "message_id",
         "camera_id",

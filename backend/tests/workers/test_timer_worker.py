@@ -18,7 +18,11 @@ from app.db.models import (
     Camera,
     Consent,
     Escalation,
+    FaceMessageHold,
+    Identification,
     Incident,
+    Participant,
+    ParticipantEmbedding,
     Person,
     Timer,
     User,
@@ -28,6 +32,7 @@ from app.db.session import build_engine, create_session_factory
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraSourceType
 from app.domain.face import ConsentStatus
+from app.domain.identification import IdentificationStatus, SnapshotQuality
 from app.domain.incident import (
     IncidentStatus,
     IncidentType,
@@ -50,6 +55,7 @@ from app.services.face_db import (
     create_consent,
     create_person,
 )
+from app.services.identification_search import search_due_identifications
 from app.services.timers import fire_due_timers
 from app.services.worker_status import save_worker_status
 from app.workers import timers as worker
@@ -580,3 +586,277 @@ async def test_sweep_waits_out_a_database_outage_like_the_rest(
             await worker.sweep_consents(create_session_factory(engine))
     finally:
         await engine.dispose()
+
+
+# Face messages whose event never came
+
+
+async def add_held_faces(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """One held face message past its grace period, one still within it."""
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        camera = Camera(
+            code="cam-01",
+            name="Camera 1",
+            source_type=CameraSourceType.RTSP,
+            source_ref="rtsp://media-server/cam-01",
+        )
+        session.add(camera)
+        await session.flush()
+        for expires_at in (now - timedelta(seconds=1), now + timedelta(minutes=5)):
+            session.add(
+                FaceMessageHold(
+                    event_id=uuid.uuid4(),
+                    track_id=1,
+                    camera_id=camera.id,
+                    snapshot_quality=SnapshotQuality.NO_USABLE_FACE,
+                    received_at=expires_at - timedelta(seconds=60),
+                    expires_at=expires_at,
+                )
+            )
+        await session.commit()
+
+
+async def held(sessions: async_sessionmaker[AsyncSession]) -> int:
+    async with sessions() as session:
+        statement = select(func.count()).select_from(FaceMessageHold)
+        return await session.scalar(statement) or 0
+
+
+async def test_worker_drops_face_messages_past_their_grace_period(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    await add_held_faces(sessions)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await held(sessions) == 2:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await held(sessions) == 1
+
+
+async def test_a_broken_face_cleanup_does_not_stop_the_timers(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.05)
+
+    async def broken(*args: Any, **kwargs: Any) -> int:
+        raise RuntimeError("bug in the cleanup")
+
+    monkeypatch.setattr("app.workers.timers.drop_expired_holds", broken)
+    await add_due_escalation(sessions)
+
+    await run_until_escalated(migrated_db, sessions)
+
+    assert await escalations(sessions) == 1
+    assert "face message cleanup failed" in caplog.text
+
+
+async def test_face_cleanup_waits_out_a_database_outage_like_the_rest(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def down(*args: Any, **kwargs: Any) -> int:
+        raise OperationalError("DELETE ...", {}, Exception("connection lost"))
+
+    monkeypatch.setattr("app.workers.timers.drop_expired_holds", down)
+    engine = build_engine(migrated_db)
+    try:
+        with pytest.raises(OperationalError):
+            await worker.drop_face_holds(create_session_factory(engine))
+    finally:
+        await engine.dispose()
+
+
+# Identification searches (SRS §11.2)
+
+
+async def add_due_search(sessions: async_sessionmaker[AsyncSession]) -> uuid.UUID:
+    """A fall with one participant whose face matches nobody: no Face DB."""
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        camera = Camera(
+            code="cam-01",
+            name="Camera 1",
+            source_type=CameraSourceType.RTSP,
+            source_ref="rtsp://media-server/cam-01",
+        )
+        session.add(camera)
+        await session.flush()
+        incident = Incident(
+            incident_type=IncidentType.FALL,
+            severity=Severity.HIGH,
+            status=IncidentStatus.NEW,
+            camera_id=camera.id,
+            occurred_at=now,
+            created_received_at=now,
+            model_version="test-model-1",
+        )
+        session.add(incident)
+        await session.flush()
+        participant = Participant(
+            incident_id=incident.id,
+            run_id="run-1",
+            track_id=1,
+            confidence=0.9,
+            model_version="test-model-1",
+        )
+        session.add(participant)
+        await session.flush()
+        session.add(
+            ParticipantEmbedding(
+                participant_id=participant.id,
+                embedding=[1.0] + [0.0] * 511,
+                embedding_model_version="insightface-buffalo_l-1.0",
+            )
+        )
+        identification = Identification(
+            incident_id=incident.id,
+            participant_id=participant.id,
+            next_attempt_at=now,
+        )
+        session.add(identification)
+        await session.commit()
+        return identification.id
+
+
+async def test_worker_runs_due_identification_searches(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    identification_id = await add_due_search(sessions)
+
+    async def status() -> IdentificationStatus:
+        async with sessions() as session:
+            found = await session.get_one(Identification, identification_id)
+            return found.status
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await status() is IdentificationStatus.PENDING:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await status() is IdentificationStatus.NO_MATCH
+
+
+async def test_a_broken_search_does_not_stop_the_timers(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.05)
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("bug in the search")
+
+    monkeypatch.setattr("app.services.identification_search.decide", broken)
+    await add_due_escalation(sessions)
+    async with sessions() as session:
+        camera = await session.scalar(select(Camera))
+        assert camera is not None
+        camera.code = "cam-00"
+        await session.commit()
+    await add_due_search(sessions)
+
+    await run_until_escalated(migrated_db, sessions)
+
+    assert await escalations(sessions) == 1
+    assert "failed, not tried again" in caplog.text
+
+
+async def test_a_slow_search_does_not_delay_the_timers(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BE-FR-34: the searches run in their own task.
+    monkeypatch.setattr(worker, "TICK", 0.05)
+    started = asyncio.Event()
+
+    async def hangs(*args: Any, **kwargs: Any) -> int:
+        started.set()
+        await asyncio.Event().wait()
+        return 0
+
+    monkeypatch.setattr(worker, "search_due_identifications", hangs)
+    await add_due_escalation(sessions)
+
+    await run_until_escalated(migrated_db, sessions)
+
+    assert started.is_set()
+    assert await escalations(sessions) == 1
+
+
+async def test_a_bug_in_the_search_loop_stops_the_worker(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+
+    async def bug(*args: Any, **kwargs: Any) -> int:
+        raise RuntimeError("bug outside any single search")
+
+    monkeypatch.setattr(worker, "search_due_identifications", bug)
+
+    with pytest.raises(RuntimeError, match="bug outside any single search"):
+        async with asyncio.timeout(TIMEOUT):
+            await worker.run(migrated_db)
+
+
+async def test_searches_wait_out_a_database_outage(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    failures = 2
+    real = search_due_identifications
+
+    async def down_twice(*args: Any, **kwargs: Any) -> int:
+        nonlocal failures
+        if failures:
+            failures -= 1
+            raise OperationalError("SELECT ...", {}, Exception("connection lost"))
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "search_due_identifications", down_twice)
+    identification_id = await add_due_search(sessions)
+
+    async def status() -> IdentificationStatus:
+        async with sessions() as session:
+            found = await session.get_one(Identification, identification_id)
+            return found.status
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await status() is IdentificationStatus.PENDING:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await status() is IdentificationStatus.NO_MATCH
+    warnings = [
+        record
+        for record in caplog.records
+        if "identification search: database not reachable" in record.getMessage()
+    ]
+    assert len(warnings) == 2

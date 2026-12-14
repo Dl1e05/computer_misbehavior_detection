@@ -6,6 +6,8 @@ class NotificationKind(StrEnum):
     ALARM = "alarm"
     ESCALATION = "escalation"
     INCIDENT_UPDATE = "incident_update"
+    # A participant's identification changed (a signal, no data; §9.3).
+    IDENTIFICATION_UPDATE = "identification_update"
     CAMERA_STATUS = "camera_status"
     ANALYTICS_STATUS = "analytics_status"
 
@@ -18,5 +20,6 @@ INCIDENT_NOTIFICATION_KINDS: frozenset[NotificationKind] = frozenset(
         NotificationKind.ALARM,
         NotificationKind.ESCALATION,
         NotificationKind.INCIDENT_UPDATE,
+        NotificationKind.IDENTIFICATION_UPDATE,
     }
 )

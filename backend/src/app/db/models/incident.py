@@ -154,6 +154,9 @@ class Participant(EntityMixin, Base):
         # start again in each run of ML. Also serves as the index for
         # incident_id, since it is the first column.
         UniqueConstraint("incident_id", "run_id", "track_id"),
+        # Lets an identification point to (participant, incident) together,
+        # so it cannot name a participant of another incident (P3).
+        UniqueConstraint("id", "incident_id"),
         CheckConstraint(
             "confidence >= 0 AND confidence <= 1", name="confidence_in_range"
         ),

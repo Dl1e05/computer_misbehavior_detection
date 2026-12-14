@@ -36,9 +36,14 @@ class Settings(BaseSettings):
     ml_heartbeat_timeout_seconds: int = Field(default=15, ge=10)
 
     # Identification
-    ident_top_k: PositiveInt = 5
-    ident_match_threshold: float | None = Field(default=None, ge=0, le=1)
-    ident_margin: float | None = Field(default=None, ge=0, le=1)
+    # Persons compared per search (§11.2, proposed K = 5). At least 2: with
+    # one, two close matches (R3) could never be seen.
+    ident_top_k: int = Field(default=5, ge=2, le=50)
+    # Similarity (1 - cosine distance) a person needs to be a match, and how
+    # far ahead of the next one a single match must be (§11.4). Placeholders
+    # until OQ-06 is measured on FAR/FRR (ТЗ §15.2).
+    ident_match_threshold: float = Field(default=0.5, gt=0, le=1)
+    ident_margin: float = Field(default=0.05, ge=0, le=1)
     # Length of a face embedding (InsightFace: 512, ML contract). Must match
     # the face_embeddings column (see _embedding_dim_matches_schema).
     embedding_dim: PositiveInt = EMBEDDING_DIM
@@ -48,6 +53,9 @@ class Settings(BaseSettings):
     face_db_model_version: str = Field(
         default="insightface-buffalo_l-1.0", min_length=1, pattern=r"\S"
     )
+    # How long a face message waits for its event (ML contract: 30-60 s).
+    # It is biometric data, so it is kept no longer than that.
+    face_hold_seconds: int = Field(default=60, ge=1, le=300)
 
     # Event processing
     event_ack_mode: Literal["after_commit"] = "after_commit"

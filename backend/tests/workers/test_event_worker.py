@@ -29,6 +29,7 @@ from app.config import Settings, get_settings
 from app.db.models import (
     AnalyticsNode,
     Camera,
+    Identification,
     Incident,
     ProcessedEvent,
     WorkerStatus,
@@ -44,6 +45,7 @@ from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraSourceType, CameraStatus
 from app.domain.worker import WorkerName
 from app.mqtt.consumer import Ack, EventMessageHandler, HeartbeatMessageHandler
+from app.mqtt.faces import FACE_TOPICS
 from app.mqtt.heartbeat import HEARTBEAT_TOPICS
 from app.services.ingest import IngestOutcome, ingest_event
 from app.services.worker_status import save_worker_status
@@ -51,6 +53,7 @@ from app.workers import events as worker
 
 TOPIC = "videoanalytics/v1/cameras/cam-01/events"
 HEARTBEAT_TOPIC = "videoanalytics/v1/ml/ml-node-1/heartbeat"
+FACE_TOPIC = "videoanalytics/v1/cameras/cam-01/participants"
 # Long enough for a slow CI machine; a passing test returns much earlier.
 TIMEOUT = 15.0
 
@@ -141,11 +144,11 @@ def outcomes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return seen
 
 
-def fall() -> bytes:
+def fall(event_id: str | None = None) -> bytes:
     return json.dumps(
         {
             "schema_version": "1.0",
-            "event_id": str(uuid.uuid4()),
+            "event_id": event_id or str(uuid.uuid4()),
             "event_type": "detection",
             "camera_id": "cam-01",
             # The worker sets received_at to now; any past time is valid.
@@ -241,6 +244,48 @@ async def test_event_is_saved_and_acknowledged(
     await running.start()
     await asyncio.sleep(1)
     assert outcomes == ["accepted"]
+
+
+def face_of(event_id: str) -> bytes:
+    return json.dumps(
+        {
+            "schema_version": "1.0",
+            "event_id": event_id,
+            "camera_id": "cam-01",
+            "track_id": 1,
+            "snapshot_quality": "ok",
+            "embedding": [1.0] + [0.0] * 511,
+            "embedding_model_version": "insightface-buffalo_l-1.0",
+        }
+    ).encode()
+
+
+@pytest.mark.parametrize("face_first", [False, True])
+async def test_face_message_is_saved_and_acknowledged(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    running: Worker,
+    face_first: bool,
+) -> None:
+    # On its own topic, before or after its event (ML contract).
+    event_id = str(uuid.uuid4())
+    await running.start()
+    if face_first:
+        await publish(settings, face_of(event_id), topic=FACE_TOPIC)
+        await publish(settings, fall(event_id))
+    else:
+        await publish(settings, fall(event_id))
+        await publish(settings, face_of(event_id), topic=FACE_TOPIC)
+
+    async def identified() -> bool:
+        return await count(sessions, Identification) == 1
+
+    await wait_until(identified)
+    # Acknowledged: a restart gets nothing again.
+    await running.stop()
+    await running.start()
+    await asyncio.sleep(1)
+    assert await count(sessions, Identification) == 1
 
 
 async def test_events_published_while_offline_are_delivered(
@@ -572,6 +617,7 @@ async def test_a_saved_heartbeat_counts_as_progress() -> None:
     assert progress == [1]
     assert client.acked == [1, 2]  # both: a heartbeat is never sent again
     assert (HEARTBEAT_TOPICS, 0) in client.subscribed
+    assert (FACE_TOPICS, 1) in client.subscribed
     # Connected while messages came; not once the connection ended. A
     # heartbeat is not an event.
     assert heartbeats.connected == [True, True]
@@ -579,6 +625,37 @@ async def test_a_saved_heartbeat_counts_as_progress() -> None:
     # Busy while each message is in work, not while waiting for the next.
     assert heartbeats.busy == [True, True]
     assert broker.busy_since is None
+
+
+class SavingHandler:
+    """Saves every message, as far as consume() can tell."""
+
+    def __init__(self) -> None:
+        self.topics: list[str] = []
+
+    async def handle(self, topic: str, payload: bytes, received_at: datetime) -> Ack:
+        self.topics.append(topic)
+        return Ack.ACK
+
+
+async def test_a_face_message_is_not_an_event_for_the_health_check() -> None:
+    # last_event_at says when ML last reported an incident; a face message
+    # only follows one.
+    client = FakeClient([aiomqtt.Message(FACE_TOPIC, b"face", 1, False, 1, None)])
+    handler = SavingHandler()
+    broker = worker.BrokerState()
+
+    await worker.consume(
+        cast(aiomqtt.Client, client),
+        cast(EventMessageHandler, handler),
+        cast(HeartbeatMessageHandler, None),
+        lambda: None,
+        broker,
+    )
+
+    assert handler.topics == [FACE_TOPIC]
+    assert client.acked == [1]
+    assert broker.last_event_at is None
 
 
 # Reporting for the health check (SRS §18.6, BE-FR-09)

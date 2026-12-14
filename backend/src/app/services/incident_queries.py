@@ -26,12 +26,14 @@ from app.db.models import (
     Camera,
     Clip,
     Escalation,
+    Identification,
     Incident,
     Participant,
     Timer,
     Zone,
 )
 from app.domain.audit import AuditObjectType, AuditResult
+from app.domain.identification import IdentificationStatus
 from app.domain.incident import (
     SEVERITY_RANK,
     IncidentStatus,
@@ -217,6 +219,8 @@ class CardData:
     # Only the timers still running: a fired or cancelled one is history.
     pending_timers: list[Timer]
     clip: Clip | None
+    # participant id -> state, for participants with a face from ML.
+    identification_statuses: dict[uuid.UUID, IdentificationStatus]
 
 
 async def card(session: AsyncSession, incident_id: uuid.UUID) -> CardData | None:
@@ -250,6 +254,12 @@ async def card(session: AsyncSession, incident_id: uuid.UUID) -> CardData | None
     )
     # At most one: clips.incident_id is unique (BE-FR-48).
     clip = await session.scalar(select(Clip).where(Clip.incident_id == incident_id))
+    # The state only, never a result: reading one is audited (BE-FR-47).
+    statuses = await session.execute(
+        select(Identification.participant_id, Identification.status).where(
+            Identification.incident_id == incident_id
+        )
+    )
     return CardData(
         incident=incident,
         camera=camera,
@@ -257,6 +267,7 @@ async def card(session: AsyncSession, incident_id: uuid.UUID) -> CardData | None
         participants=list(participants),
         pending_timers=list(timers),
         clip=clip,
+        identification_statuses={row[0]: row[1] for row in statuses.all()},
     )
 
 

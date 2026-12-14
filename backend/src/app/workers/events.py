@@ -1,6 +1,7 @@
 """Event worker: receives ML events over MQTT and saves them (SRS §7.1).
 
-Also receives the ML nodes' heartbeats on the same connection (SRS §15 F1),
+Also receives the face messages of incident participants (ML contract) and
+the ML nodes' heartbeats on the same connection (SRS §15 F1),
 and reports every few seconds whether it is connected to the broker, for the
 health check (BE-FR-09).
 
@@ -35,6 +36,7 @@ from app.mqtt.consumer import (
     EventMessageHandler,
     HeartbeatMessageHandler,
 )
+from app.mqtt.faces import FACE_TOPICS
 from app.mqtt.heartbeat import HEARTBEAT_TOPICS
 from app.services.worker_status import REPORT_EVERY, save_worker_status
 
@@ -111,6 +113,9 @@ async def consume(
     the connection is lost. Keeps broker up to date meanwhile.
     """
     await client.subscribe(EVENT_TOPICS, qos=1)
+    # QoS 1 and the same acknowledgement after commit: a lost face message
+    # would leave the participant without identification.
+    await client.subscribe(FACE_TOPICS, qos=1)
     # QoS 0: the broker keeps nothing of it for us while we are offline. A
     # kept Last Will would arrive after a restart with the time of arrival,
     # and could mark a node lost that has restarted since. A node that died
@@ -148,7 +153,8 @@ async def _handle(
             # timeout, after every reconnect.
             on_saved()
         return
-    broker.last_event_at = received_at
+    if not message.topic.matches(FACE_TOPICS):
+        broker.last_event_at = received_at
     ack = await handler.handle(topic, message.payload, received_at)
     if ack is Ack.RETRY:
         raise _NotSaved

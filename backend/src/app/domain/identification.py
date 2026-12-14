@@ -6,6 +6,9 @@ lets be searched, and its result is a candidate for the Head of Security
 to confirm, never an established identity.
 """
 
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 
 from app.domain.incident import IncidentStatus
@@ -76,3 +79,44 @@ class SnapshotQuality(StrEnum):
     OK = "ok"
     # No face good enough to compare: no vector is kept (R4).
     NO_USABLE_FACE = "no_usable_face"
+
+
+@dataclass(frozen=True)
+class Match:
+    """One searchable person and their best similarity to the face."""
+
+    person_id: uuid.UUID
+    # 1 - cosine distance: 1 is the same direction. Not an accuracy figure.
+    score: float
+
+
+@dataclass(frozen=True)
+class Decision:
+    status: IdentificationStatus
+    # CANDIDATE_PRESENTED only.
+    candidate: Match | None = None
+    # AMBIGUOUS only: how many persons were too close to tell apart.
+    close_matches: int | None = None
+
+
+def decide(matches: Sequence[Match], *, threshold: float, margin: float) -> Decision:
+    """Rules R1-R3 of §11.4 on the best matches, best first.
+
+    R1: nobody reaches the threshold: no_match.
+    R2: exactly one does, at least `margin` ahead of the next: a candidate.
+    R3: two or more reach it, or the next is within `margin` of the best:
+        ambiguous, and no candidate is named (BE-FR-41).
+    """
+    if any(a.score < b.score for a, b in zip(matches, matches[1:], strict=False)):
+        raise ValueError("matches must be sorted best first")
+    if not matches or matches[0].score < threshold:
+        return Decision(IdentificationStatus.NO_MATCH)
+    best = matches[0]
+    close = [
+        match
+        for match in matches
+        if match.score >= threshold or best.score - match.score < margin
+    ]
+    if len(close) > 1:
+        return Decision(IdentificationStatus.AMBIGUOUS, close_matches=len(close))
+    return Decision(IdentificationStatus.CANDIDATE_PRESENTED, candidate=best)

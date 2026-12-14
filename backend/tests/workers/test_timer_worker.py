@@ -19,7 +19,10 @@ from app.db.models import (
     Consent,
     Escalation,
     FaceMessageHold,
+    Identification,
     Incident,
+    Participant,
+    ParticipantEmbedding,
     Person,
     Timer,
     User,
@@ -29,7 +32,7 @@ from app.db.session import build_engine, create_session_factory
 from app.domain.analytics import AnalyticsLossReason, AnalyticsNodeStatus
 from app.domain.camera import CameraSourceType
 from app.domain.face import ConsentStatus
-from app.domain.identification import SnapshotQuality
+from app.domain.identification import IdentificationStatus, SnapshotQuality
 from app.domain.incident import (
     IncidentStatus,
     IncidentType,
@@ -672,3 +675,106 @@ async def test_face_cleanup_waits_out_a_database_outage_like_the_rest(
             await worker.drop_face_holds(create_session_factory(engine))
     finally:
         await engine.dispose()
+
+
+# Identification searches (SRS §11.2)
+
+
+async def add_due_search(sessions: async_sessionmaker[AsyncSession]) -> uuid.UUID:
+    """A fall with one participant whose face matches nobody: no Face DB."""
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        camera = Camera(
+            code="cam-01",
+            name="Camera 1",
+            source_type=CameraSourceType.RTSP,
+            source_ref="rtsp://media-server/cam-01",
+        )
+        session.add(camera)
+        await session.flush()
+        incident = Incident(
+            incident_type=IncidentType.FALL,
+            severity=Severity.HIGH,
+            status=IncidentStatus.NEW,
+            camera_id=camera.id,
+            occurred_at=now,
+            created_received_at=now,
+            model_version="test-model-1",
+        )
+        session.add(incident)
+        await session.flush()
+        participant = Participant(
+            incident_id=incident.id,
+            run_id="run-1",
+            track_id=1,
+            confidence=0.9,
+            model_version="test-model-1",
+        )
+        session.add(participant)
+        await session.flush()
+        session.add(
+            ParticipantEmbedding(
+                participant_id=participant.id,
+                embedding=[1.0] + [0.0] * 511,
+                embedding_model_version="insightface-buffalo_l-1.0",
+            )
+        )
+        identification = Identification(
+            incident_id=incident.id,
+            participant_id=participant.id,
+            next_attempt_at=now,
+        )
+        session.add(identification)
+        await session.commit()
+        return identification.id
+
+
+async def test_worker_runs_due_identification_searches(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    identification_id = await add_due_search(sessions)
+
+    async def status() -> IdentificationStatus:
+        async with sessions() as session:
+            found = await session.get_one(Identification, identification_id)
+            return found.status
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await status() is IdentificationStatus.PENDING:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await status() is IdentificationStatus.NO_MATCH
+
+
+async def test_a_broken_search_does_not_stop_the_timers(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.05)
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("bug in the search")
+
+    monkeypatch.setattr("app.services.identification_search.decide", broken)
+    await add_due_escalation(sessions)
+    async with sessions() as session:
+        camera = await session.scalar(select(Camera))
+        assert camera is not None
+        camera.code = "cam-00"
+        await session.commit()
+    await add_due_search(sessions)
+
+    await run_until_escalated(migrated_db, sessions)
+
+    assert await escalations(sessions) == 1
+    assert "failed, left until restart" in caplog.text

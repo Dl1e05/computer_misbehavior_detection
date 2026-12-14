@@ -158,3 +158,30 @@ def test_face_hold_is_short(seconds: int) -> None:
     # Biometric data: kept only for the grace period.
     with pytest.raises(ValidationError, match="face_hold_seconds"):
         make_settings(face_hold_seconds=seconds)
+
+
+def test_identification_placeholders() -> None:
+    # OQ-06: placeholders until FAR/FRR are measured.
+    settings = make_settings()
+    assert (
+        settings.ident_top_k,
+        settings.ident_match_threshold,
+        settings.ident_margin,
+    ) == (5, 0.5, 0.05)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("ident_top_k", 1),
+        ("ident_top_k", 51),
+        ("ident_match_threshold", 0),
+        ("ident_match_threshold", 1.1),
+        ("ident_margin", -0.1),
+        ("ident_margin", 1.1),
+    ],
+)
+def test_identification_settings_are_checked(field: str, value: float) -> None:
+    with pytest.raises(ValidationError, match=field):
+        overrides: dict[str, Any] = {field: value}
+        make_settings(**overrides)

@@ -5,6 +5,8 @@ and every few seconds it reports that it runs, for the health check. Once a
 minute it expires consents past their end, so their persons can no longer
 be searched (BE-FR-65). Every tick it also deletes face messages whose event
 never came: they hold biometric data, kept only for their grace period.
+And it runs the due identification searches (SRS §11.2): asynchronous, so
+they never delay an alarm (BE-FR-34).
 
 Run: python -m app.workers.timers
 
@@ -32,6 +34,10 @@ from app.domain.worker import WorkerName
 from app.services.analytics import mark_silent_nodes_lost
 from app.services.face_db import expire_consents
 from app.services.identification import drop_expired_holds
+from app.services.identification_search import (
+    SearchRules,
+    search_due_identifications,
+)
 from app.services.timers import fire_due_timers
 from app.services.worker_status import REPORT_EVERY, save_worker_status
 
@@ -124,8 +130,11 @@ async def run(settings: Settings) -> None:
         await wait_for_database(engine, first_delay=TICK, max_delay=MAX_DELAY)
         sessions = create_session_factory(engine)
         heartbeat_timeout = timedelta(seconds=settings.ml_heartbeat_timeout_seconds)
-        # Timers that failed in this process; tried again after a restart.
+        search_rules = SearchRules.from_settings(settings)
+        # Timers and searches that failed in this process; tried again
+        # after a restart.
         broken: set[uuid.UUID] = set()
+        broken_searches: set[uuid.UUID] = set()
         delay = TICK
         # Monotonic: a clock set back must not stop the reports.
         next_report = time.monotonic()
@@ -137,6 +146,12 @@ async def run(settings: Settings) -> None:
                 )
                 await check_heartbeats(sessions, heartbeat_timeout)
                 await drop_face_holds(sessions)
+                searched = await search_due_identifications(
+                    sessions,
+                    search_rules,
+                    datetime.now(UTC),
+                    broken=broken_searches,
+                )
                 if time.monotonic() >= next_sweep:
                     more = await sweep_consents(sessions)
                     next_sweep = time.monotonic() + (0 if more else CONSENT_SWEEP_EVERY)
@@ -161,6 +176,8 @@ async def run(settings: Settings) -> None:
                 continue
             if fired:
                 logger.info("fired %d timers", fired)
+            if searched:
+                logger.info("ran %d identification searches", searched)
             delay = TICK
             await asyncio.sleep(TICK)
     finally:

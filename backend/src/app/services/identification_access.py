@@ -175,8 +175,14 @@ async def decide_candidate(
     )
     if identification is None:
         raise not_found("Identification")
-    incident = await session.get_one(Incident, identification.incident_id)
-    if incident.status not in IDENTIFIABLE_INCIDENT_STATUSES:
+    # FOR SHARE: a false alarm saved at the same time waits for this
+    # decision, or this decision sees it (P2).
+    incident_status = await session.scalar(
+        select(Incident.status)
+        .where(Incident.id == identification.incident_id)
+        .with_for_update(read=True)
+    )
+    if incident_status not in IDENTIFIABLE_INCIDENT_STATUSES:
         raise not_allowed()
     if identification.status is not IdentificationStatus.CANDIDATE_PRESENTED:
         raise ChangeFailed(

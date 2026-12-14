@@ -5,8 +5,9 @@ and every few seconds it reports that it runs, for the health check. Once a
 minute it expires consents past their end, so their persons can no longer
 be searched (BE-FR-65). Every tick it also deletes face messages whose event
 never came: they hold biometric data, kept only for their grace period.
-And it runs the due identification searches (SRS §11.2): asynchronous, so
-they never delay an alarm (BE-FR-34).
+Beside that loop, in its own task, it runs the due identification searches
+(SRS §11.2): a slow Face DB (up to 2 s a search) never delays a timer
+(BE-FR-34).
 
 Run: python -m app.workers.timers
 
@@ -113,6 +114,40 @@ async def drop_face_holds(sessions: async_sessionmaker[AsyncSession]) -> int:
     return dropped
 
 
+async def run_searches(
+    sessions: async_sessionmaker[AsyncSession], rules: SearchRules
+) -> None:
+    """Runs the due identification searches every tick, until cancelled.
+
+    Its own loop, with its own wait while the database is down. A bug
+    outside a single search is raised: run() then stops the worker.
+    """
+    # Searches that failed with a bug in this process; see
+    # search_due_identifications.
+    broken: set[uuid.UUID] = set()
+    delay = TICK
+    while True:
+        try:
+            searched = await search_due_identifications(
+                sessions, rules, datetime.now(UTC), broken=broken
+            )
+        except Exception as error:
+            if not is_database_unavailable(error):
+                raise
+            logger.warning(
+                "identification search: database not reachable (%s), retry in %.0fs",
+                describe(error),
+                delay,
+            )
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, MAX_DELAY)
+            continue
+        if searched:
+            logger.info("ran %d identification searches", searched)
+        delay = TICK
+        await asyncio.sleep(TICK)
+
+
 async def report_running(
     sessions: async_sessionmaker[AsyncSession], started_at: datetime
 ) -> None:
@@ -130,58 +165,65 @@ async def run(settings: Settings) -> None:
         await wait_for_database(engine, first_delay=TICK, max_delay=MAX_DELAY)
         sessions = create_session_factory(engine)
         heartbeat_timeout = timedelta(seconds=settings.ml_heartbeat_timeout_seconds)
-        search_rules = SearchRules.from_settings(settings)
-        # Timers and searches that failed in this process; tried again
-        # after a restart.
-        broken: set[uuid.UUID] = set()
-        broken_searches: set[uuid.UUID] = set()
-        delay = TICK
-        # Monotonic: a clock set back must not stop the reports.
-        next_report = time.monotonic()
-        next_sweep = time.monotonic()
-        while True:
-            try:
-                fired = await fire_due_timers(
-                    sessions, datetime.now(UTC), broken=broken
-                )
-                await check_heartbeats(sessions, heartbeat_timeout)
-                await drop_face_holds(sessions)
-                searched = await search_due_identifications(
-                    sessions,
-                    search_rules,
-                    datetime.now(UTC),
-                    broken=broken_searches,
-                )
-                if time.monotonic() >= next_sweep:
-                    more = await sweep_consents(sessions)
-                    next_sweep = time.monotonic() + (0 if more else CONSENT_SWEEP_EVERY)
-                # After the work: a worker that keeps failing on it does not
-                # report itself running.
-                if time.monotonic() >= next_report:
-                    await report_running(sessions, started_at)
-                    next_report = time.monotonic() + REPORT_EVERY
-            except Exception as error:
-                # Errors of single timers are handled inside; anything else
-                # (in the heartbeat check too) is a bug and stops the worker
-                # loudly.
-                if not is_database_unavailable(error):
-                    raise
-                logger.warning(
-                    "database not reachable (%s), retry in %.0fs",
-                    describe(error),
-                    delay,
-                )
-                await asyncio.sleep(delay)
-                delay = min(delay * 2, MAX_DELAY)
-                continue
-            if fired:
-                logger.info("fired %d timers", fired)
-            if searched:
-                logger.info("ran %d identification searches", searched)
-            delay = TICK
-            await asyncio.sleep(TICK)
+        searches = asyncio.create_task(
+            run_searches(sessions, SearchRules.from_settings(settings))
+        )
+        try:
+            await _run_timers(sessions, heartbeat_timeout, started_at, searches)
+        finally:
+            searches.cancel()
+            await asyncio.gather(searches, return_exceptions=True)
     finally:
         await engine.dispose()
+
+
+async def _run_timers(
+    sessions: async_sessionmaker[AsyncSession],
+    heartbeat_timeout: timedelta,
+    started_at: datetime,
+    searches: "asyncio.Task[None]",
+) -> None:
+    # Timers that failed in this process; tried again after a restart.
+    broken: set[uuid.UUID] = set()
+    delay = TICK
+    # Monotonic: a clock set back must not stop the reports.
+    next_report = time.monotonic()
+    next_sweep = time.monotonic()
+    while True:
+        if searches.done():
+            # The searches stopped on a bug: so does the worker, loudly.
+            searches.result()
+            raise RuntimeError("identification searches stopped")
+        try:
+            fired = await fire_due_timers(sessions, datetime.now(UTC), broken=broken)
+            await check_heartbeats(sessions, heartbeat_timeout)
+            await drop_face_holds(sessions)
+            if time.monotonic() >= next_sweep:
+                more = await sweep_consents(sessions)
+                next_sweep = time.monotonic() + (0 if more else CONSENT_SWEEP_EVERY)
+            # After the work: a worker that keeps failing on it does not
+            # report itself running.
+            if time.monotonic() >= next_report:
+                await report_running(sessions, started_at)
+                next_report = time.monotonic() + REPORT_EVERY
+        except Exception as error:
+            # Errors of single timers are handled inside; anything else
+            # (in the heartbeat check too) is a bug and stops the worker
+            # loudly.
+            if not is_database_unavailable(error):
+                raise
+            logger.warning(
+                "database not reachable (%s), retry in %.0fs",
+                describe(error),
+                delay,
+            )
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, MAX_DELAY)
+            continue
+        if fired:
+            logger.info("fired %d timers", fired)
+        delay = TICK
+        await asyncio.sleep(TICK)
 
 
 async def _main() -> None:

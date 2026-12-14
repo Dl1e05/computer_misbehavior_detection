@@ -403,6 +403,22 @@ async def test_disabled_camera_is_refused(
     assert outcome == rejected(FailureCode.UNKNOWN_CAMERA)
 
 
+async def test_face_of_an_accepted_event_is_attached_after_the_camera_is_disabled(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    # Like a redelivered event: accepted is accepted (§7.2).
+    camera = await make_camera("cam-01")
+    payload = event()
+    await send_event(db_session, payload)
+    camera.enabled = False
+    await db_session.flush()
+
+    outcome = await send_face(db_session, face(payload["event_id"]))
+
+    assert outcome == FaceOutcome(FaceStatus.ATTACHED)
+    assert await count(db_session, Identification) == 1
+
+
 @pytest.mark.usefixtures("camera_id")
 async def test_invalid_message_leaves_a_dead_letter_without_face_data(
     db_session: AsyncSession, caplog: pytest.LogCaptureFixture

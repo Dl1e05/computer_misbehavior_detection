@@ -37,6 +37,7 @@ from app.services.identification_search import (
     search_due_identifications,
     top_matches,
 )
+from app.services.realtime import announce_identification
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 MODEL = "insightface-buffalo_l-1.0"
@@ -732,9 +733,13 @@ async def test_a_bug_in_one_search_does_not_stop_the_others(
 
     assert ran == 1
     assert broken == {first.id}
-    assert (await reloaded(db_session, first)).status is IdentificationStatus.PENDING
+    ended = await reloaded(db_session, first)
+    # Ended: never searched, and not shown as running any more.
+    assert (ended.status, ended.next_attempt_at) == (IdentificationStatus.PENDING, None)
     assert (await reloaded(db_session, second)).status is IdentificationStatus.NO_MATCH
-    assert f"identification {first.id} failed" in caplog.text
+    assert f"identification {first.id} failed, not tried again" in caplog.text
+    # The screens are told it stopped.
+    assert (Role.OPERATOR, first.incident_id) in await signals(db_session)
     # Left out of later calls with the same set.
     assert await search_due_identifications(factory, RULES, NOW, broken=broken) == 0
 
@@ -759,3 +764,98 @@ async def test_a_slow_search_is_cut_off(
 
     found = await reloaded(db_session, due)
     assert found.status is IdentificationStatus.DATABASE_UNAVAILABLE
+
+
+async def test_a_search_that_cannot_be_ended_stays_broken(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_due: MakeDue,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Ending it is best effort: a second failure is logged, not raised.
+    due = await make_due()
+
+    def broken_decide(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("bug")
+
+    async def broken_announce(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("bug too")
+
+    monkeypatch.setattr(identification_search, "decide", broken_decide)
+    monkeypatch.setattr(
+        identification_search, "announce_identification", broken_announce
+    )
+    broken: set[uuid.UUID] = set()
+
+    assert await search_due_identifications(factory, RULES, NOW, broken=broken) == 0
+
+    assert broken == {due.id}
+    assert f"could not end identification {due.id}" in caplog.text
+
+
+async def test_an_incident_dismissed_during_the_search_gets_no_result(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_due: MakeDue,
+    make_person: MakePerson,
+    incident: Incident,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # P2 is checked again, locked, before the result is saved.
+    await make_person(at(0.75))
+    due = await make_due()
+    real = top_matches
+
+    async def dismissed_meanwhile(
+        session: AsyncSession, *args: Any, **kwargs: Any
+    ) -> Any:
+        found = await real(session, *args, **kwargs)
+        await session.execute(
+            update(Incident)
+            .where(Incident.id == incident.id)
+            .values(status=IncidentStatus.FALSE_ALARM)
+        )
+        return found
+
+    monkeypatch.setattr(identification_search, "top_matches", dismissed_meanwhile)
+
+    await search(factory)
+
+    found = await reloaded(db_session, due)
+    assert (found.status, found.candidate_person_id, found.next_attempt_at) == (
+        IdentificationStatus.PENDING,
+        None,
+        None,
+    )
+    [entry] = await audit_entries(db_session)
+    assert (entry.result, entry.reason) == (
+        AuditResult.DENIED,
+        "IDENTIFICATION_NOT_ALLOWED",
+    )
+    assert await signals(db_session) == []
+
+
+async def test_saving_the_result_is_not_under_the_search_timeout(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_due: MakeDue,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # SET LOCAL outlives the savepoint: a slow save (a lock wait) must not
+    # be cut off and taken for a Face DB outage.
+    before = (await db_session.execute(text("SHOW statement_timeout"))).scalar()
+    seen: list[str | None] = []
+    real = announce_identification
+
+    async def spy(session: AsyncSession, identification: Identification) -> None:
+        seen.append((await session.execute(text("SHOW statement_timeout"))).scalar())
+        await real(session, identification)
+
+    monkeypatch.setattr(identification_search, "announce_identification", spy)
+    await make_due()
+
+    await search(factory)
+
+    assert seen == [before]
+    assert before != f"{identification_search.SEARCH_TIMEOUT_MS}ms"

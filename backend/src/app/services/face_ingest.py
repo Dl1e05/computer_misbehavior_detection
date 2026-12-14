@@ -102,13 +102,17 @@ async def ingest_face_message(
     camera = await session.scalar(
         select(Camera).where(Camera.code == message.camera_id)
     )
-    if camera is None or not camera.enabled:
+    if camera is None:
         return await reject(
             Rejection(FailureCode.UNKNOWN_CAMERA, "camera_id: unknown or disabled")
         )
 
     stored = await session.get(ProcessedEvent, message.event_id)
     if stored is None:
+        if not camera.enabled:
+            return await reject(
+                Rejection(FailureCode.UNKNOWN_CAMERA, "camera_id: unknown or disabled")
+            )
         # Sent 1-3 s after its event, but on another topic: the event may
         # still be on its way, or may have been rejected.
         if await is_held(session, message.event_id, message.track_id):
@@ -122,6 +126,8 @@ async def ingest_face_message(
         )
         return FaceOutcome(FaceStatus.HELD)
 
+    # The event was accepted: its face is attached even if the camera has
+    # been disabled since, as a redelivered event is still a duplicate.
     incident = await session.get_one(Incident, uuid.UUID(stored.result["incident_id"]))
     result = await attach_face(
         session,

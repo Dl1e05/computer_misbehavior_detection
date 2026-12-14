@@ -79,9 +79,10 @@ async def search_due_identifications(
 ) -> int:
     """Runs the due searches, one transaction each; returns how many ran.
 
-    As with timers: one that fails for a reason other than a database
-    outage is added to `broken` and left until a restart, so it cannot
-    block the others.
+    One that fails for a reason other than a database outage (a bug) is
+    ended: it is not tried again, so it cannot block the others, and the
+    screens stop showing it as running. It is also added to `broken`, in
+    case even ending it fails.
     """
     statement = (
         select(Identification.id)
@@ -105,12 +106,33 @@ async def search_due_identifications(
             if broken is not None:
                 broken.add(identification_id)
             logger.error(
-                "identification %s failed, left until restart (%s)",
+                "identification %s failed, not tried again (%s)",
                 identification_id,
                 describe(error),
                 exc_info=not isinstance(error, StatementError),
             )
+            await _end(session_factory, identification_id)
     return ran
+
+
+async def _end(
+    session_factory: async_sessionmaker[AsyncSession], identification_id: uuid.UUID
+) -> None:
+    """No more attempts for a search that failed with a bug.
+
+    Its state stays (pending: never searched). Best effort: if this fails
+    too, the id is in `broken` and the search is skipped until a restart.
+    """
+    try:
+        async with session_factory() as session:
+            identification = await session.get(Identification, identification_id)
+            if identification is None or identification.next_attempt_at is None:
+                return
+            identification.next_attempt_at = None
+            await announce_identification(session, identification)
+            await session.commit()
+    except Exception:
+        logger.exception("could not end identification %s", identification_id)
 
 
 async def _search_one(
@@ -132,24 +154,21 @@ async def _search_one(
         )
         if identification is None:
             return False
-        incident = await session.get_one(Incident, identification.incident_id)
         identification.attempts += 1
         identification.next_attempt_at = None
 
-        if incident.status not in IDENTIFIABLE_INCIDENT_STATUSES:
+        if not await _identifiable(session, identification, lock=False):
             # P2 no longer holds (e.g. a false alarm since the face came):
             # no query at all (§11.1). The result stays pending, never run.
-            session.add(
-                _entry(
-                    identification,
-                    result=AuditResult.DENIED,
-                    reason=FailureCode.IDENTIFICATION_NOT_ALLOWED.value,
-                )
-            )
-            await session.commit()
-            return True
+            return await _not_allowed(session, identification)
 
         decision = await _decide(session, identification, rules, now)
+        # Again, locked until the result is saved: the incident may have
+        # been dismissed while the search ran. FOR SHARE only now, so a
+        # status change waits for these few writes, not for the search.
+        if not await _identifiable(session, identification, lock=True):
+            # Its result is thrown away.
+            return await _not_allowed(session, identification)
         if decision is None:
             _unavailable(identification, now)
             session.add(
@@ -178,6 +197,29 @@ async def _search_one(
         return True
 
 
+async def _identifiable(
+    session: AsyncSession, identification: Identification, *, lock: bool
+) -> bool:
+    # The column, not the object: always read from the database.
+    statement = select(Incident.status).where(Incident.id == identification.incident_id)
+    if lock:
+        statement = statement.with_for_update(read=True)
+    status = await session.scalar(statement)
+    return status in IDENTIFIABLE_INCIDENT_STATUSES
+
+
+async def _not_allowed(session: AsyncSession, identification: Identification) -> bool:
+    session.add(
+        _entry(
+            identification,
+            result=AuditResult.DENIED,
+            reason=FailureCode.IDENTIFICATION_NOT_ALLOWED.value,
+        )
+    )
+    await session.commit()
+    return True
+
+
 async def _decide(
     session: AsyncSession,
     identification: Identification,
@@ -198,11 +240,14 @@ async def _decide(
         return Decision(IdentificationStatus.MODEL_VERSION_MISMATCH)
     try:
         async with session.begin_nested():
-            # LOCAL: until this transaction ends (or the savepoint fails).
+            # LOCAL: until this transaction ends, or the savepoint is rolled
+            # back. Releasing it keeps the setting, so it is reset below:
+            # saving the result must not count as a timed-out search.
             await session.execute(
                 text(f"SET LOCAL statement_timeout = {SEARCH_TIMEOUT_MS}")
             )
             matches = await top_matches(session, face.embedding, rules=rules, now=now)
+            await session.execute(text("SET LOCAL statement_timeout = DEFAULT"))
     except DBAPIError as error:
         if is_database_unavailable(error) and not _timed_out(error):
             # The whole database is gone: nothing can be saved, so the

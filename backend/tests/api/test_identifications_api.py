@@ -1,5 +1,6 @@
 """Identification results and decisions over HTTP (SRS §8.7, §10 rows 12-16)."""
 
+import asyncio
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -664,6 +665,39 @@ async def test_no_decision_on_a_dismissed_incident(
 
     assert (status, code) == (409, "IDENTIFICATION_NOT_ALLOWED")
     assert entry.result is AuditResult.DENIED
+
+
+async def test_a_confirmation_waits_for_a_false_alarm_being_saved(
+    live_sessions: Sessions, live_client: AsyncClient, live_headers_for: Headers
+) -> None:
+    # P2 under concurrency: the Operator's FALSE_ALARM is not committed yet.
+    setup = await build_live(live_sessions)
+    headers = await live_headers_for(Role.HEAD_OF_SECURITY)
+    async with live_sessions() as operator:
+        await operator.execute(
+            update(Incident)
+            .where(Incident.id == setup.incident_id)
+            .values(status=IncidentStatus.FALSE_ALARM)
+        )
+        confirm = asyncio.create_task(
+            live_client.post(
+                setup.decision("confirm"),
+                json={"candidate_id": str(setup.person_id)},
+                headers=headers,
+            )
+        )
+        await asyncio.sleep(0.3)
+        # Waiting for the incident row, not deciding on the old status.
+        assert not confirm.done()
+        await operator.commit()
+
+    response = await asyncio.wait_for(confirm, timeout=10)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "IDENTIFICATION_NOT_ALLOWED"
+    async with live_sessions() as session:
+        stored = await session.get_one(Identification, setup.identification_id)
+    assert stored.status is IdentificationStatus.CANDIDATE_PRESENTED
 
 
 async def test_unknown_identification_is_not_found(

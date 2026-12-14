@@ -55,6 +55,7 @@ from app.services.face_db import (
     create_consent,
     create_person,
 )
+from app.services.identification_search import search_due_identifications
 from app.services.timers import fire_due_timers
 from app.services.worker_status import save_worker_status
 from app.workers import timers as worker
@@ -777,4 +778,85 @@ async def test_a_broken_search_does_not_stop_the_timers(
     await run_until_escalated(migrated_db, sessions)
 
     assert await escalations(sessions) == 1
-    assert "failed, left until restart" in caplog.text
+    assert "failed, not tried again" in caplog.text
+
+
+async def test_a_slow_search_does_not_delay_the_timers(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BE-FR-34: the searches run in their own task.
+    monkeypatch.setattr(worker, "TICK", 0.05)
+    started = asyncio.Event()
+
+    async def hangs(*args: Any, **kwargs: Any) -> int:
+        started.set()
+        await asyncio.Event().wait()
+        return 0
+
+    monkeypatch.setattr(worker, "search_due_identifications", hangs)
+    await add_due_escalation(sessions)
+
+    await run_until_escalated(migrated_db, sessions)
+
+    assert started.is_set()
+    assert await escalations(sessions) == 1
+
+
+async def test_a_bug_in_the_search_loop_stops_the_worker(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+
+    async def bug(*args: Any, **kwargs: Any) -> int:
+        raise RuntimeError("bug outside any single search")
+
+    monkeypatch.setattr(worker, "search_due_identifications", bug)
+
+    with pytest.raises(RuntimeError, match="bug outside any single search"):
+        async with asyncio.timeout(TIMEOUT):
+            await worker.run(migrated_db)
+
+
+async def test_searches_wait_out_a_database_outage(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    failures = 2
+    real = search_due_identifications
+
+    async def down_twice(*args: Any, **kwargs: Any) -> int:
+        nonlocal failures
+        if failures:
+            failures -= 1
+            raise OperationalError("SELECT ...", {}, Exception("connection lost"))
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "search_due_identifications", down_twice)
+    identification_id = await add_due_search(sessions)
+
+    async def status() -> IdentificationStatus:
+        async with sessions() as session:
+            found = await session.get_one(Identification, identification_id)
+            return found.status
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await status() is IdentificationStatus.PENDING:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await status() is IdentificationStatus.NO_MATCH
+    warnings = [
+        record
+        for record in caplog.records
+        if "identification search: database not reachable" in record.getMessage()
+    ]
+    assert len(warnings) == 2

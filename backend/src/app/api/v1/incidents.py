@@ -20,6 +20,10 @@ from app.api.errors import ApiError, request_id_of, validation_error
 from app.api.validators import StorableStr
 from app.auth.permissions import Permission
 from app.db.models import Escalation, Incident, User
+from app.domain.identification import (
+    IDENTIFIABLE_INCIDENT_STATUSES,
+    IdentificationStatus,
+)
 from app.domain.incident import (
     ClipRecordState,
     ClipState,
@@ -63,6 +67,10 @@ class ParticipantOut(BaseModel):
     confidence: float
     # [x1, y1, x2, y2] as fractions of the frame.
     bbox: list[float] | None
+    # The identification state only; the result is read from the audited
+    # identification endpoint. None: no face from ML, or the incident may
+    # not be searched (a suspicion or a false alarm).
+    identification_status: IdentificationStatus | None
 
 
 class TimerOut(BaseModel):
@@ -296,6 +304,7 @@ def _summary_fields(incident: Incident, camera: CameraRef) -> dict[str, object]:
 
 def _card(found: CardData, user: User) -> IncidentCard:
     incident = found.incident
+    identifiable = incident.status in IDENTIFIABLE_INCIDENT_STATUSES
     return IncidentCard(
         **_summary_fields(incident, found.camera),
         zone=IncidentZoneOut(id=found.zone.id, name=found.zone.name)
@@ -308,6 +317,11 @@ def _card(found: CardData, user: User) -> IncidentCard:
                 track_id=participant.track_id,
                 confidence=participant.confidence,
                 bbox=participant.bbox,
+                identification_status=(
+                    found.identification_statuses.get(participant.id)
+                    if identifiable
+                    else None
+                ),
             )
             for participant in found.participants
         ],

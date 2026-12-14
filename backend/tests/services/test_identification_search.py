@@ -18,6 +18,7 @@ from app.db.models import (
     FaceEmbedding,
     Identification,
     Incident,
+    Notification,
     Participant,
     ParticipantEmbedding,
     Person,
@@ -27,6 +28,7 @@ from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.face import EMBEDDING_DIM
 from app.domain.identification import IdentificationStatus, decide
 from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
+from app.domain.notification import NotificationKind
 from app.services import identification_search
 from app.services.identification_search import (
     MAX_ATTEMPTS,
@@ -165,6 +167,15 @@ def make_person(db_session: AsyncSession, admin: User) -> MakePerson:
     return make
 
 
+async def signals(session: AsyncSession) -> list[tuple[Role, uuid.UUID | None]]:
+    rows = await session.scalars(
+        select(Notification)
+        .where(Notification.kind == NotificationKind.IDENTIFICATION_UPDATE)
+        .order_by(Notification.target_role)
+    )
+    return [(row.target_role, row.incident_id) for row in rows]
+
+
 async def search(
     factory: async_sessionmaker[AsyncSession], rules: SearchRules = RULES
 ) -> int:
@@ -236,6 +247,11 @@ async def test_one_close_person_is_presented_as_a_candidate(
     }
     # Who the candidate is stays out of the audit.
     assert str(close.id) not in str(entry.access_context)
+    # §11.2 step 7: Operator and Head of Security are told, nothing more.
+    assert await signals(db_session) == [
+        (Role.HEAD_OF_SECURITY, due.incident_id),
+        (Role.OPERATOR, due.incident_id),
+    ]
 
 
 async def test_nobody_close_is_no_match(
@@ -497,6 +513,8 @@ async def test_a_dismissed_incident_is_not_searched(
         AuditResult.DENIED,
         "IDENTIFICATION_NOT_ALLOWED",
     )
+    # Nothing changed that anyone may see.
+    assert await signals(db_session) == []
 
 
 @pytest.mark.parametrize(

@@ -26,6 +26,7 @@ from app.db.models import (
 )
 from app.domain.identification import IDENTIFIABLE_INCIDENT_STATUSES
 from app.mqtt.faces import FaceMessage
+from app.services.realtime import announce_identification
 
 logger = logging.getLogger(__name__)
 
@@ -123,15 +124,15 @@ async def attach_face(
                 quality_score=face.quality_score,
             )
         )
-    session.add(
-        Identification(
-            incident_id=incident.id,
-            participant_id=participant.id,
-            # Due at once: the timer worker searches on its next tick.
-            next_attempt_at=received_at,
-        )
+    identification = Identification(
+        incident_id=incident.id,
+        participant_id=participant.id,
+        # Due at once: the timer worker searches on its next tick.
+        next_attempt_at=received_at,
     )
-    await session.flush()
+    session.add(identification)
+    # The card can show "search in progress".
+    await announce_identification(session, identification)
     return Attach.ATTACHED
 
 

@@ -36,6 +36,7 @@ from app.domain.identification import (
     Match,
     decide,
 )
+from app.services.realtime import announce_identification
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +169,8 @@ async def _search_one(
                     close_matches=decision.close_matches,
                 )
             )
+        # §11.2 step 7: a signal only; OP and HOS read the result over REST.
+        await announce_identification(session, identification)
         await session.commit()
         logger.info(
             "identification %s: %s", identification.id, identification.status.value

@@ -65,6 +65,8 @@ def hub() -> Hub:
         ("suspicion.created", {Role.OPERATOR, Role.HEAD_OF_SECURITY}),
         ("incident.updated", {Role.OPERATOR, Role.HEAD_OF_SECURITY}),
         ("escalation.raised", {Role.HEAD_OF_SECURITY}),
+        # Never the Administrator (BE-FR-71).
+        ("identification.updated", {Role.OPERATOR, Role.HEAD_OF_SECURITY}),
         # System messages: the only ones the Administrator gets.
         ("camera.status_changed", set(Role)),
         ("analytics.status_changed", set(Role)),
@@ -77,6 +79,7 @@ def test_each_role_gets_only_what_it_may_see(
     message = {
         "camera.status_changed": camera_status(),
         "analytics.status_changed": analytics_status(),
+        "identification.updated": identification_updated(),
     }.get(message_type) or announced(message_type)
 
     reached = hub.deliver(message, now=NOW)
@@ -125,6 +128,18 @@ def camera_status(**changes: Any) -> dict[str, Any]:
     } | changes
 
 
+def identification_updated(**changes: Any) -> dict[str, Any]:
+    return {
+        "type": "identification.updated",
+        "message_id": "m-3",
+        "incident_id": "i-1",
+        "participant_id": "p-1",
+        "identification_id": "d-1",
+        "status": "candidate_presented",
+        "notifications": {"OPERATOR": "id-5", "HEAD_OF_SECURITY": "id-6"},
+    } | changes
+
+
 def analytics_status(**changes: Any) -> dict[str, Any]:
     return {
         "type": "analytics.status_changed",
@@ -161,12 +176,26 @@ def analytics_status(**changes: Any) -> dict[str, Any]:
             },
             id="analytics",
         ),
+        pytest.param(
+            # §9.4: a signal; a candidate or a score never travels.
+            identification_updated(
+                candidate_person_id="x", score=0.9, display_label="Ivan P."
+            ),
+            {
+                "message_id": "m-3",
+                "incident_id": "i-1",
+                "participant_id": "p-1",
+                "identification_id": "d-1",
+                "status": "candidate_presented",
+            },
+            id="identification",
+        ),
     ],
 )
 def test_status_messages_have_their_own_allow_list(
     hub: Hub, message: dict[str, Any], payload: dict[str, Any]
 ) -> None:
-    client = connect(hub, Role.ADMINISTRATOR)
+    client = connect(hub, Role.HEAD_OF_SECURITY)
 
     hub.deliver(message, now=NOW)
 

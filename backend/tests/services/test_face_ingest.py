@@ -18,13 +18,15 @@ from app.db.models import (
     FaceMessageHold,
     Identification,
     Incident,
+    Notification,
     Participant,
     ParticipantEmbedding,
 )
 from app.domain.event import FailureCode
 from app.domain.face import EMBEDDING_DIM
 from app.domain.identification import IdentificationStatus
-from app.domain.incident import IncidentStatus
+from app.domain.incident import IncidentStatus, Role
+from app.domain.notification import NotificationKind
 from app.mqtt.events import EventLimits
 from app.services.face_ingest import (
     FaceOutcome,
@@ -169,6 +171,16 @@ async def test_face_after_its_event_is_attached(db_session: AsyncSession) -> Non
         IdentificationStatus.PENDING,
         FACE_AT,
     )
+    # The card can show the search as started.
+    signals = await db_session.execute(
+        select(Notification.target_role, Notification.incident_id)
+        .where(Notification.kind == NotificationKind.IDENTIFICATION_UPDATE)
+        .order_by(Notification.target_role)
+    )
+    assert [tuple(row) for row in signals] == [
+        (Role.HEAD_OF_SECURITY, participant.incident_id),
+        (Role.OPERATOR, participant.incident_id),
+    ]
 
 
 @pytest.mark.usefixtures("camera_id")

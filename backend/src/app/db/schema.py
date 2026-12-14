@@ -7,4 +7,4 @@ folder. tests/db/test_schema_revision.py fails when a new migration is
 added and this is not updated.
 """
 
-SCHEMA_REVISION = "11a5271ed972"
+SCHEMA_REVISION = "b5d81c3e9f02"

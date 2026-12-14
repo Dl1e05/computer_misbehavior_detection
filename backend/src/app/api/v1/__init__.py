@@ -8,6 +8,7 @@ from app.api.v1.diagnostics import router as diagnostics_router
 from app.api.v1.face_db import consents_router
 from app.api.v1.face_db import router as face_db_router
 from app.api.v1.health import router as health_router
+from app.api.v1.identifications import router as identifications_router
 from app.api.v1.incidents import router as incidents_router
 from app.api.v1.ml import router as ml_router
 from app.api.v1.realtime import router as realtime_router
@@ -17,6 +18,7 @@ main_router = APIRouter(prefix="/api/v1")
 main_router.include_router(health_router)
 main_router.include_router(auth_router)
 main_router.include_router(incidents_router)
+main_router.include_router(identifications_router)
 main_router.include_router(cameras_router)
 main_router.include_router(zones_router)
 main_router.include_router(analytics_router)

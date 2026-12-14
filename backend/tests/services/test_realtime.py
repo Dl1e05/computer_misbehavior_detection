@@ -17,7 +17,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import Settings
-from app.db.models import Camera, Incident, Notification
+from app.db.models import Camera, Identification, Incident, Notification, Participant
 from app.db.session import build_engine, create_session_factory
 from app.domain.analytics import (
     NO_HEARTBEAT_YET,
@@ -26,6 +26,7 @@ from app.domain.analytics import (
     NoHeartbeatYet,
 )
 from app.domain.camera import CameraSourceType, CameraStatus
+from app.domain.identification import IdentificationStatus
 from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
 from app.domain.notification import NotificationKind
 from app.services.realtime import (
@@ -34,6 +35,7 @@ from app.services.realtime import (
     announce,
     announce_analytics_status,
     announce_camera_status,
+    announce_identification,
     audience,
 )
 
@@ -222,6 +224,10 @@ async def test_messages_of_one_change_share_the_version_not_the_id(
         (MessageType.INCIDENT_UPDATED, [Role.HEAD_OF_SECURITY, Role.OPERATOR]),
         (MessageType.ESCALATION_RAISED, [Role.HEAD_OF_SECURITY]),
         (MessageType.ESCALATION_ACKNOWLEDGED, [Role.HEAD_OF_SECURITY]),
+        (
+            MessageType.IDENTIFICATION_UPDATED,
+            [Role.HEAD_OF_SECURITY, Role.OPERATOR],
+        ),
         (MessageType.CAMERA_STATUS_CHANGED, EVERY_ROLE),
         (MessageType.ANALYTICS_STATUS_CHANGED, EVERY_ROLE),
     ],
@@ -381,3 +387,57 @@ async def test_incident_announce_takes_incident_types_only(
         incident = await new_incident(session)
         with pytest.raises(ValueError, match="not about an incident"):
             await announce(session, message_type, incident)
+
+
+# Identification (§9.3)
+
+
+async def test_identification_update_is_a_signal_only(
+    sessions: Sessions, heard: list[dict[str, Any]]
+) -> None:
+    async with sessions() as session:
+        incident = await new_incident(session)
+        participant = Participant(
+            incident_id=incident.id,
+            run_id="run-1",
+            track_id=3,
+            confidence=0.9,
+            model_version="test-model-1",
+            snapshot_ref="snapshots/secret.jpg",
+        )
+        session.add(participant)
+        await session.flush()
+        identification = Identification(
+            incident_id=incident.id,
+            participant_id=participant.id,
+            status=IdentificationStatus.NO_MATCH,
+            model_version="face-1",
+        )
+        session.add(identification)
+        await announce_identification(session, identification)
+        await session.commit()
+    await settle()
+
+    (message,) = about(heard, incident)
+    assert message["type"] == "identification.updated"
+    assert {
+        key: message[key]
+        for key in ("incident_id", "participant_id", "identification_id", "status")
+    } == {
+        "incident_id": str(incident.id),
+        "participant_id": str(participant.id),
+        "identification_id": str(identification.id),
+        "status": "no_match",
+    }
+    assert "secret" not in json.dumps(message)
+    async with sessions() as session:
+        rows = list(
+            await session.scalars(
+                select(Notification).where(Notification.incident_id == incident.id)
+            )
+        )
+    assert sorted(row.target_role for row in rows) == [
+        Role.HEAD_OF_SECURITY,
+        Role.OPERATOR,
+    ]
+    assert {row.kind for row in rows} == {NotificationKind.IDENTIFICATION_UPDATE}

@@ -32,12 +32,17 @@ class ChangeFailed(Exception):
         message: str,
         *,
         current_version: int | None = None,
+        denied: bool | None = None,
     ) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
         self.current_version = current_version
+        # Audited as DENIED rather than FAILED; by default only 403 and 404
+        # are. A 409 can be a denial too: a precondition that forbids the
+        # request (e.g. identification of a suspicion, BE-FR-72).
+        self.denied = status in (403, 404) if denied is None else denied
 
 
 def not_found(what: str) -> ChangeFailed:
@@ -82,14 +87,13 @@ def failed_entry(
     actor: Actor,
     **context: Any,
 ) -> AuditEntry:
-    denied = failure.status in (403, 404)
     return AuditEntry(
         actor_id=actor.id,
         actor_role=actor.role,
         action=action,
         object_type=object_type,
         object_id=str(object_id) if object_id is not None else None,
-        result=AuditResult.DENIED if denied else AuditResult.FAILED,
+        result=AuditResult.DENIED if failure.denied else AuditResult.FAILED,
         reason=failure.code,
         access_context=audit_context(actor.request_id, **context),
     )

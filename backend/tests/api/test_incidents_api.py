@@ -235,6 +235,8 @@ async def test_card_has_its_parts_and_no_secrets(
             "track_id": 4,
             "confidence": 0.8,
             "bbox": [0.1, 0.2, 0.3, 0.4],
+            # No face from ML for it.
+            "identification_status": None,
         }
     ]
     assert body["severity"] == "MEDIUM"

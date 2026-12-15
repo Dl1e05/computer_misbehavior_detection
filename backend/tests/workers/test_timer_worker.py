@@ -1020,6 +1020,7 @@ async def test_worker_clears_a_retention_backlog_without_waiting(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "RETENTION_BACKLOG_PAUSE", 0.05)
     monkeypatch.setattr(retention, "BATCH", 1)
     await add_old_dead_letters(sessions, 3)
 
@@ -1032,6 +1033,29 @@ async def test_worker_clears_a_retention_backlog_without_waiting(
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_a_retention_backlog_does_not_take_every_tick(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The incident timers keep their second (SRS §6.5).
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    swept = 0
+
+    async def backlog(*args: Any, **kwargs: Any) -> RetentionResult:
+        nonlocal swept
+        swept += 1
+        return RetentionResult(deleted={"dead_letters": 1}, more=True)
+
+    monkeypatch.setattr(worker, "delete_expired_rows", backlog)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        await asyncio.sleep(0.5)  # dozens of ticks, far less than the pause
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert swept == 1
 
 
 async def test_a_broken_retention_sweep_does_not_stop_the_timers(

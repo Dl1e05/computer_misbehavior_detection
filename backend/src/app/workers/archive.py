@@ -44,9 +44,12 @@ TICK = 1.0  # seconds
 MAX_DELAY = 30.0
 # Well under the 15 s after which a silent worker counts as down.
 CHECK_TIMEOUT = 3.0
-# Seconds between clip retention sweeps; with a backlog, every tick until
-# it is cleared. Periods are days long: a few minutes late changes nothing.
+# Seconds between clip retention sweeps. Periods are days long: a few
+# minutes late changes nothing.
 RETENTION_SWEEP_EVERY = 600.0
+# With a backlog, the next batch comes this soon: not on every tick, so the
+# copying keeps most of the worker's time.
+RETENTION_BACKLOG_PAUSE = 5.0
 
 
 async def report_running(
@@ -83,6 +86,7 @@ async def sweep_clips(
     sessions: async_sessionmaker[AsyncSession],
     storage: ClipStorage,
     period: timedelta,
+    broken: set[uuid.UUID] | None = None,
 ) -> bool:
     """Deletes one batch of clips past their retention period; returns
     whether more may be due.
@@ -92,7 +96,7 @@ async def sweep_clips(
     """
     try:
         sweep = await delete_expired_clips(
-            sessions, storage, datetime.now(UTC), period=period
+            sessions, storage, datetime.now(UTC), period=period, broken=broken
         )
     except Exception as error:
         if is_database_unavailable(error):
@@ -138,6 +142,8 @@ async def run(settings: Settings) -> None:
         # Clips that failed with a bug in this process; tried again after a
         # restart.
         broken: set[uuid.UUID] = set()
+        # The same for clips whose deletion failed with a bug.
+        not_deleted: set[uuid.UUID] = set()
         retention = timedelta(days=settings.retention_clips_days)
         # Monotonic: a clock set back must not stop the sweeps.
         next_retention = time.monotonic()
@@ -156,9 +162,9 @@ async def run(settings: Settings) -> None:
                     clock=lambda: datetime.now(UTC),
                 )
                 if time.monotonic() >= next_retention:
-                    more = await sweep_clips(sessions, storage, retention)
+                    more = await sweep_clips(sessions, storage, retention, not_deleted)
                     next_retention = time.monotonic() + (
-                        0 if more else RETENTION_SWEEP_EVERY
+                        RETENTION_BACKLOG_PAUSE if more else RETENTION_SWEEP_EVERY
                     )
             except Exception as error:
                 # Errors of single clips are handled inside; anything else is

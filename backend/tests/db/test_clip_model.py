@@ -171,3 +171,15 @@ async def test_incident_with_clip_cannot_be_deleted(
         await db_session.execute(
             text("DELETE FROM incidents WHERE id = :id"), {"id": incident_id}
         )
+
+
+async def test_retention_finds_available_clips_by_an_index(
+    db_session: AsyncSession,
+) -> None:
+    definition = await db_session.scalar(
+        text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_clips_available'")
+    )
+
+    assert definition is not None
+    assert "(end_at)" in definition
+    assert "WHERE" in definition and "'available'" in definition

@@ -55,9 +55,12 @@ MAX_DELAY = 30.0
 # identification search must also filter on its end date, not only on
 # search_enabled.
 CONSENT_SWEEP_EVERY = 60.0
-# Seconds between retention sweeps; with a backlog, every tick until it is
-# cleared. Periods are days long: a few minutes late changes nothing.
+# Seconds between retention sweeps. Periods are days long: a few minutes
+# late changes nothing.
 RETENTION_SWEEP_EVERY = 600.0
+# With a backlog, the next batch comes this soon: not on every tick, so the
+# incident timers keep their second (SRS §6.5).
+RETENTION_BACKLOG_PAUSE = 5.0
 
 
 async def check_heartbeats(
@@ -256,7 +259,7 @@ async def _run_timers(
             if time.monotonic() >= next_retention:
                 more = await sweep_retention(sessions, retention)
                 next_retention = time.monotonic() + (
-                    0 if more else RETENTION_SWEEP_EVERY
+                    RETENTION_BACKLOG_PAUSE if more else RETENTION_SWEEP_EVERY
                 )
             # After the work: a worker that keeps failing on it does not
             # report itself running.

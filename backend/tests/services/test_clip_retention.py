@@ -348,26 +348,30 @@ async def test_a_file_that_cannot_be_deleted_keeps_its_clip(
     assert await entries(db_session) == []
 
 
-async def test_one_failed_file_does_not_stop_the_others(
+async def test_a_failed_file_ends_the_sweep(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],
     make_clip: MakeClip,
     storage: FakeStorage,
 ) -> None:
+    # The storage is down or refusing: the next clips would only wait out
+    # the same time-out, holding up the copying.
+    first = await make_clip(end=EXPIRED - timedelta(days=2))
     stuck = await make_clip(end=EXPIRED - timedelta(days=1))
     other = await make_clip()
 
-    async def refuse_first(key: str) -> None:
+    async def refuse_second(key: str) -> None:
         if key == stuck.location:
             raise StorageError("refused")
 
-    storage.on_delete = refuse_first
+    storage.on_delete = refuse_second
 
     result = await sweep(factory, storage)
 
-    assert result.deleted == 1
+    assert result == ClipSweep(deleted=1, more=False)
+    assert storage.deleted == [first.location, stuck.location]
     other, _ = await reloaded(db_session, other)
-    assert other.state is ClipRecordState.DELETED
+    assert other.state is ClipRecordState.AVAILABLE
 
 
 async def test_a_failed_file_does_not_ask_for_more_at_once(
@@ -383,6 +387,93 @@ async def test_a_failed_file_does_not_ask_for_more_at_once(
     result = await sweep(factory, FakeStorage(error=StorageError("storage down")))
 
     assert result == ClipSweep(deleted=0, more=False)
+
+
+async def test_a_clip_failing_with_a_bug_does_not_block_the_others(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_clip: MakeClip,
+    storage: FakeStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # It is the oldest, so it would come first in every sweep.
+    stuck = await make_clip(end=EXPIRED - timedelta(days=1))
+    other = await make_clip()
+    real = clip_retention._mark_deleted
+
+    async def bug_for_stuck(factory: Any, expired: Any, period: timedelta) -> bool:
+        if expired.clip_id == stuck.id:
+            raise RuntimeError("bug")
+        return await real(factory, expired, period)
+
+    monkeypatch.setattr(clip_retention, "_mark_deleted", bug_for_stuck)
+    broken: set[uuid.UUID] = set()
+
+    first = await delete_expired_clips(
+        factory, storage, NOW, period=PERIOD, broken=broken
+    )
+    again = await delete_expired_clips(
+        factory, storage, NOW, period=PERIOD, broken=broken
+    )
+
+    assert first.deleted == 1
+    assert broken == {stuck.id}
+    # Left out until a restart: not tried again.
+    assert again.deleted == 0
+    assert storage.deleted == [stuck.location, other.location]
+    other, _ = await reloaded(db_session, other)
+    assert other.state is ClipRecordState.DELETED
+
+
+async def test_a_clip_failing_with_a_bug_is_logged(
+    factory: async_sessionmaker[AsyncSession],
+    make_clip: MakeClip,
+    storage: FakeStorage,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    clip = await make_clip()
+
+    async def bug(*args: Any) -> bool:
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(clip_retention, "_mark_deleted", bug)
+
+    result = await sweep(factory, storage)
+
+    assert result.deleted == 0
+    assert f"clip {clip.id} not deleted, left until restart" in caplog.text
+
+
+async def test_a_full_batch_asks_for_more_even_if_one_was_taken_by_another(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_clip: MakeClip,
+    storage: FakeStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A lost race is no reason to wait 10 minutes with a backlog.
+    monkeypatch.setattr(clip_retention, "BATCH", 1)
+    clip = await make_clip()
+    await make_clip()
+
+    async def marked_by_another(key: str) -> None:
+        await db_session.execute(
+            update(Clip)
+            .where(Clip.id == clip.id)
+            .values(
+                state=ClipRecordState.DELETED,
+                location=None,
+                size_bytes=None,
+                checksum=None,
+            )
+        )
+
+    storage.on_delete = marked_by_another
+
+    result = await sweep(factory, storage)
+
+    assert result == ClipSweep(deleted=0, more=True)
 
 
 async def test_a_database_outage_is_raised(

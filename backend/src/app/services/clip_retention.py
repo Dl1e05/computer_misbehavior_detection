@@ -11,10 +11,13 @@ period ago (false alarms too):
 File first: a record is never marked deleted while its file is still
 there. The record stays, so the archive and the audit still show that the
 clip existed, and when it went. A file that cannot be deleted keeps its
-clip available; the next sweep tries again. If the database fails after
-step 1, the record still says available while the file is gone: playing
-it shows it unavailable (api.v1.clips), and the next sweep finishes the
-job, deleting a missing file being harmless.
+clip available, and ends the sweep: the storage is down or refusing, so
+the next clips would only wait out the same time-out, holding up the
+copying. The next sweep tries again. If the database fails after step 1,
+the record still says available while the file is gone: playing it shows
+it unavailable (api.v1.clips), and the next sweep finishes the job,
+deleting a missing file being harmless. A clip that fails with a bug is
+left until a restart, so it cannot block the ones after it.
 """
 
 import logging
@@ -23,10 +26,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import StatementError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.archive.storage import ClipStorage, StorageError
-from app.db.errors import describe
+from app.db.errors import describe, is_database_unavailable
 from app.db.models import AuditEntry, Clip, Incident
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import ClipRecordState, ClipState
@@ -51,8 +55,8 @@ class _Expired:
 @dataclass(frozen=True)
 class ClipSweep:
     deleted: int
-    # A full batch was deleted: more clips may be due. Not when some files
-    # could not be deleted: a storage outage must not be retried every tick.
+    # A full batch was picked: more clips may be due. Not when a file could
+    # not be deleted: a storage outage is not retried at once.
     more: bool
 
 
@@ -62,21 +66,27 @@ async def delete_expired_clips(
     now: datetime,
     *,
     period: timedelta,
+    broken: set[uuid.UUID] | None = None,
 ) -> ClipSweep:
     """Deletes one batch of clips whose window ended more than `period`
-    before `now`, one transaction each. A database outage is raised."""
+    before `now`, one transaction each. A database outage is raised.
+
+    A clip that fails for another reason (a bug) is added to `broken` and
+    left out of later calls given the same set.
+    """
+    statement = (
+        select(Clip.id, Clip.incident_id, Clip.location, Clip.end_at)
+        .where(
+            Clip.state == ClipRecordState.AVAILABLE,
+            Clip.end_at < now - period,
+        )
+        .order_by(Clip.end_at)
+        .limit(BATCH)
+    )
+    if broken:
+        statement = statement.where(Clip.id.not_in(broken))
     async with session_factory() as session:
-        rows = (
-            await session.execute(
-                select(Clip.id, Clip.incident_id, Clip.location, Clip.end_at)
-                .where(
-                    Clip.state == ClipRecordState.AVAILABLE,
-                    Clip.end_at < now - period,
-                )
-                .order_by(Clip.end_at)
-                .limit(BATCH)
-            )
-        ).all()
+        rows = (await session.execute(statement)).all()
 
     deleted = 0
     for clip_id, incident_id, location, end_at in rows:
@@ -86,16 +96,27 @@ async def delete_expired_clips(
         expired = _Expired(clip_id, incident_id, location, end_at)
         try:
             await storage.delete(expired.location)
+            if await _mark_deleted(session_factory, expired, period):
+                deleted += 1
         except StorageError as error:
             logger.warning(
-                "clip %s: file not deleted, tried again later (%s)",
+                "clip %s: file not deleted, sweep ended, tried again later (%s)",
                 clip_id,
                 describe(error),
             )
-            continue
-        if await _mark_deleted(session_factory, expired, period):
-            deleted += 1
-    return ClipSweep(deleted=deleted, more=deleted == BATCH)
+            return ClipSweep(deleted=deleted, more=False)
+        except Exception as error:
+            if is_database_unavailable(error):
+                raise
+            if broken is not None:
+                broken.add(clip_id)
+            logger.error(
+                "clip %s not deleted, left until restart (%s)",
+                clip_id,
+                describe(error),
+                exc_info=not isinstance(error, StatementError),
+            )
+    return ClipSweep(deleted=deleted, more=len(rows) == BATCH)
 
 
 async def _mark_deleted(

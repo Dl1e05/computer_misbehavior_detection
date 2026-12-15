@@ -280,6 +280,12 @@ class Clip(EntityMixin, Base):
             "end_at",
             postgresql_where=text(f"state = '{ClipRecordState.PENDING.value}'"),
         ),
+        # The retention sweep: available clips, oldest window first.
+        Index(
+            "ix_clips_available",
+            "end_at",
+            postgresql_where=text(f"state = '{ClipRecordState.AVAILABLE.value}'"),
+        ),
     )
 
     # One clip per incident (BE-FR-48). No CASCADE: the row points to a file

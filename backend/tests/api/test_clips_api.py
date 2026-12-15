@@ -799,6 +799,48 @@ async def test_a_link_given_before_the_clip_was_deleted(
     )
 
 
+async def test_a_clip_deleted_while_asked_for_answers_its_state(
+    api: AsyncClient,
+    live_sessions: Sessions,
+    caller: MakeCaller,
+    make_clip: MakeClip,
+    storage: MemoryStorage,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The link passed, then retention deleted the file and the record
+    # before the file was read: no fault, the clip is deleted (§13.10).
+    who = await caller(Role.OPERATOR)
+    clip = await make_clip()
+    link = await get_link(api, clip, who)
+
+    async def retention() -> None:
+        storage.objects.clear()
+        async with live_sessions() as session:
+            await session.execute(
+                update(Clip)
+                .where(Clip.id == clip.id)
+                .values(
+                    state=ClipRecordState.DELETED,
+                    location=None,
+                    size_bytes=None,
+                    checksum=None,
+                )
+            )
+            await session.commit()
+
+    storage.on_open = retention
+
+    response = await api.get(link["url"])
+
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert (error["code"], error["details"]) == (
+        "CLIP_UNAVAILABLE",
+        {"state": "deleted", "error_code": None},
+    )
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
 async def test_a_missing_file_is_shown_as_unavailable(
     api: AsyncClient,
     caller: MakeCaller,

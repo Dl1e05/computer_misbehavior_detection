@@ -541,11 +541,63 @@ async def test_worker_clears_a_clip_backlog_without_waiting(
     migrated_db: Settings, sessions: Sessions, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "RETENTION_BACKLOG_PAUSE", 0.05)
     monkeypatch.setattr(clip_retention, "BATCH", 1)
     clips = await add_expired_clips(sessions, 3)
 
     # Far less than RETENTION_SWEEP_EVERY.
     await run_until_deleted(sessions, migrated_db, clips)
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_a_clip_backlog_does_not_take_every_tick(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The copying keeps most of the worker's time.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    swept: list[set[Any]] = []
+
+    async def backlog(*args: Any, broken: set[Any], **kwargs: Any) -> ClipSweep:
+        swept.append(broken)
+        return ClipSweep(deleted=1, more=True)
+
+    monkeypatch.setattr(worker, "delete_expired_clips", backlog)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        await asyncio.sleep(0.5)  # dozens of ticks, far less than the pause
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert len(swept) == 1
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_worker_keeps_clips_that_failed_with_a_bug_aside(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # One set for the worker's life: a clip that failed is not tried again.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "RETENTION_BACKLOG_PAUSE", 0.01)
+    seen: list[set[Any]] = []
+
+    async def backlog(*args: Any, broken: set[Any], **kwargs: Any) -> ClipSweep:
+        broken.add(len(seen))
+        seen.append(broken)
+        return ClipSweep(deleted=0, more=True)
+
+    monkeypatch.setattr(worker, "delete_expired_clips", backlog)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while len(seen) < 2:  # noqa: ASYNC110
+                await asyncio.sleep(0.01)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert seen[0] is seen[1]
+    assert {0, 1} <= seen[1]
 
 
 @pytest.mark.usefixtures("reachable")

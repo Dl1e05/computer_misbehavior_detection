@@ -22,7 +22,7 @@ from app.api.deps import ClipStorageDep, SessionDep, SettingsDep, require, save_
 from app.api.errors import ApiError, request_id_of, validation_error
 from app.archive.storage import NoSuchObject, StorageError
 from app.auth.permissions import Permission
-from app.db.models import User
+from app.db.models import Clip, User
 from app.domain.audit import AuditObjectType
 from app.domain.incident import (
     ClipRecordState,
@@ -271,6 +271,7 @@ async def _save_refused(
 async def clip_content(
     clip_id: uuid.UUID,
     storage: ClipStorageDep,
+    session: SessionDep,
     playable: Annotated[Playable, Depends(checked_link)],
     range_header: Annotated[str | None, Header(alias="Range")] = None,
 ) -> Response:
@@ -293,6 +294,15 @@ async def clip_content(
             length=wanted.length if wanted else None,
         )
     except NoSuchObject:
+        # Read again: retention may have deleted the clip since the link
+        # was checked (§13.10). That is no fault; its state is the answer.
+        clip = await session.get(Clip, clip_id, populate_existing=True)
+        if clip is not None and clip.state is not ClipRecordState.AVAILABLE:
+            logger.info("clip %s went while asked for: %s", clip_id, clip.state)
+            failure = clips.unavailable(clip)
+            raise ApiError(
+                failure.status, failure.code, failure.message, failure.details
+            ) from None
         # The record says available, the file is gone: shown as
         # unavailable, never hidden (§18.1 storage check).
         logger.error("clip %s is available but its file is missing", clip_id)

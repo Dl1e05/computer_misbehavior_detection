@@ -23,15 +23,19 @@ class HealthResponse(BaseModel):
 class Components(BaseModel):
     # ok, unreachable or wrong_schema. Only this decides "ready".
     database: ComponentStatus
-    # The two background workers: ok or down (unknown without a database).
+    # The background workers: ok or down (unknown without a database).
     events_worker: ComponentStatus
     timers_worker: ComponentStatus
+    archive_worker: ComponentStatus
     # ok or disconnected; unknown while the events worker is down.
     broker: ComponentStatus
     # ML heartbeats: ok or lost.
     analytics: ComponentStatus
-    # not_configured until they are part of the system.
+    # ok or unreachable, as the worker that uses each one sees it;
+    # unknown while that worker is down. Clip storage and media server: the
+    # archive worker; Face DB: the timers worker's searches.
     media_server: ComponentStatus
+    clip_storage: ComponentStatus
     face_db: ComponentStatus
 
 
@@ -64,9 +68,11 @@ async def health_ready(session: SessionDep, response: Response) -> ReadinessResp
             database=readiness.database,
             events_worker=readiness.events_worker,
             timers_worker=readiness.timers_worker,
+            archive_worker=readiness.archive_worker,
             broker=readiness.broker,
             analytics=readiness.analytics,
             media_server=readiness.media_server,
+            clip_storage=readiness.clip_storage,
             face_db=readiness.face_db,
         ),
     )

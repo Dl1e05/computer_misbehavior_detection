@@ -17,7 +17,7 @@ What the playback API does (checked against MediaMTX 1.22):
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import BinaryIO
+from typing import Protocol
 
 import httpx
 
@@ -30,12 +30,22 @@ TOLERANCE = timedelta(milliseconds=500)
 TIMEOUT = httpx.Timeout(10.0, connect=3.0)
 
 
+class Sink(Protocol):
+    """Where a clip is written: a file, or anything that takes bytes."""
+
+    def write(self, data: bytes, /) -> object: ...
+
+
 class MediaServerError(Exception):
     """The media server could not be asked: down, wrong login, odd answer."""
 
 
 class NoRecording(MediaServerError):
     """Nothing is recorded in the window (yet, or any more)."""
+
+
+class ClipTooLarge(MediaServerError):
+    """The clip is larger than allowed: asking again gives the same."""
 
 
 @dataclass(frozen=True)
@@ -116,7 +126,7 @@ class MediaServer:
         path: str,
         start: datetime,
         end: datetime,
-        into: BinaryIO,
+        into: Sink,
         *,
         max_bytes: int,
     ) -> int:
@@ -142,7 +152,7 @@ class MediaServer:
                 async for chunk in response.aiter_bytes():
                     size += len(chunk)
                     if size > max_bytes:
-                        raise MediaServerError(f"clip larger than {max_bytes} bytes")
+                        raise ClipTooLarge(f"clip larger than {max_bytes} bytes")
                     into.write(chunk)
         except httpx.HTTPError as error:
             raise MediaServerError(_describe(error)) from None

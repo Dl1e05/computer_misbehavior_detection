@@ -30,6 +30,7 @@ from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.event import FailureCode
 from app.domain.face import IDENTIFICATION_SCOPE, ConsentStatus
 from app.domain.identification import (
+    COMPARED_STATUSES,
     IDENTIFIABLE_INCIDENT_STATUSES,
     Decision,
     IdentificationStatus,
@@ -50,6 +51,17 @@ RETRY_AFTER = timedelta(seconds=20)
 SEARCH_TIMEOUT_MS = 2000
 # query_canceled: the statement timeout above, not an outage.
 _TIMED_OUT = "57014"
+
+
+@dataclass
+class FaceDbHealth:
+    """What the searches saw of the Face DB, for the health check (§18.6).
+
+    None until a search has queried it: a database that nobody asked is
+    not known to be down.
+    """
+
+    available: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +88,7 @@ async def search_due_identifications(
     now: datetime,
     *,
     broken: set[uuid.UUID] | None = None,
+    face_db: FaceDbHealth | None = None,
 ) -> int:
     """Runs the due searches, one transaction each; returns how many ran.
 
@@ -98,7 +111,9 @@ async def search_due_identifications(
     ran = 0
     for identification_id in due:
         try:
-            if await _search_one(session_factory, identification_id, rules, now):
+            if await _search_one(
+                session_factory, identification_id, rules, now, face_db
+            ):
                 ran += 1
         except Exception as error:
             if is_database_unavailable(error):
@@ -140,6 +155,7 @@ async def _search_one(
     identification_id: uuid.UUID,
     rules: SearchRules,
     now: datetime,
+    face_db: FaceDbHealth | None = None,
 ) -> bool:
     async with session_factory() as session:
         # SKIP LOCKED: another worker has it, or the Head of Security is
@@ -163,6 +179,11 @@ async def _search_one(
             return await _not_allowed(session, identification)
 
         decision = await _decide(session, identification, rules, now)
+        if face_db is not None:
+            if decision is None:
+                face_db.available = False
+            elif decision.status in COMPARED_STATUSES:
+                face_db.available = True
         # Again, locked until the result is saved: the incident may have
         # been dismissed while the search ran. FOR SHARE only now, so a
         # status change waits for these few writes, not for the search.

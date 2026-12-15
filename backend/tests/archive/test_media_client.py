@@ -14,6 +14,7 @@ import pytest
 
 from app.archive.media import (
     TOLERANCE,
+    ClipTooLarge,
     MediaServer,
     MediaServerError,
     NoRecording,
@@ -165,6 +166,14 @@ async def test_clip_is_written_into_the_file() -> None:
 async def test_no_recording_for_the_clip(response: httpx.Response) -> None:
     with pytest.raises(NoRecording):
         await server(lambda _: response).download(
+            "cam-01", START, END, io.BytesIO(), max_bytes=1000
+        )
+
+
+async def test_a_clip_too_large_is_its_own_error() -> None:
+    # Not worth asking again: the same window gives the same size.
+    with pytest.raises(ClipTooLarge):
+        await server(lambda _: httpx.Response(200, content=b"x" * 1001)).download(
             "cam-01", START, END, io.BytesIO(), max_bytes=1000
         )
 

@@ -33,6 +33,7 @@ from app.services import identification_search
 from app.services.identification_search import (
     MAX_ATTEMPTS,
     RETRY_AFTER,
+    FaceDbHealth,
     SearchRules,
     search_due_identifications,
     top_matches,
@@ -859,3 +860,54 @@ async def test_saving_the_result_is_not_under_the_search_timeout(
 
     assert seen == [before]
     assert before != f"{identification_search.SEARCH_TIMEOUT_MS}ms"
+
+
+# What the searches tell the health check (§18.6)
+
+
+async def test_a_search_that_reached_the_face_db_says_so(
+    factory: async_sessionmaker[AsyncSession], make_due: MakeDue
+) -> None:
+    await make_due()
+    face_db = FaceDbHealth(available=False)
+
+    await search_due_identifications(factory, RULES, NOW, face_db=face_db)
+
+    assert face_db.available is True
+
+
+async def test_a_failed_search_says_the_face_db_is_unavailable(
+    factory: async_sessionmaker[AsyncSession],
+    make_due: MakeDue,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    failing_search(monkeypatch, DBAPIError("SELECT ...", {}, DriverError("57014")))
+    await make_due()
+    face_db = FaceDbHealth(available=True)
+
+    await search_due_identifications(factory, RULES, NOW, face_db=face_db)
+
+    assert face_db.available is False
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"vector": None},  # no usable face
+        {"model_version": "another-model-2.0"},
+    ],
+)
+async def test_a_search_without_a_query_tells_nothing(
+    factory: async_sessionmaker[AsyncSession],
+    make_due: MakeDue,
+    monkeypatch: pytest.MonkeyPatch,
+    changes: dict[str, Any],
+) -> None:
+    # It never asked the Face DB, so it knows nothing about it.
+    no_query(monkeypatch)
+    await make_due(**changes)
+    face_db = FaceDbHealth()
+
+    await search_due_identifications(factory, RULES, NOW, face_db=face_db)
+
+    assert face_db.available is None

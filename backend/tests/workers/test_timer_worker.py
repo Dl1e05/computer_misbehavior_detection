@@ -143,6 +143,28 @@ async def run_until_escalated(
         await asyncio.gather(task, return_exceptions=True)
 
 
+async def run_until_escalated_and_logged(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    caplog: pytest.LogCaptureFixture,
+    message: str,
+) -> None:
+    """Until the escalation fired and the message was logged, the worker
+    still running. Both: the sweep and the face cleanup run after the timers
+    in a tick, so the escalation alone may come before the log."""
+    task = asyncio.create_task(worker.run(settings))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while (  # noqa: ASYNC110
+                await escalations(sessions) == 0 or message not in caplog.text
+            ):
+                await asyncio.sleep(0.05)
+        assert not task.done()
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
 async def test_worker_fires_due_timers(
     migrated_db: Settings,
     sessions: async_sessionmaker[AsyncSession],
@@ -566,10 +588,11 @@ async def test_a_broken_sweep_does_not_stop_the_timers(
     monkeypatch.setattr("app.workers.timers.expire_consents", broken)
     await add_due_escalation(sessions)
 
-    await run_until_escalated(migrated_db, sessions)
+    await run_until_escalated_and_logged(
+        migrated_db, sessions, caplog, "consent expiry sweep failed"
+    )
 
     assert await escalations(sessions) == 1
-    assert "consent expiry sweep failed" in caplog.text
 
 
 async def test_sweep_waits_out_a_database_outage_like_the_rest(
@@ -657,10 +680,11 @@ async def test_a_broken_face_cleanup_does_not_stop_the_timers(
     monkeypatch.setattr("app.workers.timers.drop_expired_holds", broken)
     await add_due_escalation(sessions)
 
-    await run_until_escalated(migrated_db, sessions)
+    await run_until_escalated_and_logged(
+        migrated_db, sessions, caplog, "face message cleanup failed"
+    )
 
     assert await escalations(sessions) == 1
-    assert "face message cleanup failed" in caplog.text
 
 
 async def test_face_cleanup_waits_out_a_database_outage_like_the_rest(
@@ -860,3 +884,30 @@ async def test_searches_wait_out_a_database_outage(
         if "identification search: database not reachable" in record.getMessage()
     ]
     assert len(warnings) == 2
+
+
+async def test_worker_reports_what_its_searches_saw_of_the_face_db(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # §18.6: the Face DB as the searches find it.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.05)
+    await add_due_search(sessions)
+
+    async def face_db() -> bool | None:
+        async with sessions() as session:
+            status = await session.get(WorkerStatus, WorkerName.TIMERS)
+            return None if status is None else status.face_db_available
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await face_db() is not True:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await face_db() is True

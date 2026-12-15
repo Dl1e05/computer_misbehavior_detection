@@ -170,6 +170,7 @@ async def test_message_carries_no_content(
         "incident_type",
         "severity",
         "camera_id",
+        "clip_state",
         "sound",
         "notifications",
     }

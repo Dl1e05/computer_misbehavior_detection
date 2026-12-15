@@ -26,6 +26,20 @@ class WorkerStatus(Base):
             "worker = 'events' OR last_event_at IS NULL",
             name="last_event_only_for_events",
         ),
+        # Only the archive worker talks to the media server and the storage,
+        # and it checks both in every report.
+        CheckConstraint(
+            "(worker = 'archive') = (media_server_reachable IS NOT NULL)",
+            name="media_server_only_for_archive",
+        ),
+        CheckConstraint(
+            "(worker = 'archive') = (clip_storage_reachable IS NOT NULL)",
+            name="clip_storage_only_for_archive",
+        ),
+        CheckConstraint(
+            "worker = 'timers' OR face_db_available IS NULL",
+            name="face_db_only_for_timers",
+        ),
     )
 
     worker: Mapped[WorkerName] = mapped_column(primary_key=True)
@@ -39,3 +53,10 @@ class WorkerStatus(Base):
     # Events worker: when the last ML event arrived (saved or not). Nothing
     # for heartbeats: analytics_nodes has those.
     last_event_at: Mapped[datetime | None]
+    # Archive worker: the media server and the clip storage answered with
+    # our login.
+    media_server_reachable: Mapped[bool | None]
+    clip_storage_reachable: Mapped[bool | None]
+    # Timers worker: whether its last face search reached the Face DB; None
+    # before the first one (SRS §11.7).
+    face_db_available: Mapped[bool | None]

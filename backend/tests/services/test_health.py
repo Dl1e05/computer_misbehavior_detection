@@ -26,15 +26,22 @@ async def reported(
     *,
     ago: timedelta = timedelta(seconds=1),
     broker_connected: bool | None = None,
+    media_server: bool = True,
+    clip_storage: bool = True,
+    face_db: bool | None = None,
 ) -> None:
     if worker is WorkerName.EVENTS and broker_connected is None:
         broker_connected = True
+    archive = worker is WorkerName.ARCHIVE
     await save_worker_status(
         session,
         worker,
         started_at=NOW - timedelta(hours=1),
         now=NOW - ago,
         broker_connected=broker_connected,
+        media_server_reachable=media_server if archive else None,
+        clip_storage_reachable=clip_storage if archive else None,
+        face_db_available=face_db if worker is WorkerName.TIMERS else None,
     )
 
 
@@ -46,8 +53,8 @@ async def analytics_available(session: AsyncSession) -> None:
 
 
 async def test_everything_running_is_ok(db_session: AsyncSession) -> None:
-    await reported(db_session, WorkerName.EVENTS)
-    await reported(db_session, WorkerName.TIMERS)
+    for worker in WorkerName:
+        await reported(db_session, worker)
     await analytics_available(db_session)
 
     readiness = await check_readiness(db_session, now=NOW)
@@ -58,10 +65,12 @@ async def test_everything_running_is_ok(db_session: AsyncSession) -> None:
         broker=OK,
         timers_worker=OK,
         analytics=OK,
-        media_server=ComponentStatus.NOT_CONFIGURED,
-        face_db=ComponentStatus.NOT_CONFIGURED,
+        archive_worker=OK,
+        media_server=OK,
+        clip_storage=OK,
+        # No search has run yet: nothing says it is down.
+        face_db=OK,
     )
-    # Parts not built yet do not make it "degraded".
     assert (readiness.ready, readiness.overall) == (True, "ok")
 
 
@@ -73,8 +82,15 @@ async def test_nothing_reported_yet(db_session: AsyncSession) -> None:
         ComponentStatus.DOWN,
         ComponentStatus.DOWN,
     )
+    assert readiness.archive_worker is ComponentStatus.DOWN
     assert readiness.broker is ComponentStatus.UNKNOWN
     assert readiness.analytics is ComponentStatus.LOST
+    # Nobody checked them.
+    assert (readiness.media_server, readiness.clip_storage, readiness.face_db) == (
+        ComponentStatus.UNKNOWN,
+        ComponentStatus.UNKNOWN,
+        ComponentStatus.UNKNOWN,
+    )
     # The API itself works: ready, but degraded.
     assert (readiness.ready, readiness.overall) == (True, "degraded")
 
@@ -95,12 +111,7 @@ async def test_a_silent_worker_is_down(
 
     readiness = await check_readiness(db_session, now=NOW)
 
-    status = (
-        readiness.events_worker
-        if worker is WorkerName.EVENTS
-        else readiness.timers_worker
-    )
-    assert status is expected
+    assert getattr(readiness, f"{worker.value}_worker") is expected
 
 
 async def test_broker_disconnected(db_session: AsyncSession) -> None:
@@ -126,17 +137,21 @@ async def test_broker_unknown_while_the_events_worker_is_down(
     assert readiness.broker is ComponentStatus.UNKNOWN
 
 
-@pytest.mark.parametrize(
-    "part", ["events_worker", "broker", "timers_worker", "analytics"]
-)
+PARTS = [
+    "events_worker",
+    "broker",
+    "timers_worker",
+    "analytics",
+    "archive_worker",
+    "media_server",
+    "clip_storage",
+    "face_db",
+]
+
+
+@pytest.mark.parametrize("part", PARTS)
 async def test_any_part_not_ok_is_degraded(part: str) -> None:
-    all_ok = {
-        "database": OK,
-        "events_worker": OK,
-        "broker": OK,
-        "timers_worker": OK,
-        "analytics": OK,
-    }
+    all_ok = {"database": OK} | dict.fromkeys(PARTS, OK)
     readiness = Readiness(**(all_ok | {part: ComponentStatus.DOWN}))
 
     assert (readiness.ready, readiness.overall) == (True, "degraded")
@@ -222,3 +237,70 @@ async def test_database_down_is_unreachable(
     assert (readiness.ready, readiness.overall) == (False, "down")
     assert "health: database not reachable" in caplog.text
     assert "secret" not in caplog.text
+
+
+# Media server, clip storage, Face DB: as the worker using them sees them
+
+
+@pytest.mark.parametrize(
+    ("media_server", "clip_storage"), [(False, True), (True, False), (False, False)]
+)
+async def test_archive_worker_reports_what_it_cannot_reach(
+    db_session: AsyncSession, media_server: bool, clip_storage: bool
+) -> None:
+    await reported(
+        db_session,
+        WorkerName.ARCHIVE,
+        media_server=media_server,
+        clip_storage=clip_storage,
+    )
+
+    readiness = await check_readiness(db_session, now=NOW)
+
+    def expected(reached: bool) -> ComponentStatus:
+        return OK if reached else ComponentStatus.UNREACHABLE
+
+    assert (readiness.media_server, readiness.clip_storage) == (
+        expected(media_server),
+        expected(clip_storage),
+    )
+    assert readiness.archive_worker is OK
+    assert (readiness.ready, readiness.overall) == (True, "degraded")
+
+
+async def test_an_old_archive_report_tells_nothing(db_session: AsyncSession) -> None:
+    # It said "reachable" a minute ago; the worker is down since.
+    await reported(db_session, WorkerName.ARCHIVE, ago=timedelta(minutes=1))
+
+    readiness = await check_readiness(db_session, now=NOW)
+
+    assert (readiness.media_server, readiness.clip_storage) == (
+        ComponentStatus.UNKNOWN,
+        ComponentStatus.UNKNOWN,
+    )
+
+
+@pytest.mark.parametrize(
+    ("available", "expected"),
+    [(True, OK), (None, OK), (False, ComponentStatus.UNREACHABLE)],
+)
+async def test_face_db_as_the_searches_saw_it(
+    db_session: AsyncSession, available: bool | None, expected: ComponentStatus
+) -> None:
+    await reported(db_session, WorkerName.TIMERS, face_db=available)
+
+    readiness = await check_readiness(db_session, now=NOW)
+
+    assert readiness.face_db is expected
+
+
+async def test_face_db_unknown_while_the_timers_worker_is_down(
+    db_session: AsyncSession,
+) -> None:
+    await reported(
+        db_session, WorkerName.TIMERS, face_db=True, ago=timedelta(minutes=1)
+    )
+
+    readiness = await check_readiness(db_session, now=NOW)
+
+    assert readiness.face_db is ComponentStatus.UNKNOWN

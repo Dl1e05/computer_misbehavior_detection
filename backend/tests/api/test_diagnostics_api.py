@@ -109,7 +109,7 @@ async def test_administrator_sees_everything(
     assert [
         (d["failure_code"], d["total"], d["last_hour"]) for d in body["dead_letters"]
     ] == [("UNKnowN_CAMERA", 1, 1)]
-    events, timers = body["workers"]
+    events, timers, archive = body["workers"]
     assert (events["worker"], events["running"], events["broker_connected"]) == (
         "events",
         True,
@@ -124,6 +124,7 @@ async def test_administrator_sees_everything(
         False,
         None,
     )
+    assert (archive["worker"], archive["running"]) == ("archive", False)
     skew = body["clock_skew"]
     assert skew["warn_seconds"] == 2  # CLOCK_SKEW_WARN_SECONDS default
     assert datetime.fromisoformat(skew["since"]) == datetime.fromisoformat(
@@ -200,7 +201,7 @@ async def test_empty_system(client: AsyncClient, headers_for: Headers) -> None:
 
     assert body["timers"] == {"late": 0, "oldest_deadline_at": None}
     assert (body["dead_letters"], body["ml_nodes"]) == ([], [])
-    assert [w["running"] for w in body["workers"]] == [False, False]
+    assert [w["running"] for w in body["workers"]] == [False, False, False]
     assert body["clock_skew"]["cameras"] == []
 
 

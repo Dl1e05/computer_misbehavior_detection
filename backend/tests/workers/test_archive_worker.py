@@ -239,3 +239,155 @@ async def test_worker_stops_on_a_bug(
     with pytest.raises(RuntimeError, match="bug outside"):
         async with asyncio.timeout(TIMEOUT):
             await worker.run(migrated_db)
+
+
+async def archive_report(sessions: Sessions) -> WorkerStatus | None:
+    async with sessions() as session:
+        return await session.get(WorkerStatus, WorkerName.ARCHIVE)
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_worker_reports_while_a_batch_is_slow(
+    migrated_db: Settings, sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Slow copies must not make it look down (§18.6).
+    async def slow(*args: Any, **kwargs: Any) -> int:
+        await asyncio.sleep(60)
+        return 0
+
+    monkeypatch.setattr(worker, "copy_due_clips", slow)
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.05)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    seen: set[datetime] = set()
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while len(seen) < 3:
+                if (status := await archive_report(sessions)) is not None:
+                    seen.add(status.reported_at)
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_a_check_that_hangs_counts_as_unreachable(
+    migrated_db: Settings,
+    sessions: Sessions,
+    reachable: dict[str, bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def hangs(self: MediaServer) -> bool:
+        await asyncio.sleep(60)
+        return True
+
+    monkeypatch.setattr(MediaServer, "reachable", hangs)
+    monkeypatch.setattr(worker, "CHECK_TIMEOUT", 0.05)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while (status := await archive_report(sessions)) is None:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert (status.media_server_reachable, status.clip_storage_reachable) == (
+        False,
+        True,
+    )
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_a_bug_in_the_reports_stops_the_worker(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def bug(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("bug in the report")
+
+    monkeypatch.setattr(worker, "report_running", bug)
+    monkeypatch.setattr(worker, "TICK", 0.01)
+
+    with pytest.raises(RuntimeError, match="bug in the report"):
+        async with asyncio.timeout(TIMEOUT):
+            await worker.run(migrated_db)
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_a_database_outage_only_skips_a_report(
+    migrated_db: Settings,
+    sessions: Sessions,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    real = worker.report_running
+    failures = 1
+
+    async def down_once(*args: Any, **kwargs: Any) -> None:
+        nonlocal failures
+        if failures:
+            failures -= 1
+            raise OperationalError("INSERT ...", {}, Exception("connection lost"))
+        await real(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "report_running", down_once)
+    monkeypatch.setattr(worker, "REPORT_EVERY", 0.05)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await archive_report(sessions) is None:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert "report not saved" in caplog.text
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_worker_gives_copying_the_real_clock(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clocks: list[datetime] = []
+    done = asyncio.Event()
+
+    async def capture(*args: Any, clock: Any = None, **kwargs: Any) -> int:
+        clocks.append(clock())
+        done.set()
+        return 0
+
+    monkeypatch.setattr(worker, "copy_due_clips", capture)
+    before = datetime.now(UTC)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            await done.wait()
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert before <= clocks[0] <= datetime.now(UTC)
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_worker_closes_its_clients_when_it_stops(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closed: list[str] = []
+    monkeypatch.setattr(ClipStorage, "close", lambda self: closed.append("storage"))
+
+    async def media_closed(self: MediaServer) -> None:
+        closed.append("media")
+
+    monkeypatch.setattr(MediaServer, "aclose", media_closed)
+    monkeypatch.setattr(worker, "TICK", 0.01)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    await asyncio.sleep(0.2)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+
+    assert sorted(closed) == ["media", "storage"]

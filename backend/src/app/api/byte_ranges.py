@@ -39,6 +39,9 @@ def byte_range(header: str | None, size: int) -> ByteRange | None:
     first, last = match.groups()
     if not first and not last:
         return None
+    if size == 0:
+        # No byte to send, whatever was asked for (RFC 9110 §14.1.1).
+        raise Unsatisfiable
     if not first:
         # bytes=-N: the last N bytes.
         suffix = int(last)

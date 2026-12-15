@@ -107,12 +107,22 @@ class FakeMedia(MediaServer):
 
 
 class FakeStorage(ClipStorage):
-    def __init__(self, error: Exception | None = None) -> None:
+    def __init__(
+        self, error: Exception | None = None, delete_error: Exception | None = None
+    ) -> None:
         super().__init__(
             host="unused", port=1, access_key="key", secret_key="secret-key"
         )
         self.error = error
+        self.delete_error = delete_error
         self.objects: dict[str, bytes] = {}
+        self.deleted: list[str] = []
+
+    async def delete(self, key: str) -> None:
+        self.deleted.append(key)
+        if self.delete_error is not None:
+            raise self.delete_error
+        self.objects.pop(key, None)
 
     async def put(self, key: str, data: Any, size: int, *, content_type: str) -> None:
         if self.error is not None:
@@ -182,9 +192,15 @@ async def copy(
     media: MediaServer | None = None,
     storage: ClipStorage | None = None,
     broken: set[uuid.UUID] | None = None,
+    clock: Callable[[], datetime] | None = None,
 ) -> int:
     return await copy_due_clips(
-        factory, media or FakeMedia(), storage or FakeStorage(), now, broken=broken
+        factory,
+        media or FakeMedia(),
+        storage or FakeStorage(),
+        now,
+        broken=broken,
+        clock=clock,
     )
 
 
@@ -266,7 +282,8 @@ async def test_a_recorded_window_is_stored(
     await copy(factory, DUE, storage=storage)
 
     clip, incident = await reloaded(db_session, clip)
-    key = f"incidents/{incident.id}/clips/{clip.id}.mp4"
+    # One key per attempt: this was the first.
+    key = f"incidents/{incident.id}/clips/{clip.id}-1.mp4"
     assert storage.objects == {key: VIDEO}
     assert (clip.state, clip.location, clip.size_bytes, clip.error_code) == (
         ClipRecordState.AVAILABLE,
@@ -528,13 +545,111 @@ async def test_an_outlived_attempt_saves_nothing(
             update(Clip).where(Clip.id == clip.id).values(attempts=Clip.attempts + 1)
         )
 
-    await copy(factory, DUE, FakeMedia(on_recorded=claimed_again))
+    storage = FakeStorage()
+
+    await copy(factory, DUE, FakeMedia(on_recorded=claimed_again), storage)
 
     clip, incident = await reloaded(db_session, clip)
     assert (clip.state, clip.attempts) == (ClipRecordState.PENDING, 2)
     assert incident.clip_state is ClipState.PENDING
     assert await entries(db_session) == []
     assert "outlived" in caplog.text
+    # Its file is not left behind with no record pointing to it.
+    assert storage.objects == {}
+    assert storage.deleted == [f"incidents/{clip.incident_id}/clips/{clip.id}-1.mp4"]
+
+
+async def test_an_outlived_retry_keeps_no_file_either(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_clip: MakeClip,
+) -> None:
+    # Nothing was stored: nothing to remove.
+    clip = await make_clip()
+
+    async def claimed_again() -> None:
+        await db_session.execute(
+            update(Clip).where(Clip.id == clip.id).values(attempts=Clip.attempts + 1)
+        )
+
+    storage = FakeStorage()
+    await copy(factory, DUE, FakeMedia("half", on_recorded=claimed_again), storage)
+
+    assert storage.deleted == []
+
+
+async def test_a_file_whose_save_failed_is_removed(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_clip: MakeClip,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The database went away between the copy and its save.
+    await make_clip()
+
+    async def down(*args: Any, **kwargs: Any) -> bool:
+        raise OperationalError("UPDATE ...", {}, ConnectionRefusedError())
+
+    monkeypatch.setattr(archive, "_save", down)
+    storage = FakeStorage()
+
+    with pytest.raises(OperationalError):
+        await copy(factory, DUE, storage=storage)
+
+    assert (storage.objects, len(storage.deleted)) == ({}, 1)
+
+
+async def test_a_file_not_removed_is_logged_not_raised(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_clip: MakeClip,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    clip = await make_clip()
+
+    async def claimed_again() -> None:
+        await db_session.execute(
+            update(Clip).where(Clip.id == clip.id).values(attempts=Clip.attempts + 1)
+        )
+
+    storage = FakeStorage(delete_error=StorageError("clip storage failed: x"))
+
+    assert await copy(factory, DUE, FakeMedia(on_recorded=claimed_again), storage) == 1
+
+    assert f"clip {clip.id}: file of attempt 1 not removed" in caplog.text
+
+
+async def test_each_clip_is_judged_at_its_own_time(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_clip: MakeClip,
+) -> None:
+    # A batch that takes long: the later clip gets a full lease and is
+    # judged late by the real time, not by when the batch started.
+    first = await make_clip(end=END - timedelta(seconds=1))
+    second = await make_clip()
+    times = iter(
+        [
+            DUE,  # first: claim
+            DUE,  # copy
+            DUE,  # save
+            LATE + timedelta(seconds=1),  # second: claim
+            LATE + timedelta(seconds=1),  # copy: past its deadline
+            LATE + timedelta(seconds=1),  # save
+        ]
+    )
+
+    await copy(factory, DUE, FakeMedia("none"), clock=lambda: next(times))
+
+    first, _ = await reloaded(db_session, first)
+    second, _ = await reloaded(db_session, second)
+    # The first was not late yet: tried again later.
+    assert (first.state, first.next_attempt_at) == (
+        ClipRecordState.PENDING,
+        DUE + RETRY_EVERY,
+    )
+    # The second was: given up at once.
+    assert second.state is ClipRecordState.UNAVAILABLE
 
 
 async def test_a_bug_in_one_clip_does_not_stop_the_others(

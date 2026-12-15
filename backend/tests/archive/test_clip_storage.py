@@ -83,6 +83,25 @@ async def test_a_stream_closed_unread_frees_its_connection(
     assert await read(storage, "incidents/d/clip.mp4") == b"abc"
 
 
+async def test_a_clip_is_deleted(storage: ClipStorage) -> None:
+    await storage.put("incidents/e/clip.mp4", io.BytesIO(b"abc"), 3, content_type="x")
+
+    await storage.delete("incidents/e/clip.mp4")
+    # Gone already: no error either.
+    await storage.delete("incidents/e/clip.mp4")
+
+    assert await storage.size_of("incidents/e/clip.mp4") is None
+
+
+async def test_closing_drops_the_open_connections(storage: ClipStorage) -> None:
+    await storage.put("incidents/f/clip.mp4", io.BytesIO(b"abc"), 3, content_type="x")
+    assert len(storage._http.pools) == 1
+
+    storage.close()
+
+    assert len(storage._http.pools) == 0
+
+
 async def test_reachable_with_our_login_only(
     storage: ClipStorage, storage_with_secret: Callable[[str], ClipStorage]
 ) -> None:

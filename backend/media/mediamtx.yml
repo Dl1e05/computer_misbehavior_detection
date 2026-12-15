@@ -54,5 +54,7 @@ paths:
       -g 15 -bf 0
       -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
     runOnInitRestart: yes
-  # Any other camera publishing here is recorded too.
+  # Every other path is recorded too once a stream reaches it. Only
+  # loopback may publish for now: real cameras get a login or a source
+  # when cameras are registered through the control API (later task).
   all_others:

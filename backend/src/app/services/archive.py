@@ -21,6 +21,7 @@ import hashlib
 import logging
 import tempfile
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import BinaryIO
@@ -75,8 +76,10 @@ class Claim:
 
     @property
     def key(self) -> str:
-        # The storage key: internal, never shown (§13.6).
-        return f"incidents/{self.incident_id}/clips/{self.clip_id}.mp4"
+        # The storage key: internal, never shown (§13.6). One per attempt,
+        # so an outlived attempt's file can be removed without touching the
+        # file of the attempt that replaced it.
+        return f"incidents/{self.incident_id}/clips/{self.clip_id}-{self.attempt}.mp4"
 
 
 @dataclass(frozen=True)
@@ -109,13 +112,19 @@ async def copy_due_clips(
     now: datetime,
     *,
     broken: set[uuid.UUID] | None = None,
+    clock: Callable[[], datetime] | None = None,
 ) -> int:
-    """Tries every due clip once; returns how many were tried.
+    """Tries every clip due at `now` once; returns how many were tried.
+
+    Each clip is claimed, judged and saved at the time `clock` gives then
+    (the worker passes the real clock): a batch of slow copies must not
+    shorten the later clips' leases. Without a clock, `now` throughout.
 
     A clip that fails for another reason than a database outage (a bug) is
     added to `broken` and left until a restart, so it cannot block the
     others. An outage is raised: the worker waits and tries again.
     """
+    at = clock or (lambda: now)
     statement = (
         select(Clip.id)
         .where(Clip.state == ClipRecordState.PENDING, _due(now))
@@ -130,11 +139,16 @@ async def copy_due_clips(
     tried = 0
     for clip_id in due:
         try:
-            claim = await _claim(session_factory, clip_id, now)
+            claim = await _claim(session_factory, clip_id, at())
             if claim is None:
                 continue
-            outcome = await copy_clip(claim, media, storage, now)
-            await _save(session_factory, claim, outcome, now)
+            outcome = await copy_clip(claim, media, storage, at())
+            saved = False
+            try:
+                saved = await _save(session_factory, claim, outcome, at())
+            finally:
+                if isinstance(outcome, Stored) and not saved:
+                    await _drop(storage, claim)
             tried += 1
         except Exception as error:
             if is_database_unavailable(error):
@@ -261,7 +275,8 @@ async def _save(
     claim: Claim,
     outcome: Outcome,
     now: datetime,
-) -> None:
+) -> bool:
+    """Saves the outcome; False if the attempt was outlived (not saved)."""
     async with session_factory() as session:
         clip = await session.scalar(
             select(Clip).where(Clip.id == claim.clip_id).with_for_update()
@@ -273,7 +288,7 @@ async def _save(
         ):
             # Claimed again after the lease ran out: the newer attempt saves.
             logger.warning("clip %s: attempt %d outlived", claim.clip_id, claim.attempt)
-            return
+            return False
 
         if isinstance(outcome, Retry):
             clip.next_attempt_at = now + RETRY_EVERY
@@ -281,7 +296,7 @@ async def _save(
                 "clip %s: attempt %d, %s", claim.clip_id, claim.attempt, outcome.reason
             )
             await session.commit()
-            return
+            return True
 
         clip.next_attempt_at = None
         if isinstance(outcome, Stored):
@@ -327,6 +342,21 @@ async def _save(
         incident.clip_state = clip_state
         await announce(session, MessageType.INCIDENT_UPDATED, incident)
         await session.commit()
+        return True
+
+
+async def _drop(storage: ClipStorage, claim: Claim) -> None:
+    """Removes a stored file no record points to (an outlived or unsaved
+    attempt): video of people is not kept untracked. Never raises."""
+    try:
+        await storage.delete(claim.key)
+    except Exception as error:
+        logger.error(
+            "clip %s: file of attempt %d not removed (%s)",
+            claim.clip_id,
+            claim.attempt,
+            describe(error),
+        )
 
 
 def _entry(

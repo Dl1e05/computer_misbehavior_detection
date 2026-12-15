@@ -46,3 +46,14 @@ def test_length_and_content_range() -> None:
     wanted = ByteRange(10, 19)
 
     assert (wanted.length, wanted.content_range(SIZE)) == (10, "bytes 10-19/1000")
+
+
+@pytest.mark.parametrize("header", ["bytes=-5", "bytes=0-", "bytes=0-0"])
+def test_nothing_to_send_from_an_empty_file(header: str) -> None:
+    with pytest.raises(Unsatisfiable):
+        byte_range(header, 0)
+
+
+def test_an_empty_file_is_sent_whole_without_a_range() -> None:
+    assert byte_range(None, 0) is None
+    assert byte_range("bytes=0-1,2-3", 0) is None

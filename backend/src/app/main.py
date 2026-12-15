@@ -44,6 +44,9 @@ def create_app() -> FastAPI:
                 listening.cancel()
                 # Whatever the task ended with, the engine is still closed.
                 await asyncio.gather(listening, return_exceptions=True)
+            storage = getattr(app.state, "clip_storage", None)
+            if storage is not None:
+                storage.close()
             await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)

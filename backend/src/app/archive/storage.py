@@ -57,15 +57,14 @@ class ObjectStream:
             await self.aclose()
 
     async def aclose(self) -> None:
+        # No await in here, so a cancelled request (a seek, a closed tab)
+        # cannot stop it half way: closing a response does not block.
+        # Marked closed only once done.
         if self._closed:
             return
+        self._response.close()
+        self._response.release_conn()
         self._closed = True
-
-        def close() -> None:
-            self._response.close()
-            self._response.release_conn()
-
-        await asyncio.to_thread(close)
 
 
 class ClipStorage:
@@ -78,13 +77,18 @@ class ClipStorage:
         secret_key: str,
         secure: bool = False,
     ) -> None:
+        self._http = urllib3.PoolManager(timeout=_TIMEOUT, retries=_RETRIES)
         self._client = Minio(
             f"{host}:{port}",
             access_key=access_key,
             secret_key=secret_key,
             secure=secure,
-            http_client=urllib3.PoolManager(timeout=_TIMEOUT, retries=_RETRIES),
+            http_client=self._http,
         )
+
+    def close(self) -> None:
+        """Closes the pooled connections; at shutdown."""
+        self._http.clear()
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "ClipStorage":
@@ -106,6 +110,10 @@ class ClipStorage:
             )
 
         await self._run(put)
+
+    async def delete(self, key: str) -> None:
+        """Removes the object; nothing happens if there is none."""
+        await self._run(lambda: self._client.remove_object(BUCKET, key))
 
     async def size_of(self, key: str) -> int | None:
         """The stored size, or None if there is no such object."""

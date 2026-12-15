@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     retention_notifications_days: PositiveInt = 30
     # Counted from the session's end: its expiry, or its logout.
     retention_sessions_days: PositiveInt = 7
+    # Participants' face vectors (biometric, SRS §14.6). Never deleted while
+    # their identification search may still run; the result stays.
+    retention_participant_embeddings_days: PositiveInt = 7
 
     # Database connection. DB_USER is the limited app login (member of the
     # app_runtime role); it must not own the schema (BE-FR-75).

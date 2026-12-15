@@ -4,6 +4,10 @@ Demo periods only, set in Settings, until the legal review sets real ones
 (ТЗ §13.3). Audit entries and incidents are never deleted (OQ-24); the
 app's database role could not delete audit entries anyway.
 
+A participant's face vector is biometric data (SRS §14.6): each one deleted
+gets its own audit entry, so the trail shows when it went. Its
+identification result stays.
+
 Each run deletes at most BATCH rows of each table, so a backlog (the worker
 was stopped for weeks) never holds a long transaction: `more` asks for the
 next run at once.
@@ -13,20 +17,27 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Self
 
-from sqlalchemy import ColumnElement, delete, or_, select
+from sqlalchemy import ColumnElement, delete, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.config import Settings
 from app.db.models import (
+    AuditEntry,
     AuthSession,
     ClockSkewRecord,
     DeadLetter,
+    Identification,
     Notification,
+    Participant,
+    ParticipantEmbedding,
     ProcessedEvent,
 )
+from app.domain.audit import AuditObjectType, AuditResult, audit_context
+from app.domain.state_machine import Actor as Trigger
 
 BATCH = 1000
+EMBEDDING_DELETED = "participant_embedding.deleted"
 
 
 @dataclass(frozen=True)
@@ -39,6 +50,7 @@ class RetentionRules:
     notifications: timedelta
     # Counted from the session's end, not its start.
     auth_sessions: timedelta
+    participant_embeddings: timedelta
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
@@ -48,6 +60,9 @@ class RetentionRules:
             clock_skew_records=timedelta(days=settings.retention_clock_skew_days),
             notifications=timedelta(days=settings.retention_notifications_days),
             auth_sessions=timedelta(days=settings.retention_sessions_days),
+            participant_embeddings=timedelta(
+                days=settings.retention_participant_embeddings_days
+            ),
         )
 
 
@@ -126,6 +141,73 @@ async def delete_expired_rows(
             delete(model).where(key.in_(due.scalar_subquery())).returning(key)
         )
         deleted[model.__tablename__] = len(rows.all())
+    deleted[ParticipantEmbedding.__tablename__] = await _delete_embeddings(
+        session, rules.participant_embeddings, now=now
+    )
     return RetentionResult(
         deleted=deleted, more=any(count >= BATCH for count in deleted.values())
     )
+
+
+async def _delete_embeddings(
+    session: AsyncSession, period: timedelta, *, now: datetime
+) -> int:
+    """Deletes one batch of participants' face vectors older than the
+    period, each with an audit entry; returns how many.
+
+    A vector whose search may still run (due, or waiting for a retry) is
+    kept: deleted, the search would end as no_usable_face. Only a search
+    can make itself due again, so once its next_attempt_at is empty the
+    vector is never needed. The search holds its identification while it
+    runs, but its committed next_attempt_at is still set then, so the
+    vector is kept. No lock on the vectors: they are never changed, and
+    the app may not lock them (UPDATE is revoked).
+    """
+    searching = exists().where(
+        Identification.participant_id == ParticipantEmbedding.participant_id,
+        Identification.next_attempt_at.is_not(None),
+    )
+    due = (
+        select(ParticipantEmbedding.id)
+        .where(ParticipantEmbedding.created_at < now - period, ~searching)
+        .limit(BATCH)
+    )
+    rows = (
+        await session.execute(
+            delete(ParticipantEmbedding)
+            .where(ParticipantEmbedding.id.in_(due.scalar_subquery()))
+            .returning(
+                ParticipantEmbedding.participant_id,
+                ParticipantEmbedding.created_at,
+            )
+        )
+    ).all()
+    if not rows:
+        return 0
+    owners = await session.execute(
+        select(Participant.id, Participant.incident_id).where(
+            Participant.id.in_([row.participant_id for row in rows])
+        )
+    )
+    incidents = {participant_id: incident_id for participant_id, incident_id in owners}
+    for participant_id, created_at in rows:
+        session.add(
+            AuditEntry(
+                actor_id=None,
+                actor_role=None,
+                action=EMBEDDING_DELETED,
+                object_type=AuditObjectType.PARTICIPANT,
+                object_id=str(participant_id),
+                result=AuditResult.SUCCESS,
+                reason="retention",
+                access_context=audit_context(
+                    None,
+                    trigger=Trigger.TIMER.value,
+                    incident_id=str(incidents[participant_id]),
+                    created_at=created_at.isoformat(),
+                    retention_days=period.days,
+                ),
+            )
+        )
+    await session.flush()
+    return len(rows)

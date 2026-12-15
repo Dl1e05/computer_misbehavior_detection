@@ -1,8 +1,9 @@
 """index rows for retention cleanup
 
-The retention sweep (OQ-17) deletes notifications by their creation time
-and login sessions by their end (expiry or logout). The other swept tables
-were indexed on their time column when they were made.
+The retention sweep (OQ-17) deletes notifications and participants' face
+vectors by their creation time, and login sessions by their end (expiry or
+logout). The other swept tables were indexed on their time column when
+they were made.
 
 Revision ID: 5c2e8a41d7f3
 Revises: 1ad89f9508a3
@@ -32,10 +33,19 @@ def upgrade() -> None:
     op.create_index(
         op.f("ix_auth_sessions_revoked_at"), "auth_sessions", ["revoked_at"]
     )
+    op.create_index(
+        op.f("ix_participant_embeddings_created_at"),
+        "participant_embeddings",
+        ["created_at"],
+    )
 
 
 def downgrade() -> None:
     """Downgrade schema."""
+    op.drop_index(
+        op.f("ix_participant_embeddings_created_at"),
+        table_name="participant_embeddings",
+    )
     op.drop_index(op.f("ix_auth_sessions_revoked_at"), table_name="auth_sessions")
     op.drop_index(op.f("ix_auth_sessions_expires_at"), table_name="auth_sessions")
     op.drop_index(op.f("ix_notifications_created_at"), table_name="notifications")

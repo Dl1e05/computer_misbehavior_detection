@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import itertools
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -13,17 +14,25 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import Settings
 from app.db.models import (
+    AuditEntry,
     AuthSession,
     Camera,
     ClockSkewRecord,
     DeadLetter,
+    Identification,
+    Incident,
     Notification,
+    Participant,
+    ParticipantEmbedding,
     ProcessedEvent,
     User,
 )
 from app.db.session import build_engine, create_session_factory
+from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.camera import CameraSourceType
-from app.domain.incident import Role
+from app.domain.face import EMBEDDING_DIM
+from app.domain.identification import IdentificationStatus
+from app.domain.incident import IncidentStatus, IncidentType, Role, Severity
 from app.domain.notification import NotificationKind
 from app.services import retention
 from app.services.retention import RetentionRules, delete_expired_rows
@@ -37,6 +46,7 @@ RULES = RetentionRules(
     clock_skew_records=timedelta(days=3),
     notifications=timedelta(days=4),
     auth_sessions=timedelta(days=5),
+    participant_embeddings=timedelta(days=6),
 )
 TABLES = [
     "processed_events",
@@ -44,6 +54,7 @@ TABLES = [
     "clock_skew_records",
     "notifications",
     "auth_sessions",
+    "participant_embeddings",
 ]
 MODELS: dict[str, type[Any]] = {
     "processed_events": ProcessedEvent,
@@ -51,19 +62,69 @@ MODELS: dict[str, type[Any]] = {
     "clock_skew_records": ClockSkewRecord,
     "notifications": Notification,
     "auth_sessions": AuthSession,
+    "participant_embeddings": ParticipantEmbedding,
 }
+VECTOR = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
 
 # Adds one row of the table with the given time; returns nothing.
 AddRow = Callable[[str, datetime], Awaitable[None]]
 
 
+# Adds a participant of the incident with a face vector made at the given
+# time, and its identification; returns the participant's id.
+AddFace = Callable[..., Awaitable[uuid.UUID]]
+
+
 @pytest.fixture
-def add_row(db_session: AsyncSession) -> AddRow:
-    camera: Camera | None = None
+def add_face(db_session: AsyncSession, incident_id: uuid.UUID) -> AddFace:
+    tracks = itertools.count(1)
+
+    async def add(
+        at: datetime,
+        *,
+        next_attempt_at: datetime | None = None,
+        status: IdentificationStatus = IdentificationStatus.NO_USABLE_FACE,
+        incident: uuid.UUID = incident_id,
+    ) -> uuid.UUID:
+        participant = Participant(
+            incident_id=incident,
+            run_id="run-1",
+            track_id=next(tracks),
+            confidence=0.9,
+            model_version="fight-1.0",
+        )
+        db_session.add(participant)
+        await db_session.flush()
+        db_session.add(
+            ParticipantEmbedding(
+                participant_id=participant.id,
+                embedding=VECTOR,
+                embedding_model_version="insightface-buffalo_l-1.0",
+                created_at=at,
+            )
+        )
+        db_session.add(
+            Identification(
+                incident_id=incident,
+                participant_id=participant.id,
+                status=status,
+                next_attempt_at=next_attempt_at,
+            )
+        )
+        await db_session.flush()
+        return participant.id
+
+    return add
+
+
+@pytest.fixture
+def add_row(
+    db_session: AsyncSession, camera_id: uuid.UUID, add_face: AddFace
+) -> AddRow:
     user: User | None = None
 
     async def add(table: str, at: datetime) -> None:
-        nonlocal camera, user
+        nonlocal user
         if table == "processed_events":
             db_session.add(
                 ProcessedEvent(
@@ -83,18 +144,9 @@ def add_row(db_session: AsyncSession) -> AddRow:
                 )
             )
         elif table == "clock_skew_records":
-            if camera is None:
-                camera = Camera(
-                    code="cam-01",
-                    name="Camera 1",
-                    source_type=CameraSourceType.RTSP,
-                    source_ref="rtsp://media-server/cam-01",
-                )
-                db_session.add(camera)
-                await db_session.flush()
             db_session.add(
                 ClockSkewRecord(
-                    camera_id=camera.id,
+                    camera_id=camera_id,
                     event_id=uuid.uuid4(),
                     occurred_at=at - timedelta(seconds=5),
                     received_at=at,
@@ -109,6 +161,9 @@ def add_row(db_session: AsyncSession) -> AddRow:
                     created_at=at,
                 )
             )
+        elif table == "participant_embeddings":
+            # Its search has ended.
+            await add_face(at)
         else:
             # An expired session: its end is the given time.
             user = user or await add_user(db_session)
@@ -296,10 +351,153 @@ def test_rules_come_from_the_settings(db_settings: Settings) -> None:
             "retention_clock_skew_days": 3,
             "retention_notifications_days": 4,
             "retention_sessions_days": 5,
+            "retention_participant_embeddings_days": 6,
         }
     )
 
     assert RetentionRules.from_settings(settings) == RULES
+
+
+# Participants' face vectors
+
+
+async def entries(session: AsyncSession) -> list[AuditEntry]:
+    statement = select(AuditEntry).order_by(AuditEntry.id)
+    return list(await session.scalars(statement))
+
+
+async def test_a_deleted_face_vector_is_audited(
+    db_session: AsyncSession, add_face: AddFace, incident_id: uuid.UUID
+) -> None:
+    made = NOW - timedelta(days=6, seconds=1)
+    participant_id = await add_face(made)
+
+    await delete_expired_rows(db_session, RULES, now=NOW)
+
+    [entry] = await entries(db_session)
+    assert (entry.actor_id, entry.actor_role) == (None, None)
+    assert entry.action == "participant_embedding.deleted"
+    assert entry.object_type is AuditObjectType.PARTICIPANT
+    assert entry.object_id == str(participant_id)
+    assert entry.result is AuditResult.SUCCESS
+    assert entry.reason == "retention"
+    assert entry.access_context == {
+        "trigger": "TIMER",
+        "incident_id": str(incident_id),
+        "created_at": made.isoformat(),
+        "retention_days": 6,
+    }
+
+
+async def test_the_identification_result_stays(
+    db_session: AsyncSession, add_face: AddFace
+) -> None:
+    participant_id = await add_face(
+        NOW - timedelta(days=30), status=IdentificationStatus.MODEL_VERSION_MISMATCH
+    )
+
+    await delete_expired_rows(db_session, RULES, now=NOW)
+
+    statement = select(Identification.status).where(
+        Identification.participant_id == participant_id
+    )
+    assert (
+        await db_session.scalar(statement)
+        is IdentificationStatus.MODEL_VERSION_MISMATCH
+    )
+    assert await db_session.get(Participant, participant_id) is not None
+
+
+@pytest.mark.parametrize(
+    "next_attempt",
+    [timedelta(seconds=-1), timedelta(seconds=20)],
+    ids=["due", "retry ahead"],
+)
+async def test_a_face_vector_whose_search_may_still_run_is_kept(
+    db_session: AsyncSession, add_face: AddFace, next_attempt: timedelta
+) -> None:
+    # Deleted, the search would end as no_usable_face.
+    await add_face(
+        NOW - timedelta(days=30),
+        next_attempt_at=NOW + next_attempt,
+        status=IdentificationStatus.DATABASE_UNAVAILABLE,
+    )
+
+    result = await delete_expired_rows(db_session, RULES, now=NOW)
+
+    assert result.deleted["participant_embeddings"] == 0
+    assert await count(db_session, "participant_embeddings") == 1
+    assert await entries(db_session) == []
+
+
+async def test_another_participants_search_does_not_keep_a_face_vector(
+    db_session: AsyncSession, add_face: AddFace
+) -> None:
+    await add_face(NOW - timedelta(days=30))
+    await add_face(
+        NOW - timedelta(days=30),
+        next_attempt_at=NOW,
+        status=IdentificationStatus.PENDING,
+    )
+
+    result = await delete_expired_rows(db_session, RULES, now=NOW)
+
+    assert result.deleted["participant_embeddings"] == 1
+
+
+async def test_nothing_is_audited_when_no_face_vector_is_due(
+    db_session: AsyncSession, add_face: AddFace, add_row: AddRow
+) -> None:
+    await add_face(NOW - timedelta(days=6))
+    await add_row("dead_letters", NOW - timedelta(days=30))
+
+    await delete_expired_rows(db_session, RULES, now=NOW)
+
+    assert await entries(db_session) == []
+
+
+async def test_each_entry_names_its_own_incident(
+    db_session: AsyncSession,
+    add_face: AddFace,
+    incident_id: uuid.UUID,
+    camera_id: uuid.UUID,
+) -> None:
+    other = Incident(
+        incident_type=IncidentType.FALL,
+        severity=Severity.HIGH,
+        status=IncidentStatus.NEW,
+        camera_id=camera_id,
+        occurred_at=datetime(2026, 1, 2, tzinfo=UTC),
+        created_received_at=datetime(2026, 1, 2, 0, 0, 1, tzinfo=UTC),
+        model_version="test-model-1",
+    )
+    db_session.add(other)
+    await db_session.flush()
+    first = await add_face(NOW - timedelta(days=30))
+    second = await add_face(NOW - timedelta(days=30), incident=other.id)
+
+    result = await delete_expired_rows(db_session, RULES, now=NOW)
+
+    assert result.deleted["participant_embeddings"] == 2
+    incidents = {
+        entry.object_id: entry.access_context["incident_id"]
+        for entry in await entries(db_session)
+    }
+    assert incidents == {str(first): str(incident_id), str(second): str(other.id)}
+
+
+async def test_one_entry_per_deleted_face_vector_in_a_batch(
+    db_session: AsyncSession, add_face: AddFace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(retention, "BATCH", 2)
+    for _ in range(3):
+        await add_face(NOW - timedelta(days=30))
+
+    result = await delete_expired_rows(db_session, RULES, now=NOW)
+
+    assert (result.deleted["participant_embeddings"], result.more) == (2, True)
+    assert len(await entries(db_session)) == 2
+    assert await count(db_session, "participant_embeddings") == 1
 
 
 # A row another transaction holds
@@ -312,7 +510,9 @@ async def committed(migrated_db: Settings) -> AsyncIterator[Settings]:
     owner = create_async_engine(migrated_db.migration_database_url)
     try:
         async with owner.begin() as connection:
-            await connection.execute(text("TRUNCATE notifications, users CASCADE"))
+            await connection.execute(
+                text("TRUNCATE notifications, users, cameras, audit_entries CASCADE")
+            )
     finally:
         await owner.dispose()
 
@@ -358,5 +558,73 @@ async def test_a_row_held_by_another_transaction_is_skipped(
         assert result.deleted[table] == 0
         async with sessions() as session:
             assert await count(session, table) == 1
+    finally:
+        await engine.dispose()
+
+
+async def test_a_running_search_keeps_its_face_vector(committed: Settings) -> None:
+    # The search has taken its identification and cleared next_attempt_at,
+    # not committed yet: the sweep still sees it due.
+    engine = build_engine(committed)
+    sessions = create_session_factory(engine)
+    try:
+        async with sessions() as session:
+            camera = Camera(
+                code="cam-01",
+                name="Camera 1",
+                source_type=CameraSourceType.RTSP,
+                source_ref="rtsp://media-server/cam-01",
+            )
+            session.add(camera)
+            await session.flush()
+            incident = Incident(
+                incident_type=IncidentType.FALL,
+                severity=Severity.HIGH,
+                status=IncidentStatus.NEW,
+                camera_id=camera.id,
+                occurred_at=NOW - timedelta(days=30),
+                created_received_at=NOW - timedelta(days=30),
+                model_version="test-model-1",
+            )
+            session.add(incident)
+            await session.flush()
+            participant = Participant(
+                incident_id=incident.id,
+                run_id="run-1",
+                track_id=1,
+                confidence=0.9,
+                model_version="fall-1.0",
+            )
+            session.add(participant)
+            await session.flush()
+            session.add(
+                ParticipantEmbedding(
+                    participant_id=participant.id,
+                    embedding=VECTOR,
+                    embedding_model_version="insightface-buffalo_l-1.0",
+                    created_at=NOW - timedelta(days=30),
+                )
+            )
+            identification = Identification(
+                incident_id=incident.id,
+                participant_id=participant.id,
+                next_attempt_at=NOW,
+            )
+            session.add(identification)
+            await session.commit()
+        async with sessions() as search:
+            running = await search.scalar(
+                select(Identification)
+                .where(Identification.id == identification.id)
+                .with_for_update()
+            )
+            assert running is not None
+            running.next_attempt_at = None
+            await search.flush()
+            async with sessions() as session, asyncio.timeout(5):
+                result = await delete_expired_rows(session, RULES, now=NOW)
+                await session.commit()
+            await search.rollback()
+        assert result.deleted["participant_embeddings"] == 0
     finally:
         await engine.dispose()

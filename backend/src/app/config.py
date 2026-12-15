@@ -60,6 +60,21 @@ class Settings(BaseSettings):
     # Event processing
     event_ack_mode: Literal["after_commit"] = "after_commit"
 
+    # Retention, in days (OQ-17): demo periods until the legal review sets
+    # real ones (ТЗ §13.3). The timer worker deletes older rows. Audit
+    # entries and incidents are never deleted (OQ-24).
+    # A processed event id must outlive any redelivery of its event (SRS
+    # §6.4). The broker keeps queued events for as long as the event worker
+    # is down, so this is also the longest outage after which a redelivered
+    # event is still known.
+    retention_processed_events_days: PositiveInt = 7
+    retention_dead_letters_days: PositiveInt = 30
+    # At least the day diagnostics shows (BE-FR-29): PositiveInt is enough.
+    retention_clock_skew_days: PositiveInt = 7
+    retention_notifications_days: PositiveInt = 30
+    # Counted from the session's end: its expiry, or its logout.
+    retention_sessions_days: PositiveInt = 7
+
     # Database connection. DB_USER is the limited app login (member of the
     # app_runtime role); it must not own the schema (BE-FR-75).
     db_host: str

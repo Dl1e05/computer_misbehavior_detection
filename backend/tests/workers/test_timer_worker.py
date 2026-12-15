@@ -17,6 +17,7 @@ from app.db.models import (
     AnalyticsNode,
     Camera,
     Consent,
+    DeadLetter,
     Escalation,
     FaceMessageHold,
     Identification,
@@ -42,7 +43,7 @@ from app.domain.incident import (
 )
 from app.domain.worker import WorkerName
 from app.mqtt.heartbeat import parse_heartbeat
-from app.services import face_db
+from app.services import face_db, retention
 from app.services.analytics import (
     HeartbeatApplied,
     apply_heartbeat,
@@ -56,6 +57,7 @@ from app.services.face_db import (
     create_person,
 )
 from app.services.identification_search import search_due_identifications
+from app.services.retention import RetentionResult
 from app.services.timers import fire_due_timers
 from app.services.worker_status import save_worker_status
 from app.workers import timers as worker
@@ -80,7 +82,7 @@ async def sessions(
                     text(
                         "TRUNCATE cameras, audit_entries, analytics_nodes, "
                         "notifications, worker_status, users, persons, "
-                        "consents CASCADE"
+                        "consents, dead_letters CASCADE"
                     )
                 )
                 await connection.execute(
@@ -911,3 +913,198 @@ async def test_worker_reports_what_its_searches_saw_of_the_face_db(
         await asyncio.gather(task, return_exceptions=True)
 
     assert await face_db() is True
+
+
+# Retention (OQ-17)
+
+
+async def add_old_dead_letters(
+    sessions: async_sessionmaker[AsyncSession], count: int
+) -> None:
+    received = datetime.now(UTC) - timedelta(days=31)
+    async with sessions() as session:
+        for _ in range(count):
+            session.add(
+                DeadLetter(
+                    received_at=received,
+                    topic="events/cam-01",
+                    failure_code="MALFORMED_JSON",
+                    payload_hash="a" * 64,
+                )
+            )
+        await session.commit()
+
+
+async def dead_letters(sessions: async_sessionmaker[AsyncSession]) -> int:
+    async with sessions() as session:
+        return await session.scalar(select(func.count()).select_from(DeadLetter)) or 0
+
+
+async def test_worker_deletes_rows_past_their_retention(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    caplog.set_level("INFO", logger=worker.__name__)
+    await add_old_dead_letters(sessions, 1)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await dead_letters(sessions):  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert "retention: deleted dead_letters=1" in caplog.text
+
+
+async def test_worker_uses_the_configured_periods(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 31 days old, kept for 60: nothing is deleted.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    await add_old_dead_letters(sessions, 1)
+    ran = asyncio.Event()
+    real = retention.delete_expired_rows
+
+    async def watched(*args: Any, **kwargs: Any) -> RetentionResult:
+        result = await real(*args, **kwargs)
+        ran.set()
+        return result
+
+    monkeypatch.setattr(worker, "delete_expired_rows", watched)
+    settings = migrated_db.model_copy(update={"retention_dead_letters_days": 60})
+    task = asyncio.create_task(worker.run(settings))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            await ran.wait()
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert await dead_letters(sessions) == 1
+
+
+async def test_worker_sweeps_retention_every_few_minutes(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On the first tick, then not on every 1 s tick.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    swept = 0
+
+    async def counting(*args: Any, **kwargs: Any) -> RetentionResult:
+        nonlocal swept
+        swept += 1
+        return RetentionResult(deleted={}, more=False)
+
+    monkeypatch.setattr(worker, "delete_expired_rows", counting)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        await asyncio.sleep(0.5)  # dozens of ticks
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert swept == 1
+
+
+async def test_worker_clears_a_retention_backlog_without_waiting(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(retention, "BATCH", 1)
+    await add_old_dead_letters(sessions, 3)
+
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        # Far less than RETENTION_SWEEP_EVERY.
+        async with asyncio.timeout(TIMEOUT):
+            while await dead_letters(sessions):  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_a_broken_retention_sweep_does_not_stop_the_timers(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.05)
+
+    async def broken(*args: Any, **kwargs: Any) -> RetentionResult:
+        raise RuntimeError("bug in the retention sweep")
+
+    monkeypatch.setattr(worker, "delete_expired_rows", broken)
+    await add_due_escalation(sessions)
+
+    await run_until_escalated_and_logged(
+        migrated_db, sessions, caplog, "retention sweep failed"
+    )
+
+    assert await escalations(sessions) == 1
+
+
+async def test_a_broken_retention_sweep_is_tried_again_later(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Not on every tick: the same bug would only fill the log.
+    async def broken(*args: Any, **kwargs: Any) -> RetentionResult:
+        raise RuntimeError("bug in the retention sweep")
+
+    monkeypatch.setattr(worker, "delete_expired_rows", broken)
+    engine = build_engine(migrated_db)
+    try:
+        more = await worker.sweep_retention(
+            create_session_factory(engine),
+            retention.RetentionRules.from_settings(migrated_db),
+        )
+    finally:
+        await engine.dispose()
+
+    assert more is False
+
+
+async def test_retention_sweep_waits_out_a_database_outage_like_the_rest(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def down(*args: Any, **kwargs: Any) -> RetentionResult:
+        raise OperationalError("DELETE ...", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(worker, "delete_expired_rows", down)
+    engine = build_engine(migrated_db)
+    try:
+        with pytest.raises(OperationalError):
+            await worker.sweep_retention(
+                create_session_factory(engine),
+                retention.RetentionRules.from_settings(migrated_db),
+            )
+    finally:
+        await engine.dispose()
+
+
+async def test_retention_sweep_commits_and_reports_more(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A full batch may leave more; a short one leaves none.
+    monkeypatch.setattr(retention, "BATCH", 2)
+    await add_old_dead_letters(sessions, 3)
+    rules = retention.RetentionRules.from_settings(migrated_db)
+
+    first = await worker.sweep_retention(sessions, rules)
+    second = await worker.sweep_retention(sessions, rules)
+
+    assert (first, second) == (True, False)
+    assert await dead_letters(sessions) == 0

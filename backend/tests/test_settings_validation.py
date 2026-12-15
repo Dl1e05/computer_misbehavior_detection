@@ -254,3 +254,27 @@ def test_env_example_has_every_required_setting() -> None:
     }
 
     assert required - env_example_keys() == set()
+
+
+RETENTION_FIELDS = [
+    "retention_processed_events_days",
+    "retention_dead_letters_days",
+    "retention_clock_skew_days",
+    "retention_notifications_days",
+    "retention_sessions_days",
+]
+
+
+def test_retention_demo_defaults() -> None:
+    settings = make_settings()
+
+    periods = [getattr(settings, field) for field in RETENTION_FIELDS]
+    assert periods == [7, 30, 7, 30, 7]
+
+
+@pytest.mark.parametrize("field", RETENTION_FIELDS)
+def test_retention_periods_must_be_positive(field: str) -> None:
+    # Zero days would delete a processed event id while the broker may
+    # still redeliver its event.
+    with pytest.raises(ValidationError, match=field):
+        make_settings(LONG_KEY_A, LONG_KEY_B, **{field: 0})

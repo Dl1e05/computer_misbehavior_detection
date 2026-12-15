@@ -41,5 +41,7 @@ class AuthSession(EntityMixin, Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     token_hash: Mapped[str] = mapped_column(unique=True)
-    expires_at: Mapped[datetime]
-    revoked_at: Mapped[datetime | None]
+    # Indexed for retention cleanup (OQ-17): a session is deleted some days
+    # after it ended, by expiry or by logout.
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(index=True)

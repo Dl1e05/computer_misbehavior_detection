@@ -5,6 +5,7 @@ and every few seconds it reports that it runs, for the health check. Once a
 minute it expires consents past their end, so their persons can no longer
 be searched (BE-FR-65). Every tick it also deletes face messages whose event
 never came: they hold biometric data, kept only for their grace period.
+Every few minutes it deletes rows past their retention period (OQ-17).
 Beside that loop, in its own task, it runs the due identification searches
 (SRS §11.2): a slow Face DB (up to 2 s a search) never delays a timer
 (BE-FR-34).
@@ -40,6 +41,7 @@ from app.services.identification_search import (
     SearchRules,
     search_due_identifications,
 )
+from app.services.retention import RetentionRules, delete_expired_rows
 from app.services.timers import fire_due_timers
 from app.services.worker_status import REPORT_EVERY, save_worker_status
 
@@ -53,6 +55,9 @@ MAX_DELAY = 30.0
 # identification search must also filter on its end date, not only on
 # search_enabled.
 CONSENT_SWEEP_EVERY = 60.0
+# Seconds between retention sweeps; with a backlog, every tick until it is
+# cleared. Periods are days long: a few minutes late changes nothing.
+RETENTION_SWEEP_EVERY = 600.0
 
 
 async def check_heartbeats(
@@ -113,6 +118,32 @@ async def drop_face_holds(sessions: async_sessionmaker[AsyncSession]) -> int:
         # Their event was rejected or lost: no participant to attach to.
         logger.warning("dropped %d face messages whose event never came", dropped)
     return dropped
+
+
+async def sweep_retention(
+    sessions: async_sessionmaker[AsyncSession], rules: RetentionRules
+) -> bool:
+    """Deletes one batch of rows past their retention period, in one
+    transaction. Returns whether more may be due.
+
+    Like the consent sweep: a bug is logged, not raised, and an unreachable
+    database is raised for the loop's usual wait.
+    """
+    try:
+        async with sessions() as session:
+            result = await delete_expired_rows(session, rules, now=datetime.now(UTC))
+            await session.commit()
+    except Exception as error:
+        if is_database_unavailable(error):
+            raise
+        logger.exception("retention sweep failed")
+        return False
+    if result.total:
+        counts = ", ".join(
+            f"{table}={count}" for table, count in result.deleted.items() if count
+        )
+        logger.info("retention: deleted %s", counts)
+    return result.more
 
 
 async def run_searches(
@@ -181,7 +212,12 @@ async def run(settings: Settings) -> None:
         )
         try:
             await _run_timers(
-                sessions, heartbeat_timeout, started_at, searches, face_db
+                sessions,
+                heartbeat_timeout,
+                started_at,
+                searches,
+                face_db,
+                RetentionRules.from_settings(settings),
             )
         finally:
             searches.cancel()
@@ -196,6 +232,7 @@ async def _run_timers(
     started_at: datetime,
     searches: "asyncio.Task[None]",
     face_db: FaceDbHealth,
+    retention: RetentionRules,
 ) -> None:
     # Timers that failed in this process; tried again after a restart.
     broken: set[uuid.UUID] = set()
@@ -203,6 +240,7 @@ async def _run_timers(
     # Monotonic: a clock set back must not stop the reports.
     next_report = time.monotonic()
     next_sweep = time.monotonic()
+    next_retention = time.monotonic()
     while True:
         if searches.done():
             # The searches stopped on a bug: so does the worker, loudly.
@@ -215,6 +253,11 @@ async def _run_timers(
             if time.monotonic() >= next_sweep:
                 more = await sweep_consents(sessions)
                 next_sweep = time.monotonic() + (0 if more else CONSENT_SWEEP_EVERY)
+            if time.monotonic() >= next_retention:
+                more = await sweep_retention(sessions, retention)
+                next_retention = time.monotonic() + (
+                    0 if more else RETENTION_SWEEP_EVERY
+                )
             # After the work: a worker that keeps failing on it does not
             # report itself running.
             if time.monotonic() >= next_report:

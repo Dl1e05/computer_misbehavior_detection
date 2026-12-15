@@ -137,6 +137,8 @@ async def announce(
             "incident_type": incident.incident_type.value,
             "severity": incident.severity.value,
             "camera_id": str(incident.camera_id),
+            # §9.3: the card shows when the clip is ready or unavailable.
+            "clip_state": incident.clip_state.value,
             # BE-FR-32: only a new incident rings; a suspicion never does
             # (BE-FR-25).
             "sound": message_type is MessageType.INCIDENT_CREATED,

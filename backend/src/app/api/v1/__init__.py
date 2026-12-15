@@ -4,6 +4,7 @@ from app.api.v1.analytics import router as analytics_router
 from app.api.v1.audit import router as audit_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.cameras import router as cameras_router
+from app.api.v1.clips import router as clips_router
 from app.api.v1.diagnostics import router as diagnostics_router
 from app.api.v1.face_db import consents_router
 from app.api.v1.face_db import router as face_db_router
@@ -19,6 +20,7 @@ main_router.include_router(health_router)
 main_router.include_router(auth_router)
 main_router.include_router(incidents_router)
 main_router.include_router(identifications_router)
+main_router.include_router(clips_router)
 main_router.include_router(cameras_router)
 main_router.include_router(zones_router)
 main_router.include_router(analytics_router)

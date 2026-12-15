@@ -54,9 +54,7 @@ async def refuse(
             ]
         ),
     )
-    details = (
-        {"current_version": failure.current_version}
-        if failure.current_version is not None
-        else None
-    )
-    return ApiError(failure.status, failure.code, failure.message, details)
+    details = dict(failure.details or {})
+    if failure.current_version is not None:
+        details["current_version"] = failure.current_version
+    return ApiError(failure.status, failure.code, failure.message, details or None)

@@ -30,6 +30,8 @@ class Permission(StrEnum):
     ESCALATIONS_ACKNOWLEDGE = "escalations.acknowledge"
     INCIDENT_CLOSE = "incidents.close"  # row 10 (T8)
     ARCHIVE_VIEW = "archive.view"  # row 11
+    # No row (proposed, §8.6, §13.8): asking for a failed clip again.
+    CLIP_RETRY = "archive.clip.retry"
     CANDIDATE_VIEW = "identification.candidate.view"  # row 12
     IDENTIFICATION_CONFIRM = "identification.confirm"  # row 14
     IDENTIFICATION_REJECT = "identification.reject"  # row 15
@@ -72,6 +74,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ESCALATIONS_ACKNOWLEDGE,
             Permission.INCIDENT_CLOSE,
             Permission.ARCHIVE_VIEW,
+            Permission.CLIP_RETRY,
             Permission.CANDIDATE_VIEW,
             Permission.IDENTIFICATION_CONFIRM,
             Permission.IDENTIFICATION_REJECT,

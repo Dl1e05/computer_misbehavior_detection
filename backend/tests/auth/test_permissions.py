@@ -28,6 +28,7 @@ MATRIX: dict[Permission, tuple[bool, bool, bool]] = {
     P.ESCALATIONS_ACKNOWLEDGE: (False, True, False),  # row 9 (proposed)
     P.INCIDENT_CLOSE: (False, True, False),  # row 10
     P.ARCHIVE_VIEW: (True, True, False),  # row 11
+    P.CLIP_RETRY: (False, True, False),  # §8.6 (proposed)
     P.CANDIDATE_VIEW: (True, True, False),  # row 12
     P.IDENTIFICATION_CONFIRM: (False, True, False),  # row 14
     P.IDENTIFICATION_REJECT: (False, True, False),  # row 15

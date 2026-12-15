@@ -262,6 +262,18 @@ class Clip(EntityMixin, Base):
             name="error_code_iff_error",
         ),
         CheckConstraint("size_bytes >= 0", name="size_not_negative"),
+        CheckConstraint("attempts >= 0", name="attempts_not_negative"),
+        # Only a clip still to be copied is tried again.
+        CheckConstraint(
+            f"state = '{ClipRecordState.PENDING.value}' OR next_attempt_at IS NULL",
+            name="attempt_only_while_pending",
+        ),
+        # The archive worker's queue: the few clips still to be copied.
+        Index(
+            "ix_clips_pending",
+            "end_at",
+            postgresql_where=text(f"state = '{ClipRecordState.PENDING.value}'"),
+        ),
     )
 
     # One clip per incident (BE-FR-48). No CASCADE: the row points to a file
@@ -281,3 +293,8 @@ class Clip(EntityMixin, Base):
     # BigInteger: a plain integer column stops at about 2 GB.
     size_bytes: Mapped[int | None] = mapped_column(BigInteger)
     checksum: Mapped[str | None]
+    # Copies tried by the archive worker (SRS §13.4).
+    attempts: Mapped[int] = mapped_column(server_default="0")
+    # When to try (again); None for a new clip: due once its window has been
+    # recorded (services.archive).
+    next_attempt_at: Mapped[datetime | None]

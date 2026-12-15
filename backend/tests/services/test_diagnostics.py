@@ -134,7 +134,7 @@ async def test_every_worker_is_listed_even_before_its_first_report(
         last_event_at=NOW - timedelta(minutes=7),
     )
 
-    events, timers = await worker_reports(db_session, now=NOW)
+    events, timers, archive = await worker_reports(db_session, now=NOW)
 
     assert (events.worker, events.running, events.started_at) == (
         WorkerName.EVENTS,
@@ -151,6 +151,7 @@ async def test_every_worker_is_listed_even_before_its_first_report(
         False,
         None,
     )
+    assert (archive.worker, archive.running) == (WorkerName.ARCHIVE, False)
 
 
 @pytest.mark.parametrize(("ago", "running"), [(15, True), (15.1, False)])

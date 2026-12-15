@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from app.api.errors import install_error_handlers
 from app.api.request_id import install_request_id
 from app.api.v1 import main_router
+from app.archive.storage import ClipStorage
 from app.config import get_settings
 from app.db.session import (
     build_engine,
@@ -30,6 +31,8 @@ def create_app() -> FastAPI:
             sessions = create_session_factory(engine)
             app.state.engine = engine
             app.state.session_factory = sessions
+            # Clips are streamed out through BE, never linked to (§13.6).
+            app.state.clip_storage = ClipStorage.from_settings(settings)
             # Realtime (SRS §9): each API process listens for committed
             # changes and pushes them to its own connected clients.
             app.state.hub = Hub()
@@ -41,6 +44,9 @@ def create_app() -> FastAPI:
                 listening.cancel()
                 # Whatever the task ended with, the engine is still closed.
                 await asyncio.gather(listening, return_exceptions=True)
+            storage = getattr(app.state, "clip_storage", None)
+            if storage is not None:
+                storage.close()
             await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)

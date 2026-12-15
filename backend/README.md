@@ -24,6 +24,8 @@ API часть проекта computermisbehaviordetection.
      ```bash
      uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
      ```
+   - Медиасервер (MediaMTX, записывает камеры, из записи backend вырезает клипы): `MEDIA_SERVER_PASSWORD` — любой пароль; Compose передаёт его медиасерверу вместе с `MEDIA_SERVER_USER`.
+   - Хранилище клипов (MinIO): два разных логина. `CLIP_STORAGE_ADMIN_USER` / `CLIP_STORAGE_ADMIN_PASSWORD` — root MinIO, нужен только Compose; `CLIP_STORAGE_ACCESS_KEY` / `CLIP_STORAGE_SECRET_KEY` — логин приложения, может только читать, писать и удалять в бакете `clips` (`minio/clips-policy.json`). Пароли не короче 8 символов.
    - В `.env` только ключи приложения: неизвестный ключ остановит запуск (защита от опечаток). Настройки только для Docker Compose пишите в `compose.dev.yaml`.
 3. Создать файл паролей Mosquitto (он в `.gitignore`, у каждого свой). Пароль берётся из `.env`; скобки `( … )` нужны, чтобы значения из `.env` не остались в терминале:
    ```bash
@@ -35,10 +37,11 @@ API часть проекта computermisbehaviordetection.
    sudo chmod 0600 mosquitto/passwd
    ```
    Шаг можно повторять (например, после смены `MQTT_PASSWORD`); затем перезапустите брокер: `docker compose -f compose.dev.yaml restart mqtt`.
-4. Запустить PostgreSQL и MQTT:
+4. Запустить PostgreSQL, MQTT, медиасервер и хранилище клипов:
    ```bash
    docker compose -f compose.dev.yaml up -d --wait   # ждёт, пока база станет healthy
    ```
+   Медиасервер сразу пишет тестовый поток камеры `cam-01` (картинка с часами) и хранит запись 1 час (`media/mediamtx.yml`). `clip-storage-setup` при каждом запуске создаёт приватный бакет `clips` и логин приложения, затем завершается — это нормально. Все порты открыты только на `127.0.0.1`. Это отдельный MediaMTX, не тот, что запускает frontend (профиль `ui`).
    После изменения портов в `.env` пересоздайте контейнеры: `up -d --force-recreate`.
    Пользователи и пароли БД задаются **только при создании тома**: после их смены в `.env` нужно `docker compose -f compose.dev.yaml down -v` (удаляет данные dev-базы) и снова `up -d --wait`.
    Без `--wait` миграции могут запуститься, пока база ещё инициализируется (`Connection reset by peer`).
@@ -47,6 +50,7 @@ API часть проекта computermisbehaviordetection.
 6. Запустить приложение: `uv run fastapi dev src/app/main.py`
 7. Запустить обработчик событий ML (отдельный процесс, только один экземпляр): `uv run python -m app.workers.events`
    Запустить таймеры (T4 через 10 с, эскалация через 30 с; достаточно одного экземпляра): `uv run python -m app.workers.timers`
+   Запустить архив (копирует клипы подтверждённых инцидентов из медиасервера в хранилище; достаточно одного экземпляра): `uv run python -m app.workers.archive`
 8. Отправить тестовое событие, как это делает ML (симулятор, только для разработки): `uv run python -m app.dev.publish_event fall`. Все варианты: `uv run python -m app.dev.publish_event --help`. Камера `cam-01` должна существовать в базе, иначе событие уйдёт в dead letters (`UNKNOWN_CAMERA`).
 
 ## Проверки

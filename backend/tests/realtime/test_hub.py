@@ -29,6 +29,7 @@ def announced(message_type: str = "incident.created", **changes: Any) -> dict[st
         "incident_type": "fire",
         "severity": "CRITICAL",
         "camera_id": str(uuid.uuid4()),
+        "clip_state": "pending",
         "sound": message_type == "incident.created",
         "notifications": {"OPERATOR": "id-1", "HEAD_OF_SECURITY": "id-2"},
     } | changes
@@ -212,6 +213,27 @@ def test_incident_message_takes_no_status_fields(hub: Hub) -> None:
     (envelope,) = queued(client)
     assert "reason" not in envelope["payload"]
     assert "changed_at" not in envelope["payload"]
+
+
+def test_incident_messages_carry_their_clip_state(hub: Hub) -> None:
+    # §9.3: the card hears when the clip is ready or unavailable.
+    client = connect(hub, Role.OPERATOR)
+
+    hub.deliver(announced("incident.updated", clip_state="available"), now=NOW)
+
+    (envelope,) = queued(client)
+    assert set(envelope["payload"]) == {
+        "message_id",
+        "incident_id",
+        "version",
+        "status",
+        "incident_type",
+        "severity",
+        "camera_id",
+        "clip_state",
+        "sound",
+    }
+    assert envelope["payload"]["clip_state"] == "available"
 
 
 def test_every_message_type_has_an_allow_list() -> None:

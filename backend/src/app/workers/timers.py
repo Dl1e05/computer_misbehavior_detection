@@ -36,6 +36,7 @@ from app.services.analytics import mark_silent_nodes_lost
 from app.services.face_db import expire_consents
 from app.services.identification import drop_expired_holds
 from app.services.identification_search import (
+    FaceDbHealth,
     SearchRules,
     search_due_identifications,
 )
@@ -115,7 +116,9 @@ async def drop_face_holds(sessions: async_sessionmaker[AsyncSession]) -> int:
 
 
 async def run_searches(
-    sessions: async_sessionmaker[AsyncSession], rules: SearchRules
+    sessions: async_sessionmaker[AsyncSession],
+    rules: SearchRules,
+    face_db: FaceDbHealth | None = None,
 ) -> None:
     """Runs the due identification searches every tick, until cancelled.
 
@@ -129,7 +132,7 @@ async def run_searches(
     while True:
         try:
             searched = await search_due_identifications(
-                sessions, rules, datetime.now(UTC), broken=broken
+                sessions, rules, datetime.now(UTC), broken=broken, face_db=face_db
             )
         except Exception as error:
             if not is_database_unavailable(error):
@@ -149,11 +152,17 @@ async def run_searches(
 
 
 async def report_running(
-    sessions: async_sessionmaker[AsyncSession], started_at: datetime
+    sessions: async_sessionmaker[AsyncSession],
+    started_at: datetime,
+    face_db: FaceDbHealth | None = None,
 ) -> None:
     async with sessions() as session:
         await save_worker_status(
-            session, WorkerName.TIMERS, started_at=started_at, now=datetime.now(UTC)
+            session,
+            WorkerName.TIMERS,
+            started_at=started_at,
+            now=datetime.now(UTC),
+            face_db_available=face_db.available if face_db else None,
         )
         await session.commit()
 
@@ -165,11 +174,15 @@ async def run(settings: Settings) -> None:
         await wait_for_database(engine, first_delay=TICK, max_delay=MAX_DELAY)
         sessions = create_session_factory(engine)
         heartbeat_timeout = timedelta(seconds=settings.ml_heartbeat_timeout_seconds)
+        # Written by the searches, read by the reports (one process).
+        face_db = FaceDbHealth()
         searches = asyncio.create_task(
-            run_searches(sessions, SearchRules.from_settings(settings))
+            run_searches(sessions, SearchRules.from_settings(settings), face_db)
         )
         try:
-            await _run_timers(sessions, heartbeat_timeout, started_at, searches)
+            await _run_timers(
+                sessions, heartbeat_timeout, started_at, searches, face_db
+            )
         finally:
             searches.cancel()
             await asyncio.gather(searches, return_exceptions=True)
@@ -182,6 +195,7 @@ async def _run_timers(
     heartbeat_timeout: timedelta,
     started_at: datetime,
     searches: "asyncio.Task[None]",
+    face_db: FaceDbHealth,
 ) -> None:
     # Timers that failed in this process; tried again after a restart.
     broken: set[uuid.UUID] = set()
@@ -204,7 +218,7 @@ async def _run_timers(
             # After the work: a worker that keeps failing on it does not
             # report itself running.
             if time.monotonic() >= next_report:
-                await report_running(sessions, started_at)
+                await report_running(sessions, started_at, face_db)
                 next_report = time.monotonic() + REPORT_EVERY
         except Exception as error:
             # Errors of single timers are handled inside; anything else

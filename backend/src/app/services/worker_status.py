@@ -26,6 +26,9 @@ async def save_worker_status(
     now: datetime,
     broker_connected: bool | None = None,
     last_event_at: datetime | None = None,
+    media_server_reachable: bool | None = None,
+    clip_storage_reachable: bool | None = None,
+    face_db_available: bool | None = None,
 ) -> None:
     """Writes the worker's row; the caller commits.
 
@@ -38,6 +41,9 @@ async def save_worker_status(
         reported_at=now,
         broker_connected=broker_connected,
         last_event_at=last_event_at,
+        media_server_reachable=media_server_reachable,
+        clip_storage_reachable=clip_storage_reachable,
+        face_db_available=face_db_available,
     )
     new = statement.excluded
     await session.execute(
@@ -47,6 +53,9 @@ async def save_worker_status(
                 "started_at": new.started_at,
                 "reported_at": new.reported_at,
                 "broker_connected": new.broker_connected,
+                "media_server_reachable": new.media_server_reachable,
+                "clip_storage_reachable": new.clip_storage_reachable,
+                "face_db_available": new.face_db_available,
                 "last_event_at": func.coalesce(
                     new.last_event_at, WorkerStatus.last_event_at
                 ),

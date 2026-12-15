@@ -1,4 +1,6 @@
 import os
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -24,6 +26,15 @@ def make_settings(
         "mqtt_port": 1883,
         "mqtt_username": "test",
         "mqtt_password": "test",
+        "media_server_host": "localhost",
+        "media_playback_port": 9996,
+        "media_api_port": 9997,
+        "media_server_user": "test",
+        "media_server_password": "test",
+        "clip_storage_host": "localhost",
+        "clip_storage_port": 9000,
+        "clip_storage_access_key": "test-app",
+        "clip_storage_secret_key": "test-app-secret",
         "session_signing_key": session_key,
         "clip_link_signing_key": clip_key,
         "ml_service_token": LONG_KEY_C,
@@ -185,3 +196,61 @@ def test_identification_settings_are_checked(field: str, value: float) -> None:
     with pytest.raises(ValidationError, match=field):
         overrides: dict[str, Any] = {field: value}
         make_settings(**overrides)
+
+
+def test_app_must_not_use_the_storage_root_login() -> None:
+    # The root login could make the clips bucket public (SRS §13.6).
+    with pytest.raises(ValidationError, match="root login"):
+        make_settings(
+            clip_storage_access_key="minio-admin",
+            clip_storage_admin_user="minio-admin",
+            clip_storage_admin_password="admin-password",
+        )
+
+
+def test_storage_root_login_is_optional() -> None:
+    # Compose uses it; the app does not need it.
+    settings = make_settings()
+
+    assert settings.clip_storage_admin_user is None
+    assert settings.clip_storage_admin_password is None
+
+
+def test_short_storage_secret_is_rejected_without_echoing_it() -> None:
+    # MinIO refuses secret keys under 8 characters.
+    with pytest.raises(ValidationError) as error:
+        make_settings(clip_storage_secret_key="Zq7xK2p")
+
+    assert "clip_storage_secret_key" in str(error.value)
+    assert "Zq7xK2p" not in str(error.value)
+
+
+ENV_EXAMPLE = Path(__file__).resolve().parents[1] / ".env.example"
+
+
+def env_example_keys() -> set[str]:
+    keys = set()
+    for line in ENV_EXAMPLE.read_text().splitlines():
+        # Commented-out optional keys count too: they are there to be set.
+        line = line.removeprefix("# ").strip()
+        if re.fullmatch(r"[A-Z][A-Z0-9_]*=.*", line):
+            keys.add(line.split("=", 1)[0])
+    return keys
+
+
+def test_env_example_names_only_settings() -> None:
+    # An unknown key in .env stops the app (extra="forbid"): a key copied
+    # from the example must never do that.
+    fields = {name.upper() for name in Settings.model_fields}
+
+    assert env_example_keys() - fields == set()
+
+
+def test_env_example_has_every_required_setting() -> None:
+    required = {
+        name.upper()
+        for name, field in Settings.model_fields.items()
+        if field.is_required()
+    }
+
+    assert required - env_example_keys() == set()

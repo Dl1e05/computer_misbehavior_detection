@@ -17,7 +17,6 @@ from app.services import health
 from app.services.worker_status import save_worker_status
 
 READY = "/api/v1/health/ready"
-NOT_CONFIGURED = {"media_server": "not_configured", "face_db": "not_configured"}
 
 
 async def everything_running(session: AsyncSession) -> None:
@@ -32,6 +31,14 @@ async def everything_running(session: AsyncSession) -> None:
         last_event_at=now,
     )
     await save_worker_status(session, WorkerName.TIMERS, started_at=started, now=now)
+    await save_worker_status(
+        session,
+        WorkerName.ARCHIVE,
+        started_at=started,
+        now=now,
+        media_server_reachable=True,
+        clip_storage_reachable=True,
+    )
     state = await session.get(AnalyticsState, 1)
     assert state is not None
     state.status = AnalyticsStatus.AVAILABLE
@@ -54,10 +61,13 @@ async def test_all_ok_without_login(
             "database": "ok",
             "events_worker": "ok",
             "timers_worker": "ok",
+            "archive_worker": "ok",
             "broker": "ok",
             "analytics": "ok",
-        }
-        | NOT_CONFIGURED,
+            "media_server": "ok",
+            "clip_storage": "ok",
+            "face_db": "ok",
+        },
     }
 
 
@@ -73,10 +83,13 @@ async def test_workers_down_is_degraded_but_ready(client: AsyncClient) -> None:
             "database": "ok",
             "events_worker": "down",
             "timers_worker": "down",
+            "archive_worker": "down",
             "broker": "unknown",
             "analytics": "lost",
-        }
-        | NOT_CONFIGURED,
+            "media_server": "unknown",
+            "clip_storage": "unknown",
+            "face_db": "unknown",
+        },
     }
 
 
@@ -124,10 +137,13 @@ async def test_database_down_is_503(no_database: AsyncClient) -> None:
             "database": "unreachable",
             "events_worker": "unknown",
             "timers_worker": "unknown",
+            "archive_worker": "unknown",
             "broker": "unknown",
             "analytics": "unknown",
-        }
-        | NOT_CONFIGURED,
+            "media_server": "unknown",
+            "clip_storage": "unknown",
+            "face_db": "unknown",
+        },
     }
     assert "127.0.0.1" not in response.text
 

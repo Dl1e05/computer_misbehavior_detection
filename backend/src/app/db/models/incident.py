@@ -261,6 +261,12 @@ class Clip(EntityMixin, Base):
             f"(state = '{ClipRecordState.ERROR.value}') = (error_code IS NOT NULL)",
             name="error_code_iff_error",
         ),
+        # A deleted clip points to no file, and keeps nothing of it.
+        CheckConstraint(
+            f"state <> '{ClipRecordState.DELETED.value}' "
+            "OR (location IS NULL AND size_bytes IS NULL AND checksum IS NULL)",
+            name="deleted_has_no_file",
+        ),
         CheckConstraint("size_bytes >= 0", name="size_not_negative"),
         CheckConstraint("attempts >= 0", name="attempts_not_negative"),
         # Only a clip still to be copied is tried again.

@@ -97,6 +97,40 @@ async def test_error_code_is_set_only_for_errors(
         await db_session.flush()
 
 
+@pytest.mark.parametrize("field", ["location", "size_bytes", "checksum"])
+async def test_deleted_clip_keeps_nothing_of_its_file(
+    db_session: AsyncSession, incident_id: uuid.UUID, field: str
+) -> None:
+    db_session.add(
+        make_clip(
+            incident_id,
+            state=ClipRecordState.DELETED,
+            **{field: FILE_FIELDS[field]},
+        )
+    )
+    with pytest.raises(IntegrityError, match="ck_clips_deleted_has_no_file"):
+        await db_session.flush()
+
+
+async def test_deleted_clip_without_file_is_accepted(
+    db_session: AsyncSession, incident_id: uuid.UUID
+) -> None:
+    db_session.add(make_clip(incident_id, state=ClipRecordState.DELETED))
+    await db_session.flush()
+
+
+async def test_clip_state_is_checked(
+    db_session: AsyncSession, incident_id: uuid.UUID
+) -> None:
+    clip = make_clip(incident_id)
+    db_session.add(clip)
+    await db_session.flush()
+    with pytest.raises(IntegrityError, match="ck_clips_cliprecordstate"):
+        await db_session.execute(
+            text("UPDATE clips SET state = 'gone' WHERE id = :id"), {"id": clip.id}
+        )
+
+
 async def test_error_with_code_is_accepted(
     db_session: AsyncSession, incident_id: uuid.UUID
 ) -> None:

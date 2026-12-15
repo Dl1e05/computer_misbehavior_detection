@@ -1,7 +1,9 @@
 """Archive worker: copies the clips of confirmed incidents (SRS §13.4, §13.5).
 
 Every tick it copies the due clips from the media server's recording into
-the clip storage (services.archive). Apart from that, in its own task, it
+the clip storage (services.archive). Every few minutes it deletes clips
+past their retention period (services.clip_retention). Apart from that, in
+its own task, it
 reports every few seconds that it runs and whether the media server and
 the clip storage answer, for the health check (§18.6): a batch of slow
 copies must not make it look down. Every call out has a time-out, so the
@@ -19,9 +21,10 @@ once) but one is enough for the demo.
 import asyncio
 import logging
 import signal
+import time
 import uuid
 from collections.abc import Awaitable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -32,6 +35,7 @@ from app.db.errors import describe, is_database_unavailable
 from app.db.session import build_engine, create_session_factory, wait_for_database
 from app.domain.worker import WorkerName
 from app.services.archive import copy_due_clips
+from app.services.clip_retention import delete_expired_clips
 from app.services.worker_status import REPORT_EVERY, save_worker_status
 
 logger = logging.getLogger(__name__)
@@ -40,6 +44,9 @@ TICK = 1.0  # seconds
 MAX_DELAY = 30.0
 # Well under the 15 s after which a silent worker counts as down.
 CHECK_TIMEOUT = 3.0
+# Seconds between clip retention sweeps; with a backlog, every tick until
+# it is cleared. Periods are days long: a few minutes late changes nothing.
+RETENTION_SWEEP_EVERY = 600.0
 
 
 async def report_running(
@@ -70,6 +77,31 @@ async def _answers(check: Awaitable[bool]) -> bool:
         return await asyncio.wait_for(check, CHECK_TIMEOUT)
     except TimeoutError:
         return False
+
+
+async def sweep_clips(
+    sessions: async_sessionmaker[AsyncSession],
+    storage: ClipStorage,
+    period: timedelta,
+) -> bool:
+    """Deletes one batch of clips past their retention period; returns
+    whether more may be due.
+
+    A bug here is logged, not raised: it must not stop the copying. An
+    unreachable database is raised, for the loop's usual wait.
+    """
+    try:
+        sweep = await delete_expired_clips(
+            sessions, storage, datetime.now(UTC), period=period
+        )
+    except Exception as error:
+        if is_database_unavailable(error):
+            raise
+        logger.exception("clip retention sweep failed")
+        return False
+    if sweep.deleted:
+        logger.info("retention: deleted %d clips", sweep.deleted)
+    return sweep.more
 
 
 async def keep_reporting(
@@ -106,6 +138,9 @@ async def run(settings: Settings) -> None:
         # Clips that failed with a bug in this process; tried again after a
         # restart.
         broken: set[uuid.UUID] = set()
+        retention = timedelta(days=settings.retention_clips_days)
+        # Monotonic: a clock set back must not stop the sweeps.
+        next_retention = time.monotonic()
         delay = TICK
         while True:
             if reporting.done():
@@ -120,6 +155,11 @@ async def run(settings: Settings) -> None:
                     broken=broken,
                     clock=lambda: datetime.now(UTC),
                 )
+                if time.monotonic() >= next_retention:
+                    more = await sweep_clips(sessions, storage, retention)
+                    next_retention = time.monotonic() + (
+                        0 if more else RETENTION_SWEEP_EVERY
+                    )
             except Exception as error:
                 # Errors of single clips are handled inside; anything else is
                 # a bug and stops the worker loudly.

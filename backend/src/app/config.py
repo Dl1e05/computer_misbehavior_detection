@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     # Participants' face vectors (biometric, SRS §14.6). Never deleted while
     # their identification search may still run; the result stays.
     retention_participant_embeddings_days: PositiveInt = 7
+    # Clips, counted from the end of their window; false alarms too (their
+    # use for retraining has no export yet, BE-FR-56). The archive worker
+    # deletes the file and keeps the record as deleted (§13.10).
+    retention_clips_days: PositiveInt = 30
 
     # Database connection. DB_USER is the limited app login (member of the
     # app_runtime role); it must not own the schema (BE-FR-75).

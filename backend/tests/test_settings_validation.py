@@ -263,6 +263,7 @@ RETENTION_FIELDS = [
     "retention_notifications_days",
     "retention_sessions_days",
     "retention_participant_embeddings_days",
+    "retention_clips_days",
 ]
 
 
@@ -270,7 +271,7 @@ def test_retention_demo_defaults() -> None:
     settings = make_settings()
 
     periods = [getattr(settings, field) for field in RETENTION_FIELDS]
-    assert periods == [7, 30, 7, 30, 7, 7]
+    assert periods == [7, 30, 7, 30, 7, 7, 30]
 
 
 @pytest.mark.parametrize("field", RETENTION_FIELDS)

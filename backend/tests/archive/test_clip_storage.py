@@ -1,0 +1,132 @@
+"""The clip storage against the real MinIO, set up as in dev (minio/):
+the app's login works in the clips bucket only, nobody reads anonymously."""
+
+import io
+from collections.abc import Callable
+
+import httpx
+import pytest
+from minio import Minio
+from minio.error import S3Error
+
+from app.archive.storage import BUCKET, ClipStorage, StorageError
+
+PUBLIC_POLICY = (
+    '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*",'
+    '"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::clips/*"]}]}'
+)
+
+
+async def test_a_clip_is_stored_and_found(storage: ClipStorage) -> None:
+    data = b"\x00\x00\x00\x18ftypisom" + b"x" * 1000
+
+    await storage.put(
+        "incidents/a/clip.mp4", io.BytesIO(data), len(data), content_type="video/mp4"
+    )
+
+    assert await storage.size_of("incidents/a/clip.mp4") == len(data)
+
+
+async def test_storing_again_replaces(storage: ClipStorage) -> None:
+    for data in (b"first try", b"second"):
+        await storage.put(
+            "incidents/b/clip.mp4",
+            io.BytesIO(data),
+            len(data),
+            content_type="video/mp4",
+        )
+
+    assert await storage.size_of("incidents/b/clip.mp4") == len(b"second")
+
+
+async def test_a_missing_clip_has_no_size(storage: ClipStorage) -> None:
+    assert await storage.size_of("incidents/none/clip.mp4") is None
+
+
+async def test_reachable_with_our_login_only(
+    storage: ClipStorage, storage_with_secret: Callable[[str], ClipStorage]
+) -> None:
+    wrong = storage_with_secret("wrong-secret-key")
+
+    assert await storage.reachable() is True
+    assert await wrong.reachable() is False
+    with pytest.raises(StorageError) as raised:
+        await wrong.put("x", io.BytesIO(b"x"), 1, content_type="video/mp4")
+    assert "wrong-secret" not in str(raised.value)
+
+
+async def test_a_storage_that_is_not_there_is_not_reachable() -> None:
+    # Port 9 (discard) is closed: refused at once, not hanging.
+    absent = ClipStorage(
+        host="127.0.0.1", port=9, access_key="backend", secret_key="secret-key"
+    )
+
+    assert await absent.reachable() is False
+
+
+async def test_an_unreachable_storage_error_does_not_name_its_address() -> None:
+    absent = ClipStorage(
+        host="127.0.0.1", port=9, access_key="backend", secret_key="secret-key"
+    )
+
+    with pytest.raises(StorageError) as raised:
+        await absent.put("x", io.BytesIO(b"x"), 1, content_type="video/mp4")
+
+    assert "127.0.0.1" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda client: client.make_bucket("other"),
+        lambda client: client.set_bucket_policy(BUCKET, PUBLIC_POLICY),
+        lambda client: client.delete_bucket_policy(BUCKET),
+        lambda client: client.remove_bucket(BUCKET),
+    ],
+)
+def test_the_app_login_cannot_change_the_bucket(
+    storage_address: tuple[str, int], change: Callable[[Minio], object]
+) -> None:
+    # SRS §13.6: not even a bug in the app can make clips public.
+    host, port = storage_address
+    client = Minio(
+        f"{host}:{port}",
+        access_key="test-backend",
+        secret_key="test-backend-secret",
+        secure=False,
+    )
+
+    with pytest.raises(S3Error) as raised:
+        change(client)
+
+    assert raised.value.code == "AccessDenied"
+
+
+@pytest.mark.parametrize("path", [f"/{BUCKET}/incidents/a/clip.mp4", f"/{BUCKET}"])
+async def test_nobody_reads_or_lists_anonymously(
+    storage: ClipStorage, storage_address: tuple[str, int], path: str
+) -> None:
+    data = b"secret video"
+    await storage.put(
+        "incidents/a/clip.mp4", io.BytesIO(data), len(data), content_type="video/mp4"
+    )
+    host, port = storage_address
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(f"http://{host}:{port}{path}")
+
+    assert response.status_code == 403
+    assert b"secret video" not in response.content
+
+
+async def test_setup_is_safe_to_run_again(
+    storage: ClipStorage, rerun_storage_setup: Callable[[], str]
+) -> None:
+    # compose runs it on every start.
+    data = b"kept"
+    await storage.put("kept.mp4", io.BytesIO(data), len(data), content_type="video/mp4")
+
+    assert "clip storage ready" in rerun_storage_setup()
+
+    assert await storage.size_of("kept.mp4") == len(data)
+    assert await storage.reachable() is True

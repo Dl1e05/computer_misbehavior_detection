@@ -82,6 +82,28 @@ class Settings(BaseSettings):
     # a second connection with the same id disconnects the first.
     mqtt_client_id: str = Field(default="be-events", min_length=1)
 
+    # Media server (MediaMTX, OQ-18). It records every camera path (the path
+    # is the camera code) into a short ring buffer; the archive worker copies
+    # clips out of it through the playback API, and asks the control API
+    # whether it runs. One login for both.
+    media_server_host: str
+    media_playback_port: int = Field(ge=1, le=65535)
+    media_api_port: int = Field(ge=1, le=65535)
+    media_server_user: str
+    media_server_password: SecretStr
+
+    # Clip storage (MinIO, OQ-15): one private bucket. The app's login may
+    # only read, write and delete in it (minio/clips-policy.json).
+    clip_storage_host: str
+    clip_storage_port: int = Field(ge=1, le=65535)
+    clip_storage_access_key: str = Field(min_length=3)
+    # MinIO refuses shorter secret keys.
+    clip_storage_secret_key: SecretStr = Field(min_length=8)
+    # MinIO's root login: compose creates the bucket and the app's login
+    # with it. Optional, like the schema owner: the app never uses it.
+    clip_storage_admin_user: str | None = None
+    clip_storage_admin_password: SecretStr | None = None
+
     # Login sessions (SRS §14.1). Proposed values: one shift, and a short
     # lock after repeated failed logins.
     session_ttl_seconds: PositiveInt = 8 * 60 * 60
@@ -122,6 +144,20 @@ class Settings(BaseSettings):
             raise ValueError(
                 "DB_USER must differ from DB_MIGRATION_USER: the app must not "
                 "connect as the schema owner"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _app_is_not_storage_admin(self) -> Self:
+        # The root login may make the bucket public; the app must not be able
+        # to (SRS §13.6).
+        if (
+            self.clip_storage_admin_user is not None
+            and self.clip_storage_access_key == self.clip_storage_admin_user
+        ):
+            raise ValueError(
+                "CLIP_STORAGE_ACCESS_KEY must differ from CLIP_STORAGE_ADMIN_USER: "
+                "the app must not use the storage's root login"
             )
         return self
 

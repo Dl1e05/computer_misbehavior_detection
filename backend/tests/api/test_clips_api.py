@@ -173,6 +173,7 @@ def make_clip(live_sessions: Sessions, storage: MemoryStorage) -> MakeClip:
                 clip_state={
                     ClipRecordState.AVAILABLE: ClipState.AVAILABLE,
                     ClipRecordState.PENDING: ClipState.PENDING,
+                    ClipRecordState.DELETED: ClipState.DELETED,
                 }.get(state, ClipState.UNAVAILABLE),
             )
             session.add(incident)
@@ -387,6 +388,8 @@ async def test_nothing_to_link_to(
         (ClipRecordState.PENDING, None),
         (ClipRecordState.UNAVAILABLE, None),
         (ClipRecordState.ERROR, "MEDIA_SERVER_UNAVAILABLE"),
+        # Its retention period ended (§13.10).
+        (ClipRecordState.DELETED, None),
     ],
 )
 async def test_a_clip_not_available_is_a_409_with_its_state(
@@ -763,6 +766,81 @@ async def test_a_clip_no_longer_available(
     assert (entry.result, entry.reason) == (AuditResult.FAILED, "CLIP_UNAVAILABLE")
 
 
+async def test_a_link_given_before_the_clip_was_deleted(
+    api: AsyncClient,
+    live_sessions: Sessions,
+    caller: MakeCaller,
+    make_clip: MakeClip,
+) -> None:
+    # Still within its minute when retention deleted the clip (§13.10).
+    who = await caller(Role.OPERATOR)
+    clip = await make_clip()
+    link = await get_link(api, clip, who)
+    async with live_sessions() as session:
+        await session.execute(
+            update(Clip)
+            .where(Clip.id == clip.id)
+            .values(
+                state=ClipRecordState.DELETED,
+                location=None,
+                size_bytes=None,
+                checksum=None,
+            )
+        )
+        await session.commit()
+
+    response = await api.get(link["url"])
+
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert (error["code"], error["details"]) == (
+        "CLIP_UNAVAILABLE",
+        {"state": "deleted", "error_code": None},
+    )
+
+
+async def test_a_clip_deleted_while_asked_for_answers_its_state(
+    api: AsyncClient,
+    live_sessions: Sessions,
+    caller: MakeCaller,
+    make_clip: MakeClip,
+    storage: MemoryStorage,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The link passed, then retention deleted the file and the record
+    # before the file was read: no fault, the clip is deleted (§13.10).
+    who = await caller(Role.OPERATOR)
+    clip = await make_clip()
+    link = await get_link(api, clip, who)
+
+    async def retention() -> None:
+        storage.objects.clear()
+        async with live_sessions() as session:
+            await session.execute(
+                update(Clip)
+                .where(Clip.id == clip.id)
+                .values(
+                    state=ClipRecordState.DELETED,
+                    location=None,
+                    size_bytes=None,
+                    checksum=None,
+                )
+            )
+            await session.commit()
+
+    storage.on_open = retention
+
+    response = await api.get(link["url"])
+
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert (error["code"], error["details"]) == (
+        "CLIP_UNAVAILABLE",
+        {"state": "deleted", "error_code": None},
+    )
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
 async def test_a_missing_file_is_shown_as_unavailable(
     api: AsyncClient,
     caller: MakeCaller,
@@ -881,7 +959,10 @@ async def test_the_operator_cannot_retry(
     assert row.state is ClipRecordState.ERROR
 
 
-@pytest.mark.parametrize("state", [ClipRecordState.PENDING, ClipRecordState.AVAILABLE])
+@pytest.mark.parametrize(
+    "state",
+    [ClipRecordState.PENDING, ClipRecordState.AVAILABLE, ClipRecordState.DELETED],
+)
 async def test_only_a_failed_clip_is_retried(
     api: AsyncClient,
     live_sessions: Sessions,

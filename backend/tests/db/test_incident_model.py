@@ -52,6 +52,26 @@ async def test_incident_gets_database_defaults(
     assert incident.measures is None
 
 
+async def test_incident_clip_can_be_deleted_by_retention(
+    db_session: AsyncSession, camera_id: uuid.UUID
+) -> None:
+    db_session.add(make_incident(camera_id, clip_state=ClipState.DELETED))
+    await db_session.flush()
+
+
+async def test_incident_clip_state_is_checked(
+    db_session: AsyncSession, camera_id: uuid.UUID
+) -> None:
+    incident = make_incident(camera_id)
+    db_session.add(incident)
+    await db_session.flush()
+    with pytest.raises(IntegrityError, match="ck_incidents_clipstate"):
+        await db_session.execute(
+            text("UPDATE incidents SET clip_state = 'gone' WHERE id = :id"),
+            {"id": incident.id},
+        )
+
+
 async def test_severity_must_match_incident_type(
     db_session: AsyncSession, camera_id: uuid.UUID
 ) -> None:

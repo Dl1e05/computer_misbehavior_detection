@@ -65,7 +65,8 @@ class ParticipantEmbedding(IdMixin, Base):
     embedding_model_version: Mapped[str]
     # ML's measure of the face crop (0..1); not an identity score.
     quality_score: Mapped[float | None]
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Indexed for retention cleanup (OQ-17).
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
 
 
 class Identification(EntityMixin, Base):

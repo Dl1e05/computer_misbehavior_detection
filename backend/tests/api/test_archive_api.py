@@ -143,6 +143,22 @@ async def test_a_card_per_clip_newest_first(
     assert "url" not in card
 
 
+async def test_a_deleted_clip_is_still_listed(
+    client: AsyncClient, headers_for: Headers, add: Add
+) -> None:
+    # Retention keeps the record (§13.10): the archive says it existed.
+    kept = await add(at=DAY)
+    deleted = await add(at=DAY - timedelta(days=1), state=ClipRecordState.DELETED)
+    headers = await headers_for(Role.OPERATOR)
+
+    body = await search(client, headers)
+    only_deleted = await search(client, headers, clip_state="deleted")
+
+    assert ids(body) == [str(kept.id), str(deleted.id)]
+    assert body["items"][1]["clip_state"] == "deleted"
+    assert ids(only_deleted) == [str(deleted.id)]
+
+
 async def test_incidents_without_a_clip_are_not_listed(
     client: AsyncClient, headers_for: Headers, db_session: AsyncSession, add: Add
 ) -> None:

@@ -9,7 +9,7 @@ import pytest
 from minio import Minio
 from minio.error import S3Error
 
-from app.archive.storage import BUCKET, ClipStorage, StorageError
+from app.archive.storage import BUCKET, ClipStorage, NoSuchObject, StorageError
 
 PUBLIC_POLICY = (
     '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*",'
@@ -41,6 +41,46 @@ async def test_storing_again_replaces(storage: ClipStorage) -> None:
 
 async def test_a_missing_clip_has_no_size(storage: ClipStorage) -> None:
     assert await storage.size_of("incidents/none/clip.mp4") is None
+
+
+async def read(storage: ClipStorage, key: str, **window: int) -> bytes:
+    stream = await storage.open(key, **window)
+    return b"".join([chunk async for chunk in stream.chunks()])
+
+
+async def test_a_stored_clip_is_read_back(storage: ClipStorage) -> None:
+    # Larger than one chunk: read in several.
+    data = bytes(range(256)) * 1000
+    await storage.put(
+        "incidents/c/clip.mp4", io.BytesIO(data), len(data), content_type="video/mp4"
+    )
+
+    assert await read(storage, "incidents/c/clip.mp4") == data
+    assert (
+        await read(storage, "incidents/c/clip.mp4", offset=10, length=5)
+        == (data[10:15])
+    )
+    assert (
+        await read(storage, "incidents/c/clip.mp4", offset=len(data) - 3) == (data[-3:])
+    )
+
+
+async def test_reading_a_missing_clip(storage: ClipStorage) -> None:
+    with pytest.raises(NoSuchObject):
+        await storage.open("incidents/none/clip.mp4")
+
+
+async def test_a_stream_closed_unread_frees_its_connection(
+    storage: ClipStorage,
+) -> None:
+    await storage.put("incidents/d/clip.mp4", io.BytesIO(b"abc"), 3, content_type="x")
+    # More streams than the pool's 10 connections, each left unread.
+    for _ in range(12):
+        stream = await storage.open("incidents/d/clip.mp4")
+        await stream.aclose()
+        await stream.aclose()  # twice is harmless
+
+    assert await read(storage, "incidents/d/clip.mp4") == b"abc"
 
 
 async def test_reachable_with_our_login_only(

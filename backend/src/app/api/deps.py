@@ -13,6 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.errors import ApiError, request_id_of
+from app.archive.storage import ClipStorage
 from app.auth.permissions import (
     Permission,
     denied_entry,
@@ -33,6 +34,15 @@ _bearer = HTTPBearer(auto_error=False)
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def get_clip_storage(request: Request) -> ClipStorage:
+    # One client (and its connection pool) per process, made at startup.
+    storage: ClipStorage = request.app.state.clip_storage
+    return storage
+
+
+ClipStorageDep = Annotated[ClipStorage, Depends(get_clip_storage)]
 
 
 def bearer_token(

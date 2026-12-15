@@ -26,7 +26,7 @@ from app.archive.media import (
     Span,
 )
 from app.archive.storage import ClipStorage, StorageError
-from app.db.models import AuditEntry, Camera, Clip, Incident, Notification
+from app.db.models import AuditEntry, Camera, Clip, Incident, Notification, User
 from app.domain.audit import AuditObjectType, AuditResult
 from app.domain.incident import (
     ClipRecordState,
@@ -45,6 +45,8 @@ from app.services.archive import (
     RETRY_EVERY,
     copy_due_clips,
 )
+from app.services.changes import Actor
+from app.services.clips import retry_clip
 
 TRIGGER = datetime(2026, 12, 15, 10, 0, tzinfo=UTC)
 START = TRIGGER - timedelta(seconds=5)
@@ -581,3 +583,54 @@ async def test_a_database_outage_is_raised(
 
     with pytest.raises(OperationalError):
         await copy(factory, DUE)
+
+
+# After a retry by the Head of Security (§13.8)
+
+
+async def retried(db_session: AsyncSession, clip: Clip, now: datetime) -> None:
+    head = User(
+        login=f"hos-{uuid.uuid4().hex[:6]}",
+        password_hash="x",
+        role=Role.HEAD_OF_SECURITY,
+    )
+    db_session.add(head)
+    await db_session.flush()
+    await retry_clip(
+        db_session,
+        clip.incident_id,
+        actor=Actor(id=head.id, role=head.role, request_id=None),
+        now=now,
+    )
+    await db_session.flush()
+
+
+@pytest.mark.parametrize(
+    ("media", "state"),
+    [
+        (FakeMedia(), ClipRecordState.AVAILABLE),
+        # Long past its window: one try, no waiting.
+        (FakeMedia("none"), ClipRecordState.UNAVAILABLE),
+    ],
+)
+async def test_a_retried_clip_is_tried_once_at_once(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_clip: MakeClip,
+    media: FakeMedia,
+    state: ClipRecordState,
+) -> None:
+    clip = await make_clip()
+    await copy(factory, LATE, FakeMedia("none"))
+    later = LATE + timedelta(hours=1)
+    await retried(db_session, clip, later)
+
+    assert await copy(factory, later, media) == 1
+
+    clip, incident = await reloaded(db_session, clip)
+    assert (clip.state, clip.attempts) == (state, 2)
+    assert incident.clip_state is (
+        ClipState.AVAILABLE
+        if state is ClipRecordState.AVAILABLE
+        else ClipState.UNAVAILABLE
+    )

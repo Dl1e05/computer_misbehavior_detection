@@ -8,8 +8,8 @@ The MinIO client blocks, so every call runs in a thread.
 """
 
 import asyncio
-from collections.abc import Callable
-from typing import BinaryIO
+from collections.abc import AsyncIterator, Callable
+from typing import Any, BinaryIO
 
 import urllib3
 from minio import Minio
@@ -26,8 +26,46 @@ _RETRIES = urllib3.Retry(
 )
 
 
+# Read at a time while streaming a clip out.
+CHUNK = 64 * 1024
+
+
 class StorageError(Exception):
     """The clip storage could not be used: down, wrong login, refused."""
+
+
+class NoSuchObject(StorageError):
+    """Nothing is stored under the key."""
+
+
+class ObjectStream:
+    """An object being read; read it with chunks(), which closes it after.
+
+    Call aclose() if chunks() is never run (e.g. the client left first).
+    """
+
+    def __init__(self, storage: "ClipStorage", response: Any) -> None:
+        self._storage = storage
+        self._response = response
+        self._closed = False
+
+    async def chunks(self) -> AsyncIterator[bytes]:
+        try:
+            while data := await self._storage._run(lambda: self._response.read(CHUNK)):
+                yield data
+        finally:
+            await self.aclose()
+
+    async def aclose(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+
+        def close() -> None:
+            self._response.close()
+            self._response.release_conn()
+
+        await asyncio.to_thread(close)
 
 
 class ClipStorage:
@@ -81,6 +119,26 @@ class ClipStorage:
                 raise
 
         return await self._run(stat)
+
+    async def open(
+        self, key: str, *, offset: int = 0, length: int | None = None
+    ) -> ObjectStream:
+        """Starts reading `length` bytes from `offset` (to the end if None).
+
+        NoSuchObject if nothing is stored under the key.
+        """
+
+        def get() -> Any:
+            try:
+                return self._client.get_object(
+                    BUCKET, key, offset=offset, length=length or 0
+                )
+            except S3Error as error:
+                if error.code == "NoSuchKey":
+                    raise NoSuchObject("no such clip object") from None
+                raise
+
+        return ObjectStream(self, await self._run(get))
 
     async def reachable(self) -> bool:
         """Whether the bucket can be used with our login."""

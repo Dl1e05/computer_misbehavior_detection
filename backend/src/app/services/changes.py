@@ -33,12 +33,16 @@ class ChangeFailed(Exception):
         *,
         current_version: int | None = None,
         denied: bool | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
         self.current_version = current_version
+        # More for the client, e.g. the state that made it fail. Never input
+        # values (SRS §8.11).
+        self.details = details
         # Audited as DENIED rather than FAILED; by default only 403 and 404
         # are. A 409 can be a denial too: a precondition that forbids the
         # request (e.g. identification of a suspicion, BE-FR-72).

@@ -12,6 +12,7 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts
 
 from app.api.deps import CurrentUser, RequirePermission, require, require_ml_service
+from app.api.v1.clips import checked_link
 from app.auth.permissions import Permission
 from app.db.models import User
 from app.main import create_app
@@ -32,6 +33,10 @@ ANY_USER = {
 # The ML service, never a user (SVC-ML, SRS §8.3).
 SERVICE = {
     ("GET", "/api/v1/ml/cameras-zones"),
+}
+# A signed link instead of a login: a video element sends no header (§13.6).
+SIGNED_LINK = {
+    ("GET", "/api/v1/clips/{clip_id}/content"),
 }
 
 
@@ -69,6 +74,7 @@ def unchecked(app: FastAPI) -> set[tuple[str, str]]:
         if key not in PUBLIC | ANY_USER
         and not any(isinstance(call, RequirePermission) for call in calls)
         and not (key in SERVICE and require_ml_service in calls)
+        and not (key in SIGNED_LINK and checked_link in calls)
     }
 
 
@@ -82,7 +88,7 @@ def test_every_api_route_has_a_permission_check() -> None:
 
 def test_the_lists_name_only_routes_that_exist() -> None:
     # A renamed route must not leave a stale entry open in these lists.
-    assert PUBLIC | ANY_USER | SERVICE <= set(routes(create_app()))
+    assert PUBLIC | ANY_USER | SERVICE | SIGNED_LINK <= set(routes(create_app()))
 
 
 def test_service_routes_are_exactly_the_listed_ones() -> None:

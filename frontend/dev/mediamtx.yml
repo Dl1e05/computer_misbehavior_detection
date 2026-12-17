@@ -1,0 +1,39 @@
+logLevel: info
+
+# Dev only: anyone can read, publishing is allowed from inside the container. Production must use auth (JWT from backend).
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: publish
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: read
+
+rtsp: yes
+hls: no
+rtmp: no
+srt: no
+moq: no
+
+webrtc: yes
+webrtcAddress: :8889
+# Docker Desktop does not route container addresses to the host, so only the published loopback is advertised
+webrtcAdditionalHosts: [127.0.0.1]
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+
+paths:
+  cam-01:
+    # testsrc2 has a built-in running timestamp, drawtext is not used because the image ships no fonts
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re
+      -f lavfi -i testsrc2=size=1280x720:rate=15
+      -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes

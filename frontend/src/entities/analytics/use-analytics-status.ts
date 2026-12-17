@@ -1,0 +1,22 @@
+import { useQuery } from '@tanstack/react-query'
+import type { components } from '@/shared/api/schema.gen'
+import { apiClient } from '@/shared/api/client'
+import { ApiResponseError, retryServerErrors } from '@/shared/api/request-error'
+
+export type AnalyticsStatus = components['schemas']['AnalyticsStatusOut']
+
+export function useAnalyticsStatus(enabled = true) {
+  return useQuery({
+    queryKey: ['analytics', 'status'],
+    enabled,
+    staleTime: 15_000,
+    retry: retryServerErrors,
+    queryFn: async ({ signal }): Promise<AnalyticsStatus> => {
+      const result = await apiClient.GET('/api/v1/analytics/status', { signal })
+      if (!result.response.ok || result.data === undefined) {
+        throw new ApiResponseError(result.response.status, result.error)
+      }
+      return result.data
+    },
+  })
+}

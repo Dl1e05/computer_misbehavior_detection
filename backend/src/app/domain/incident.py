@@ -35,6 +35,8 @@ class ClipState(StrEnum):
     AVAILABLE = "available"
     UNAVAILABLE = "unavailable"
     NOT_REQUIRED = "not_required"
+    # Its retention period ended: the file is gone, the record stays.
+    DELETED = "deleted"
 
 
 class ClipRecordState(StrEnum):
@@ -48,6 +50,9 @@ class ClipRecordState(StrEnum):
     AVAILABLE = "available"
     UNAVAILABLE = "unavailable"
     ERROR = "error"
+    # Deleted by the deletion procedure (§13.10): no file any more, the
+    # record kept so the archive and the audit still show what existed.
+    DELETED = "deleted"
 
 
 TERMINAL_STATUSES = frozenset(

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy import CheckConstraint, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, EntityMixin
@@ -35,3 +35,5 @@ class Notification(EntityMixin, Base):
     # Reference to the message payload, never biometric data (SRS §9.4).
     payload_ref: Mapped[str]
     delivered_at: Mapped[datetime | None]
+    # The mixin's column, indexed for retention cleanup (OQ-17).
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)

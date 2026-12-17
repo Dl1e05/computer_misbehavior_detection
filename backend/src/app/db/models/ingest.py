@@ -2,13 +2,13 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, func
+from sqlalchemy import CheckConstraint, Computed, ForeignKey, Numeric, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin
 
-# Both tables are written once and never changed, so they have no
+# These tables are written once and never changed, so they have no
 # updated_at or version (no EntityMixin).
 
 # Lowercase hex sha256, the format of hashlib.sha256(raw).hexdigest(). One
@@ -56,3 +56,30 @@ class DeadLetter(IdMixin, Base):
     # size limit; otherwise (e.g. MALFORMED_JSON) NULL, and payload_hash is
     # all that is kept. So whatever is stored is valid JSON.
     raw_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class ClockSkewRecord(IdMixin, Base):
+    """An accepted event whose times differ too much (SRS §6.6, BE-FR-29).
+
+    Written with the event, in its transaction, when |received_at -
+    occurred_at| is above CLOCK_SKEW_WARN_SECONDS. Only a warning: the event
+    was processed as usual, with BE's time for every timer (F10). The app
+    may not change a record (its migration revokes UPDATE).
+    """
+
+    __tablename__ = "clock_skew_records"
+
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id"), index=True)
+    # One record per event: a duplicate never gets this far, and the key
+    # makes sure.
+    event_id: Mapped[uuid.UUID] = mapped_column(unique=True)
+    # ML's time of the event, and BE's time of receiving it.
+    occurred_at: Mapped[datetime]
+    received_at: Mapped[datetime] = mapped_column(index=True)
+    # received_at - occurred_at in seconds, computed by the database so it
+    # always matches the two times: positive when ML's clock is behind (or
+    # the event was late), negative when ML's clock is ahead.
+    skew_seconds: Mapped[float] = mapped_column(
+        Numeric(asdecimal=False),
+        Computed("EXTRACT(EPOCH FROM received_at - occurred_at)", persisted=True),
+    )

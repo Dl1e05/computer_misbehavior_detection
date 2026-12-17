@@ -1,14 +1,22 @@
+include:
+  - path: ../frontend/dev/compose.yaml
+
 services:
   database:
     image: pgvector/pgvector:pg17
     ports:
       - "127.0.0.1:${DB_PORT:?DB_PORT is required in .env}:5432"
     environment:
-      POSTGRES_USER: ${DB_USER:?DB_USER is required in .env}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required in .env}
+      # Schema owner (runs migrations). The app connects as DB_USER instead,
+      # which postgres/init creates on first start.
+      POSTGRES_USER: ${DB_MIGRATION_USER:?DB_MIGRATION_USER is required in .env}
+      POSTGRES_PASSWORD: ${DB_MIGRATION_PASSWORD:?DB_MIGRATION_PASSWORD is required in .env}
       POSTGRES_DB: ${DB_NAME:?DB_NAME is required in .env}
+      APP_DB_USER: ${DB_USER:?DB_USER is required in .env}
+      APP_DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
@@ -27,6 +35,60 @@ services:
       - mosquitto_data:/mosquitto/data
     restart: unless-stopped
 
+  # Records the cameras into a ring buffer; the archive worker cuts clips
+  # out of it (SRS §13.2, OQ-18). Playback and API on loopback only.
+  media-server:
+    image: bluenviron/mediamtx:1.22.1-ffmpeg@sha256:60dfca38d79bdf40b608011396ef4f0ed8435c8d5419d99776dee0d0964d180e
+    ports:
+      - "127.0.0.1:${MEDIA_PLAYBACK_PORT:?MEDIA_PLAYBACK_PORT is required in .env}:9996"
+      - "127.0.0.1:${MEDIA_API_PORT:?MEDIA_API_PORT is required in .env}:9997"
+    environment:
+      MTX_AUTHINTERNALUSERS_1_USER: ${MEDIA_SERVER_USER:?MEDIA_SERVER_USER is required in .env}
+      MTX_AUTHINTERNALUSERS_1_PASS: ${MEDIA_SERVER_PASSWORD:?MEDIA_SERVER_PASSWORD is required in .env}
+    volumes:
+      - ./media/mediamtx.yml:/mediamtx.yml:ro
+      - media_recordings:/recordings
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/info"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  # The clip archive (OQ-15): one private bucket. Chainguard's build, as
+  # MinIO publishes no images any more; pinned by digest.
+  clip-storage:
+    image: cgr.dev/chainguard/minio:latest@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990
+    command: ["server", "/data"]
+    ports:
+      - "127.0.0.1:${CLIP_STORAGE_PORT:?CLIP_STORAGE_PORT is required in .env}:9000"
+    environment:
+      MINIO_ROOT_USER: ${CLIP_STORAGE_ADMIN_USER:?CLIP_STORAGE_ADMIN_USER is required in .env}
+      MINIO_ROOT_PASSWORD: ${CLIP_STORAGE_ADMIN_PASSWORD:?CLIP_STORAGE_ADMIN_PASSWORD is required in .env}
+    volumes:
+      - clip_data:/data
+    restart: unless-stopped
+
+  # Runs once per start: the bucket, kept private, and the app's limited
+  # login (minio/setup.sh). The app never gets the root login.
+  clip-storage-setup:
+    image: cgr.dev/chainguard/minio-client:latest-dev@sha256:7d0068d26ca0ecfe404614b8bdc898cf0e66a936e72019e4353ccce290a3210f
+    entrypoint: ["/bin/sh", "/setup/setup.sh"]
+    environment:
+      HOME: /tmp
+      MINIO_ROOT_USER: ${CLIP_STORAGE_ADMIN_USER:?CLIP_STORAGE_ADMIN_USER is required in .env}
+      MINIO_ROOT_PASSWORD: ${CLIP_STORAGE_ADMIN_PASSWORD:?CLIP_STORAGE_ADMIN_PASSWORD is required in .env}
+      APP_ACCESS_KEY: ${CLIP_STORAGE_ACCESS_KEY:?CLIP_STORAGE_ACCESS_KEY is required in .env}
+      APP_SECRET_KEY: ${CLIP_STORAGE_SECRET_KEY:?CLIP_STORAGE_SECRET_KEY is required in .env}
+    volumes:
+      - ./minio:/setup:ro
+    depends_on:
+      - clip-storage
+    restart: "no"
+
 volumes:
   postgres_data:
   mosquitto_data:
+  media_recordings:
+  clip_data:

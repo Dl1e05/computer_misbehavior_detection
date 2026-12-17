@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers (postgres/init via
+# docker-entrypoint-initdb.d): with CRLF from a Windows checkout the shebang
+# reads "/bin/sh\r" and the script does not start. Always LF.
+*.sh text eol=lf

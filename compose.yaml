@@ -1,16 +1,25 @@
-# The whole project behind one address (without the ML service):
+# The whole project behind one address:
 #
 #   cp .env.example .env              # then fill in the secrets
-#   docker compose up -d --build
+#   docker compose up -d --build                    # backend, UI, landing, media, storage
+#   docker compose --profile ml up -d --build       # + the ML node on an NVIDIA GPU
+#   docker compose --profile ml-cpu up -d --build   # + the ML node without a GPU (slow)
 #   docker compose run --rm -it api python -m app.dev.create_user --login admin --role ADMINISTRATOR
 #
 #   http://localhost:8080/            landing
 #   http://localhost:8080/app/        operator UI
 #   http://localhost:8080/api/v1/     backend API
 #
-# Only the gateway is published (and MediaMTX's WebRTC port, which the
-# browser reaches directly). Settings come from .env; the hosts and ports
-# inside this network are fixed here.
+# Only the gateway is published, plus on loopback: MediaMTX's WebRTC port
+# (the browser reaches it directly), and RTSP and MQTT for an ML node run on
+# the host instead of in compose (ml/scripts/run_node.py). Settings come from
+# .env; the hosts and ports inside this network are fixed here.
+#
+# Video: one media server (mediamtx/mediamtx.yml). A camera's path is its
+# code: the UI shows it, the ML node analyses it, the archive worker cuts the
+# incident clip out of its recording. Demo cameras loop clips from
+# ml/data/demo (cam-fire, cam-fall, cam-fight, cam-hall; see
+# mediamtx/mediamtx.yml); add a camera with the same code in the UI.
 
 name: crimetor
 
@@ -25,6 +34,15 @@ x-backend-env: &backend-env
   MQTT_PORT: "1883"
   MQTT_USERNAME: ${MQTT_USERNAME:?set MQTT_USERNAME in .env}
   MQTT_PASSWORD: ${MQTT_PASSWORD:?set MQTT_PASSWORD in .env}
+  MEDIA_SERVER_HOST: mediamtx
+  MEDIA_PLAYBACK_PORT: "9996"
+  MEDIA_API_PORT: "9997"
+  MEDIA_SERVER_USER: ${MEDIA_SERVER_USER:-backend}
+  MEDIA_SERVER_PASSWORD: ${MEDIA_SERVER_PASSWORD:?set MEDIA_SERVER_PASSWORD in .env}
+  CLIP_STORAGE_HOST: clip-storage
+  CLIP_STORAGE_PORT: "9000"
+  CLIP_STORAGE_ACCESS_KEY: ${CLIP_STORAGE_ACCESS_KEY:-backend}
+  CLIP_STORAGE_SECRET_KEY: ${CLIP_STORAGE_SECRET_KEY:?set CLIP_STORAGE_SECRET_KEY in .env}
   SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:?set SESSION_SIGNING_KEY in .env}
   CLIP_LINK_SIGNING_KEY: ${CLIP_LINK_SIGNING_KEY:?set CLIP_LINK_SIGNING_KEY in .env}
   ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:?set ML_SERVICE_TOKEN in .env}
@@ -44,6 +62,38 @@ x-backend: &backend
       condition: service_completed_successfully
     mqtt:
       condition: service_started
+
+# The ML node (ml/Dockerfile, scripts/run_node.py): cameras from the API,
+# video from the media server, events to MQTT. Weights are not in git: the
+# node reads ml/weights from the host.
+x-ml: &ml
+  build: ./ml
+  image: crimetor-ml
+  restart: unless-stopped
+  environment:
+    BACKEND_API_URL: http://api:8000/api/v1
+    ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:?set ML_SERVICE_TOKEN in .env}
+    MEDIA_RTSP_URL: rtsp://mediamtx:8554
+    MQTT_HOST: mqtt
+    MQTT_PORT: "1883"
+    # Its own broker login (mqtt-config adds it when set).
+    MQTT_USER: ${ML_MQTT_USERNAME:-ml-node}
+    MQTT_PASS: ${ML_MQTT_PASSWORD:-}
+  volumes:
+    - ./ml/weights:/ml/weights:ro
+    # Outbox (events not yet acknowledged survive a restart) and face snapshots.
+    - ml_data:/ml/data
+    # InsightFace's buffalo_l, downloaded on the first start.
+    - ml_cache:/cache
+  depends_on:
+    api:
+      condition: service_healthy
+    mqtt:
+      condition: service_started
+    mediamtx:
+      condition: service_healthy
+  # Frames are passed between threads in shared memory.
+  shm_size: 1gb
 
 services:
   database:
@@ -68,12 +118,15 @@ services:
     restart: unless-stopped
 
   # Writes the broker's config and password file (from .env) into a volume
-  # on every start, so a changed MQTT_PASSWORD needs no manual step.
+  # on every start, so a changed password needs no manual step. Two logins:
+  # the backend's and, when ML_MQTT_PASSWORD is set, the ML node's.
   mqtt-config:
     image: eclipse-mosquitto:2
     environment:
       MQTT_USERNAME: ${MQTT_USERNAME:?set MQTT_USERNAME in .env}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?set MQTT_PASSWORD in .env}
+      ML_MQTT_USERNAME: ${ML_MQTT_USERNAME:-ml-node}
+      ML_MQTT_PASSWORD: ${ML_MQTT_PASSWORD:-}
     volumes:
       - ./backend/mosquitto/mosquitto.conf:/src/mosquitto.conf:ro
       - mosquitto_config:/config
@@ -83,6 +136,9 @@ services:
         cp /src/mosquitto.conf /config/mosquitto.conf
         rm -f /config/passwd
         mosquitto_passwd -c -b /config/passwd "$$MQTT_USERNAME" "$$MQTT_PASSWORD"
+        if [ -n "$$ML_MQTT_PASSWORD" ]; then
+          mosquitto_passwd -b /config/passwd "$$ML_MQTT_USERNAME" "$$ML_MQTT_PASSWORD"
+        fi
         chown -R 1883:1883 /config
         chmod 0600 /config/passwd
 
@@ -91,21 +147,67 @@ services:
     volumes:
       - mosquitto_config:/mosquitto/config:ro
       - mosquitto_data:/mosquitto/data
+    # For an ML node run on the host; the broker asks for a login.
+    ports:
+      - "127.0.0.1:${MQTT_PUBLISH_PORT:-1883}:1883"
     depends_on:
       mqtt-config:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  # Video: a test camera cam-01 (see frontend/dev/mediamtx.yml). The browser
-  # gets WebRTC media on 8189 directly; signalling goes through the gateway.
+  # The media server (see the top of this file).
   mediamtx:
-    image: bluenviron/mediamtx:1.22.0-ffmpeg
+    image: bluenviron/mediamtx:1.22.1-ffmpeg@sha256:60dfca38d79bdf40b608011396ef4f0ed8435c8d5419d99776dee0d0964d180e
+    environment:
+      MTX_AUTHINTERNALUSERS_1_USER: ${MEDIA_SERVER_USER:-backend}
+      MTX_AUTHINTERNALUSERS_1_PASS: ${MEDIA_SERVER_PASSWORD:?set MEDIA_SERVER_PASSWORD in .env}
     volumes:
-      - ./frontend/dev/mediamtx.yml:/mediamtx.yml:ro
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+      - ./ml/data/demo:/videos:ro
+      - media_recordings:/recordings
     ports:
+      # WebRTC media: the browser gets it directly; signalling goes through
+      # the gateway.
       - "127.0.0.1:8189:8189/udp"
       - "127.0.0.1:8189:8189/tcp"
+      # RTSP for an ML node on the host: rtsp://localhost:8554/<camera code>.
+      - "127.0.0.1:${RTSP_PUBLISH_PORT:-8554}:8554"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/info"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
     restart: unless-stopped
+
+  # The clip archive (OQ-15): one private bucket, never published; the API
+  # streams clips to the browser. Chainguard's MinIO build, pinned by digest.
+  clip-storage:
+    image: cgr.dev/chainguard/minio:latest@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${CLIP_STORAGE_ADMIN_USER:-minio-admin}
+      MINIO_ROOT_PASSWORD: ${CLIP_STORAGE_ADMIN_PASSWORD:?set CLIP_STORAGE_ADMIN_PASSWORD in .env}
+    volumes:
+      - clip_data:/data
+    restart: unless-stopped
+
+  # Runs once per start: the bucket, kept private, and the app's limited
+  # login (backend/minio/setup.sh). The app never gets the root login.
+  clip-storage-setup:
+    image: cgr.dev/chainguard/minio-client:latest-dev@sha256:7d0068d26ca0ecfe404614b8bdc898cf0e66a936e72019e4353ccce290a3210f
+    entrypoint: ["/bin/sh", "/setup/setup.sh"]
+    environment:
+      HOME: /tmp
+      MINIO_ROOT_USER: ${CLIP_STORAGE_ADMIN_USER:-minio-admin}
+      MINIO_ROOT_PASSWORD: ${CLIP_STORAGE_ADMIN_PASSWORD:?set CLIP_STORAGE_ADMIN_PASSWORD in .env}
+      APP_ACCESS_KEY: ${CLIP_STORAGE_ACCESS_KEY:-backend}
+      APP_SECRET_KEY: ${CLIP_STORAGE_SECRET_KEY:?set CLIP_STORAGE_SECRET_KEY in .env}
+    volumes:
+      - ./backend/minio:/setup:ro
+    depends_on:
+      - clip-storage
+    restart: "no"
 
   # Brings the schema to the latest revision, then exits; the only process
   # with the schema owner's password.
@@ -146,6 +248,22 @@ services:
     healthcheck:
       disable: true
 
+  # Copies the clips of alarms from the media server's recording into the
+  # clip storage, and deletes them after their retention period.
+  archive:
+    <<: *backend
+    command: ["python", "-m", "app.workers.archive"]
+    environment: *backend-env
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mediamtx:
+        condition: service_healthy
+      clip-storage-setup:
+        condition: service_completed_successfully
+
   gateway:
     build:
       context: .
@@ -158,7 +276,39 @@ services:
       - mediamtx
     restart: unless-stopped
 
+  # The ML node on an NVIDIA GPU (Docker Desktop with WSL2, or the NVIDIA
+  # Container Toolkit on Linux).
+  ml:
+    <<: *ml
+    profiles: [ml]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # The same node on the CPU, for a machine without an NVIDIA card: a few
+  # frames per second, enough to check the whole path.
+  ml-cpu:
+    <<: *ml
+    profiles: [ml-cpu]
+    environment:
+      BACKEND_API_URL: http://api:8000/api/v1
+      ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:?set ML_SERVICE_TOKEN in .env}
+      MEDIA_RTSP_URL: rtsp://mediamtx:8554
+      MQTT_HOST: mqtt
+      MQTT_PORT: "1883"
+      MQTT_USER: ${ML_MQTT_USERNAME:-ml-node}
+      MQTT_PASS: ${ML_MQTT_PASSWORD:-}
+      ML_DEVICE: cpu
+
 volumes:
   postgres_data:
   mosquitto_config:
   mosquitto_data:
+  media_recordings:
+  clip_data:
+  ml_data:
+  ml_cache:

@@ -1,0 +1,115 @@
+# The one media server of the root compose (service mediamtx). A camera's
+# path is its code, and everyone reads the same stream:
+#   - the operator UI: WebRTC (WHEP) through the gateway, /media/<code>/whep;
+#   - the ML node: RTSP, rtsp://mediamtx:8554/<code>;
+#   - the backend's archive worker: the recording (playback API), to cut clips.
+# Joins frontend/dev/mediamtx.yml (live view) and backend/media/mediamtx.yml
+# (recording); those two stay for their own dev setups.
+logLevel: info
+
+authMethod: internal
+authInternalUsers:
+  # Inside the container only: the stream generators below publish, the
+  # compose healthcheck asks the API.
+  - user: any
+    pass:
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: publish
+      - action: api
+  # The backend: copies clips, checks health. Compose sets this login from
+  # .env (MTX_AUTHINTERNALUSERS_1_USER / _PASS), so these values never apply.
+  - user: set-by-compose
+    pass: set-by-compose
+    ips: []
+    permissions:
+      - action: playback
+      - action: api
+  # Dev only: anyone may watch (the browser, the ML node). The ports are on
+  # loopback or inside the compose network. Production needs auth (JWT from
+  # the backend).
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: read
+
+rtsp: yes
+rtspTransports: [tcp]
+rtmp: no
+hls: no
+srt: no
+moq: no
+
+webrtc: yes
+webrtcAddress: :8889
+# Docker Desktop does not route container addresses to the host: advertise
+# only the published loopback.
+webrtcAdditionalHosts: [127.0.0.1]
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+
+api: yes
+apiAddress: :9997
+playback: yes
+playbackAddress: :9996
+
+pathDefaults:
+  # The ring buffer the archive worker cuts clips from (SRS §13.2, OQ-08).
+  record: yes
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordPartDuration: 1s
+  recordSegmentDuration: 10s
+  recordDeleteAfter: 1h
+
+paths:
+  # Test picture with a running clock.
+  cam-01:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re
+      -f lavfi -i testsrc2=size=1280x720:rate=15
+      -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+
+  # Demo cameras: clips from ml/data/demo (mounted at /videos), named by the
+  # camera code, looped as a live camera. Add a camera with the same code in
+  # the UI and the ML node analyses the stream the operator sees. Always on,
+  # so the recording (and so the clip of an incident) exists. Re-encoded to
+  # baseline H.264 without B-frames for WebRTC. A missing file fails only its
+  # own path (ffmpeg is restarted every few seconds).
+  cam-fire:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /videos/cam-fire.mp4
+      -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+  cam-fall:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /videos/cam-fall.avi
+      -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+  cam-fight:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /videos/cam-fight.mp4
+      -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+  # A crowd without incidents: there must be no alarms.
+  cam-hall:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /videos/cam-hall.mp4
+      -an -vf fps=15,scale=1280:-2 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+
+  # Every other path is recorded too once a stream reaches it; only loopback
+  # may publish.
+  all_others:

@@ -12,6 +12,7 @@ import {
 import { parseFeedFilters } from '@/entities/incident/feed-filters'
 import { formatIncidentTime } from '@/entities/incident/format'
 import { ACTION_LABEL, SEVERITY_LABEL, TYPE_LABEL } from '@/entities/incident/labels'
+import { can } from '@/entities/user/permissions'
 import { apiClient } from '@/shared/api/client'
 import {
   ApiResponseError,
@@ -25,6 +26,7 @@ import { PageHeader } from '@/shared/ui/page-header'
 import { Panel } from '@/shared/ui/panel'
 import { SeverityIcon } from '@/shared/ui/severity-icon'
 import { StatusBadge } from '@/shared/ui/status-badge'
+import { ClipPlayer } from './clip-player'
 
 type IncidentCard = components['schemas']['IncidentCard']
 type IncidentAction = 'take_into_work' | 'confirm' | 'reject'
@@ -35,6 +37,7 @@ const CLIP_STATE_LABEL = {
   pending: 'Готовится',
   available: 'Доступен',
   unavailable: 'Недоступен',
+  deleted: 'Удален по сроку хранения',
   not_required: 'Не требуется',
 } as const satisfies Record<IncidentCard['clip_state'], string>
 
@@ -43,6 +46,7 @@ const CLIP_RECORD_STATE_LABEL = {
   available: 'Доступен',
   unavailable: 'Недоступен',
   error: 'Ошибка',
+  deleted: 'Удален по сроку хранения',
 } as const satisfies Record<components['schemas']['ClipRecordState'], string>
 
 const TIMER_LABEL = {
@@ -415,6 +419,9 @@ export function IncidentDetail({ incidentId }: { incidentId: string }) {
               </time>
             </SummaryRow>
           </dl>
+          {incident.clip.state === 'available' && session && can(session.user, 'archive.view') ? (
+            <ClipPlayer incidentId={incident.id} />
+          ) : null}
         </Panel>
       ) : null}
 

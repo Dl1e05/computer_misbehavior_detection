@@ -160,6 +160,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/escalations/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge Escalations
+         * @description The Head of Security saw the escalation (proposed). Doing it again is
+         *     fine: the answer shows who saw it first. The status does not change.
+         */
+        post: operations["acknowledge_escalations_api_v1_incidents__incident_id__escalations_acknowledge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{incident_id}/take": {
         parameters: {
             query?: never;
@@ -234,6 +255,174 @@ export interface paths {
          * @description T8: the Head of Security closes it, with the measures taken.
          */
         post: operations["close_api_v1_incidents__incident_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/participants/{participant_id}/identification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Participant Identification
+         * @description The current result for one participant (§10 row 12). Each call is
+         *     audited; the state comes with 200 even when the Face DB is down.
+         */
+        get: operations["participant_identification_api_v1_incidents__incident_id__participants__participant_id__identification_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/identifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incident Identifications
+         * @description Every identification of the incident, decisions included (§10 row
+         *     16): the Head of Security only. Audited.
+         */
+        get: operations["incident_identifications_api_v1_incidents__incident_id__identifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/identifications/{identification_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Identification
+         * @description The Head of Security confirms the candidate (BE-FR-44). Nothing else
+         *     happens because of it (BE-FR-46).
+         */
+        post: operations["confirm_identification_api_v1_identifications__identification_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/identifications/{identification_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Candidate
+         * @description The Head of Security dismisses the candidate (proposed). The record
+         *     stays, so the same wrong match can be recognised later.
+         */
+        post: operations["reject_candidate_api_v1_identifications__identification_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/archive/clips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Archive
+         * @description Clip cards, newest first (BE-FR-52). Audited (§10 row 11).
+         */
+        get: operations["search_archive_api_v1_archive_clips_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/clip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clip Link
+         * @description The clip's details and a short-lived playback link (§8.6). Audited
+         *     as the clip access (BE-FR-55). A clip not available is 409
+         *     CLIP_UNAVAILABLE with its state, never a 5xx.
+         */
+        get: operations["clip_link_api_v1_incidents__incident_id__clip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clips/{clip_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clip Content
+         * @description The clip itself, streamed from the archive. One byte range may be
+         *     asked for (players seek with it).
+         */
+        get: operations["clip_content_api_v1_clips__clip_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/clip/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Clip
+         * @description Copies a failed clip again (§13.8): the Head of Security only. The
+         *     result comes later, as incident.updated. The incident's status stays.
+         */
+        post: operations["retry_clip_api_v1_incidents__incident_id__clip_retry_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -389,6 +578,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit
+         * @description Newest first; only the entries this role may see.
+         */
+        get: operations["audit_api_v1_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/face-db/persons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Persons
+         * @description Newest first. Each page read is audited with the ids it showed.
+         */
+        get: operations["list_persons_api_v1_face_db_persons_get"];
+        put?: never;
+        /** Create Person */
+        post: operations["create_person_api_v1_face_db_persons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/face-db/persons/{person_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Person
+         * @description The deletion procedure (ТЗ §10.3): vectors and label deleted, valid
+         *     consents revoked; the record stays as a tombstone for the audit.
+         */
+        delete: operations["remove_person_api_v1_face_db_persons__person_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Person */
+        patch: operations["update_person_api_v1_face_db_persons__person_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/face-db/persons/{person_id}/embeddings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Embedding
+         * @description Stores a face vector (OQ-01: for the enrollment batch). It is never
+         *     given back, not even here.
+         */
+        post: operations["add_embedding_api_v1_face_db_persons__person_id__embeddings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Consents
+         * @description Newest first. Each page read is audited with the ids it showed.
+         */
+        get: operations["list_consents_api_v1_consents_get"];
+        put?: never;
+        /** Create Consent */
+        post: operations["create_consent_api_v1_consents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consents/{consent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Consent
+         * @description Revoking or expiring stops search at once and deletes the person's
+         *     vectors, unless another consent still allows it (BE-FR-65).
+         */
+        patch: operations["update_consent_api_v1_consents__consent_id__patch"];
+        trace?: never;
+    };
     "/api/v1/ml/cameras-zones": {
         parameters: {
             query?: never;
@@ -407,6 +722,77 @@ export interface paths {
         get: operations["cameras_zones_api_v1_ml_cameras_zones_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Checkout */
+        post: operations["create_checkout_api_v1_billing_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/checkout/{checkout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Checkout
+         * @description Informational only: access is granted by the webhook, not by this.
+         */
+        get: operations["get_checkout_api_v1_billing_checkout__checkout_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/stripe/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stripe Webhook */
+        post: operations["stripe_webhook_api_v1_billing_stripe_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assistant Chat */
+        post: operations["assistant_chat_api_v1_assistant_chat_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -472,6 +858,110 @@ export interface components {
             /** Nodes */
             nodes: components["schemas"]["AnalyticsNodeOut"][];
         };
+        /** ArchiveCameraOut */
+        ArchiveCameraOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ArchiveClipCard
+         * @description One archive result (§13.7): the incident it belongs to and the clip.
+         *
+         *     No storage key and no link: playing goes through
+         *     GET /incidents/{incident_id}/clip, which checks and audits.
+         */
+        ArchiveClipCard: {
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            incident_type: components["schemas"]["IncidentType"];
+            severity: components["schemas"]["Severity"];
+            status: components["schemas"]["IncidentStatus"];
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            camera: components["schemas"]["ArchiveCameraOut"];
+            clip_state: components["schemas"]["ClipRecordState"];
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Covers Incident */
+            covers_incident: boolean;
+        };
+        /** ArchivePageOut */
+        ArchivePageOut: {
+            /** Items */
+            items: components["schemas"]["ArchiveClipCard"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** AuditEntryOut */
+        AuditEntryOut: {
+            /** Id */
+            id: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Actor Id */
+            actor_id: string | null;
+            /** Actor Login */
+            actor_login: string | null;
+            actor_role: components["schemas"]["Role"] | null;
+            /** Action */
+            action: string;
+            object_type: components["schemas"]["AuditObjectType"];
+            /** Object Id */
+            object_id: string | null;
+            result: components["schemas"]["AuditResult"];
+            /** Reason */
+            reason: string | null;
+            /** Access Context */
+            access_context: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * AuditObjectType
+         * @enum {string}
+         */
+        AuditObjectType: "incident" | "participant" | "identification" | "person" | "consent" | "clip" | "camera" | "zone" | "event" | "user" | "ml_node";
+        /** AuditPageOut */
+        AuditPageOut: {
+            /** Items */
+            items: components["schemas"]["AuditEntryOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * AuditResult
+         * @enum {string}
+         */
+        AuditResult: "SUCCESS" | "FAILED" | "DENIED";
         /** CameraCreate */
         CameraCreate: {
             /** Code */
@@ -508,6 +998,20 @@ export interface components {
             last_seen_at: string | null;
             /** Version */
             version: number;
+        };
+        /** CameraSkewOut */
+        CameraSkewOut: {
+            /** Camera Code */
+            camera_code: string;
+            /** Records */
+            records: number;
+            /** Largest Skew Seconds */
+            largest_skew_seconds: number;
+            /**
+             * Last Hour
+             * Format: date-time
+             */
+            last_hour: string;
         };
         /**
          * CameraSourceType
@@ -556,6 +1060,127 @@ export interface components {
             /** Enabled */
             enabled?: boolean | null;
         };
+        /** CandidateDecision */
+        CandidateDecision: {
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+        };
+        /**
+         * CandidateOut
+         * @description A person from the Face DB that the face resembles; not an identity.
+         */
+        CandidateOut: {
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /** Display Label */
+            display_label: string | null;
+            /** Score */
+            score: number;
+            /** Withdrawn */
+            withdrawn: boolean;
+        };
+        /** ChatIn */
+        ChatIn: {
+            /** Messages */
+            messages: components["schemas"]["ChatMessageIn"][];
+            /**
+             * Page
+             * @default index.html
+             * @enum {string}
+             */
+            page: "index.html" | "pricing.html" | "assistant.html";
+        };
+        /** ChatMessageIn */
+        ChatMessageIn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+        };
+        /** ChatOut */
+        ChatOut: {
+            /** Reply */
+            reply: string;
+            /** Actions */
+            actions: (components["schemas"]["ShowAction"] | components["schemas"]["ScenarioAction"] | components["schemas"]["PaymentAction"])[];
+        };
+        /** CheckoutIn */
+        CheckoutIn: {
+            plan: components["schemas"]["Plan"];
+            period: components["schemas"]["Period"];
+            /** Cameras */
+            cameras: number;
+            /** Organization */
+            organization: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
+        /** CheckoutOut */
+        CheckoutOut: {
+            /** Url */
+            url: string;
+        };
+        /** CheckoutStatusOut */
+        CheckoutStatusOut: {
+            /** Status */
+            status: string | null;
+            /** Payment Status */
+            payment_status: string | null;
+            /** Plan */
+            plan: string | null;
+            period: components["schemas"]["Period"] | null;
+            /** Amount */
+            amount: number | null;
+            /** Currency */
+            currency: string | null;
+        };
+        /** ClipLinkOut */
+        ClipLinkOut: {
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            state: components["schemas"]["ClipRecordState"];
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Content Type */
+            content_type: string;
+            /** Url */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /** ClipOut */
         ClipOut: {
             state: components["schemas"]["ClipRecordState"];
@@ -578,12 +1203,38 @@ export interface components {
          *     not_required instead of error.
          * @enum {string}
          */
-        ClipRecordState: "pending" | "available" | "unavailable" | "error";
+        ClipRecordState: "pending" | "available" | "unavailable" | "error" | "deleted";
         /**
          * ClipState
          * @enum {string}
          */
-        ClipState: "pending" | "available" | "unavailable" | "not_required";
+        ClipState: "pending" | "available" | "unavailable" | "not_required" | "deleted";
+        /** ClipStateOut */
+        ClipStateOut: {
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            state: components["schemas"]["ClipRecordState"];
+        };
+        /** ClockSkewOut */
+        ClockSkewOut: {
+            /** Warn Seconds */
+            warn_seconds: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Cameras */
+            cameras: components["schemas"]["CameraSkewOut"][];
+        };
         /** CloseRequest */
         CloseRequest: {
             expected_status: components["schemas"]["IncidentStatus"];
@@ -594,15 +1245,17 @@ export interface components {
          * ComponentStatus
          * @enum {string}
          */
-        ComponentStatus: "ok" | "unreachable" | "wrong_schema" | "down" | "disconnected" | "lost" | "unknown" | "not_configured";
+        ComponentStatus: "ok" | "unreachable" | "wrong_schema" | "down" | "disconnected" | "lost" | "unknown";
         /** Components */
         Components: {
             database: components["schemas"]["ComponentStatus"];
             events_worker: components["schemas"]["ComponentStatus"];
             timers_worker: components["schemas"]["ComponentStatus"];
+            archive_worker: components["schemas"]["ComponentStatus"];
             broker: components["schemas"]["ComponentStatus"];
             analytics: components["schemas"]["ComponentStatus"];
             media_server: components["schemas"]["ComponentStatus"];
+            clip_storage: components["schemas"]["ComponentStatus"];
             face_db: components["schemas"]["ComponentStatus"];
         };
         /** ConfirmRequest */
@@ -610,6 +1263,81 @@ export interface components {
             expected_status: components["schemas"]["IncidentStatus"];
             /** Note */
             note?: string | null;
+        };
+        /** ConsentCreate */
+        ConsentCreate: {
+            /** Person Id */
+            person_id?: string | null;
+            /** Basis */
+            basis: string;
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
+            /** Scope */
+            scope: string[];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Confirmation Ref */
+            confirmation_ref: string;
+        };
+        /** ConsentOut */
+        ConsentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Person Id */
+            person_id: string | null;
+            /** Basis */
+            basis: string;
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
+            /** Scope */
+            scope: string[];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            status: components["schemas"]["ConsentStatus"];
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Confirmation Ref */
+            confirmation_ref: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Version */
+            version: number;
+        };
+        /** ConsentPageOut */
+        ConsentPageOut: {
+            /** Items */
+            items: components["schemas"]["ConsentOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * ConsentStatus
+         * @enum {string}
+         */
+        ConsentStatus: "valid" | "revoked" | "expired";
+        /** ConsentUpdate */
+        ConsentUpdate: {
+            /** Expected Version */
+            expected_version: number;
+            status: components["schemas"]["ConsentStatus"];
         };
         /** DeadLetterCountOut */
         DeadLetterCountOut: {
@@ -639,6 +1367,37 @@ export interface components {
             workers: components["schemas"]["WorkerOut"][] | null;
             /** Ml Nodes */
             ml_nodes: components["schemas"]["NodeOut"][] | null;
+            clock_skew: components["schemas"]["ClockSkewOut"] | null;
+        };
+        /** EmbeddingCreate */
+        EmbeddingCreate: {
+            /** Vector */
+            vector: number[];
+            /** Model Version */
+            model_version: string;
+        };
+        /**
+         * EmbeddingOut
+         * @description What was stored, without the vector.
+         */
+        EmbeddingOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+            /** Model Version */
+            model_version: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** EscalationOut */
         EscalationOut: {
@@ -649,6 +1408,8 @@ export interface components {
              * Format: date-time
              */
             raised_at: string;
+            /** Acknowledged By */
+            acknowledged_by: string | null;
             /** Acknowledged At */
             acknowledged_at: string | null;
         };
@@ -684,6 +1445,42 @@ export interface components {
             to_status: components["schemas"]["IncidentStatus"];
             actor_role: components["schemas"]["Role"] | null;
         };
+        /** IdentificationOut */
+        IdentificationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+            status: components["schemas"]["IdentificationStatus"];
+            /** Search Running */
+            search_running: boolean;
+            candidate: components["schemas"]["CandidateOut"] | null;
+            /** Close Matches */
+            close_matches: number | null;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * IdentificationStatus
+         * @description The result states of SRS §11.3.
+         * @enum {string}
+         */
+        IdentificationStatus: "pending" | "candidate_presented" | "no_match" | "ambiguous" | "no_usable_face" | "model_version_mismatch" | "database_unavailable" | "confirmed" | "rejected";
         /**
          * IncidentCameraOut
          * @description The camera an incident is on (the camera API has the full CameraOut).
@@ -883,12 +1680,101 @@ export interface components {
             confidence: number;
             /** Bbox */
             bbox: number[] | null;
+            identification_status: components["schemas"]["IdentificationStatus"] | null;
         };
+        /** PaymentAction */
+        PaymentAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "payment";
+            plan: components["schemas"]["Plan"];
+            period: components["schemas"]["Period"];
+            /** Cameras */
+            cameras: number;
+            /** Organization */
+            organization: string;
+            /** Email */
+            email: string;
+        };
+        /**
+         * Period
+         * @enum {string}
+         */
+        Period: "month" | "year";
         /**
          * Permission
          * @enum {string}
          */
-        Permission: "cameras.view" | "zones.view" | "cameras.manage" | "zones.manage" | "incidents.view" | "incidents.take" | "incidents.confirm" | "incidents.reject" | "escalations.view" | "incidents.close" | "archive.view" | "identification.candidate.view" | "identification.confirm" | "identification.reject" | "identification.history.view" | "face_db.view" | "face_db.edit" | "face_db.delete" | "consents.manage" | "audit.view.own" | "audit.view.incidents" | "audit.view.identification" | "health.view.incidents" | "health.view.system" | "ml_nodes.manage";
+        Permission: "cameras.view" | "zones.view" | "cameras.manage" | "zones.manage" | "incidents.view" | "incidents.take" | "incidents.confirm" | "incidents.reject" | "escalations.view" | "escalations.acknowledge" | "incidents.close" | "archive.view" | "archive.clip.retry" | "identification.candidate.view" | "identification.confirm" | "identification.reject" | "identification.history.view" | "face_db.view" | "face_db.edit" | "face_db.delete" | "consents.manage" | "audit.view.own" | "audit.view.incidents" | "audit.view.identification" | "health.view.incidents" | "health.view.system" | "ml_nodes.manage";
+        /** PersonCreate */
+        PersonCreate: {
+            /** Display Label */
+            display_label: string;
+            /**
+             * Consent Id
+             * Format: uuid
+             */
+            consent_id: string;
+        };
+        /** PersonOut */
+        PersonOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Label */
+            display_label: string | null;
+            status: components["schemas"]["PersonStatus"];
+            /** Search Enabled */
+            search_enabled: boolean;
+            /** Active Consent Id */
+            active_consent_id: string | null;
+            /** Active Consent Expires At */
+            active_consent_expires_at: string | null;
+            /** Embedding Count */
+            embedding_count: number;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Removed At */
+            removed_at: string | null;
+            /** Version */
+            version: number;
+        };
+        /** PersonPageOut */
+        PersonPageOut: {
+            /** Items */
+            items: components["schemas"]["PersonOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * PersonStatus
+         * @enum {string}
+         */
+        PersonStatus: "active" | "removed";
+        /** PersonUpdate */
+        PersonUpdate: {
+            /** Expected Version */
+            expected_version: number;
+            /** Display Label */
+            display_label: string;
+        };
+        /**
+         * Plan
+         * @enum {string}
+         */
+        Plan: "start" | "campus" | "network";
         /** ReadinessResponse */
         ReadinessResponse: {
             /**
@@ -911,11 +1797,36 @@ export interface components {
          * @enum {string}
          */
         Role: "OPERATOR" | "HEAD_OF_SECURITY" | "ADMINISTRATOR";
+        /** ScenarioAction */
+        ScenarioAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "scenario";
+            /**
+             * Scenario
+             * @enum {string}
+             */
+            scenario: "vandalism" | "fire";
+        };
         /**
          * Severity
          * @enum {string}
          */
         Severity: "MEDIUM" | "HIGH" | "CRITICAL";
+        /** ShowAction */
+        ShowAction: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "show";
+            /** Target */
+            target: string;
+            /** Hint */
+            hint: string;
+        };
         /** TakeRequest */
         TakeRequest: {
             expected_status: components["schemas"]["IncidentStatus"];
@@ -973,11 +1884,20 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** WebhookOut */
+        WebhookOut: {
+            /**
+             * Received
+             * @default true
+             * @constant
+             */
+            received: true;
+        };
         /**
          * WorkerName
          * @enum {string}
          */
-        WorkerName: "events" | "timers";
+        WorkerName: "events" | "timers" | "archive";
         /** WorkerOut */
         WorkerOut: {
             worker: components["schemas"]["WorkerName"];
@@ -1298,6 +2218,37 @@ export interface operations {
             };
         };
     };
+    acknowledge_escalations_api_v1_incidents__incident_id__escalations_acknowledge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     take_api_v1_incidents__incident_id__take_post: {
         parameters: {
             query?: never;
@@ -1425,6 +2376,288 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentCard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    participant_identification_api_v1_incidents__incident_id__participants__participant_id__identification_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    incident_identifications_api_v1_incidents__incident_id__identifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_identification_api_v1_identifications__identification_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_candidate_api_v1_identifications__identification_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_archive_api_v1_archive_clips_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["IncidentStatus"][] | null;
+                incident_type?: components["schemas"]["IncidentType"][] | null;
+                clip_state?: components["schemas"]["ClipRecordState"][] | null;
+                camera_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clip_link_api_v1_incidents__incident_id__clip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clip_content_api_v1_clips__clip_id__content_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                Range?: string | null;
+            };
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": unknown;
+                };
+            };
+            /** @description Partial Content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Range Not Satisfiable */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_clip_api_v1_incidents__incident_id__clip_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipStateOut"];
                 };
             };
             /** @description Validation Error */
@@ -1727,6 +2960,314 @@ export interface operations {
             };
         };
     };
+    audit_api_v1_audit_get: {
+        parameters: {
+            query?: {
+                actor?: string | null;
+                action?: string | null;
+                object_type?: components["schemas"]["AuditObjectType"] | null;
+                object_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                result?: components["schemas"]["AuditResult"] | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_persons_api_v1_face_db_persons_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["PersonStatus"] | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_person_api_v1_face_db_persons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_person_api_v1_face_db_persons__person_id__delete: {
+        parameters: {
+            query: {
+                expected_version: number;
+            };
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_person_api_v1_face_db_persons__person_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_embedding_api_v1_face_db_persons__person_id__embeddings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmbeddingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbeddingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_consents_api_v1_consents_get: {
+        parameters: {
+            query?: {
+                person_id?: string | null;
+                status?: components["schemas"]["ConsentStatus"] | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_consent_api_v1_consents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_consent_api_v1_consents__consent_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cameras_zones_api_v1_ml_cameras_zones_get: {
         parameters: {
             query?: never;
@@ -1743,6 +3284,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MlCamerasZones"];
+                };
+            };
+        };
+    };
+    create_checkout_api_v1_billing_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_checkout_api_v1_billing_checkout__checkout_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                checkout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stripe_webhook_api_v1_billing_stripe_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookOut"];
+                };
+            };
+        };
+    };
+    assistant_chat_api_v1_assistant_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

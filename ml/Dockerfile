@@ -1,0 +1,64 @@
+# Узел ML (scripts/run_node.py): камеры из BE, видео с MediaMTX, события в MQTT.
+# Собирается и запускается корневым compose.yaml (профиль ml или ml-cpu):
+#
+#   docker compose --profile ml up -d --build      # NVIDIA GPU (Docker Desktop + WSL2 или NVIDIA Container Toolkit)
+#   docker compose --profile ml-cpu up -d --build  # без видеокарты, медленно
+#
+# В образе только код, конфиги и библиотеки. Веса (weights/, не в git) монтируются
+# томом, настройки приходят из окружения, ml/.env в образ не попадает.
+# PyTorch cu132 несёт свои библиотеки CUDA (пакеты nvidia-*): от хоста нужен только драйвер.
+
+FROM python:3.13-slim-bookworm AS build
+
+# insightface собирается из исходников (C++ и Cython).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Колёса PyTorch и CUDA — несколько ГБ: кэш pip (BuildKit) переживает
+# оборванную сборку, повтор не качает заново то, что уже скачано. Зависшее
+# соединение обрывается через 60 с и повторяется.
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=60 \
+    PIP_RETRIES=10
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY requirements.txt /tmp/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip setuptools wheel cython \
+    && pip install -r /tmp/requirements.txt
+
+
+FROM python:3.13-slim-bookworm AS runtime
+
+# libGL и glib — для opencv-python; ffmpeg OpenCV несёт свой.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system ml \
+    && useradd --system --gid ml --home-dir /cache --shell /usr/sbin/nologin ml \
+    && mkdir -p /cache /ml/data /ml/weights \
+    && chown ml:ml /cache /ml/data
+
+COPY --from=build /opt/venv /opt/venv
+
+WORKDIR /ml
+COPY configs ./configs
+COPY src ./src
+COPY scripts/run_node.py ./scripts/run_node.py
+
+# HOME=/cache: InsightFace качает buffalo_l в ~/.insightface при первом запуске
+# (том ml_cache, чтобы не качать заново); туда же настройки Ultralytics.
+# RTSP по TCP: по UDP кадры теряются между контейнерами и на Wi-Fi.
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    HOME=/cache \
+    YOLO_CONFIG_DIR=/cache/ultralytics \
+    OPENCV_FFMPEG_CAPTURE_OPTIONS="rtsp_transport;tcp"
+
+USER ml
+
+CMD ["python", "scripts/run_node.py"]

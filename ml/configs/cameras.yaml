@@ -120,3 +120,27 @@ cameras:
     source: rtsp://localhost:8554/cam1   # локальный MediaMTX; для реальной камеры — ${CAM01_USER}:${CAM01_PASS} из .env
     process_fps: 8
     rules: {}
+
+# Правила для камер из BE (scripts/run_node.py, корневой compose): одни на все камеры, включённые в интерфейсе.
+# Только типы, которые BE принимает (schema 1.0) и которые прошли проверку:
+# огонь (M1 1.0.0), драка (M2 -> M3 1.0.0), падение (правило 1.0).
+# smoke — пока нет в BE (нужна миграция enum incident_type), поэтому здесь его нет.
+backend_rules:
+  fire:
+    window_runs: 5
+    min_hits: 4
+    clear_s: 10
+    classes: [fire]
+    min_conf: 0.25
+  fight: *fight_m2m3
+  fall:                           # пороги — как у cam-fall (reports/eval/FALL_TUNING.md)
+    fall_window_s: 1.5
+    drop_ratio: 0.3
+    torso_angle_deg: 60
+    aspect_ratio: 1.0
+    still_s: 2.0
+    still_motion: 0.05
+    get_up_s: 0.5
+    kpt_conf: 0.5
+    bbox_fallback: true
+    pose_memory_s: 2.0

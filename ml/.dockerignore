@@ -1,0 +1,12 @@
+# Контекст образа узла ML: только requirements.txt, configs/, src/, scripts/run_node.py.
+*
+!requirements.txt
+!configs/
+!src/
+!scripts/run_node.py
+
+**/__pycache__
+**/*.pyc
+# Секреты никогда не попадают в образ.
+**/.env
+**/.env.*

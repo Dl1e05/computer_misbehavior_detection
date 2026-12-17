@@ -1,9 +1,10 @@
-"""Узел ML в составе системы: камеры из BE -> видео с MediaMTX -> огонь, дым, драка, падение -> MQTT -> BE -> фронт.
+"""Узел ML в составе системы: камеры из BE -> видео с MediaMTX -> огонь, драка, падение -> MQTT -> BE -> фронт.
 
     python scripts/run_node.py                 # всё из app.yaml (backend, mqtt) и ml/.env
+    docker compose --profile ml up -d          # то же в контейнере (корневой compose.yaml, нужна NVIDIA)
     python scripts/run_node.py --no-faces      # без лиц участников
 
-Нужно: запущенные BE (API, обработчик событий), брокер MQTT и MediaMTX; в интерфейсе
+Нужно: запущенные BE (API, обработчик событий), брокер MQTT и MediaMTX (корневой compose.yaml); в интерфейсе
 (Камеры) — камера с кодом, под которым MediaMTX отдаёт поток (cam-01 -> rtsp://.../cam-01).
 Секреты — в ml/.env (шаблон ml/.env.example). Отдельное окно с видео не открывается:
 видео и инциденты смотрим во фронте.
@@ -56,6 +57,21 @@ def load_yaml(name: str) -> dict:
     return yaml.safe_load((ROOT / "configs" / name).read_text(encoding="utf-8")) or {}
 
 
+def apply_device(app: dict, device: str) -> None:
+    """ML_DEVICE=cpu (машина без NVIDIA) или номер GPU — для всех моделей сразу; пусто — как в app.yaml."""
+    device = device.strip()
+    if not device:
+        return
+    value: int | str = "cpu" if device.lower() == "cpu" else int(device)
+    for section in ("detector", "pose", "fire", "face"):
+        cfg = app.get(section)
+        if isinstance(cfg, dict):
+            cfg["device"] = value
+            if value == "cpu" and "half" in cfg:
+                cfg["half"] = False             # FP16 — только на GPU
+    logging.info("устройство моделей: %s (ML_DEVICE)", value)
+
+
 def log_event(e) -> None:
     logging.warning("EVENT %s", e.to_bytes().decode("utf-8"))
 
@@ -76,6 +92,7 @@ def main() -> None:
     load_env(ROOT / ".env")
 
     app = load_yaml("app.yaml")
+    apply_device(app, os.getenv("ML_DEVICE", ""))
     be = app.get("backend", {})
     api_url = os.getenv("BACKEND_API_URL") or be.get("api_url", "http://localhost:8000/api/v1")
     media_url = os.getenv("MEDIA_RTSP_URL") or be.get("media_url", "rtsp://127.0.0.1:8554")

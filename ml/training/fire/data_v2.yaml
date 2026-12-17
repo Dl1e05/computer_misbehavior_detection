@@ -1,0 +1,9 @@
+# M1 v2: D-Fire (как v1) + фон из обычного видеонаблюдения (RWF-2000 без драк, источники «mine»).
+# Кадры фона режет scripts/mine_fire_negatives.py; источники «measure» — только для замера ложных в час.
+path: data/processed/fire            # от папки ml; train.py подставляет абсолютный путь
+train: [v1/train.txt, v2/rwf_neg/train.txt]
+val: [v1/val.txt, v2/rwf_neg/val.txt]
+test: v1/test.txt                    # авторский test D-Fire — один раз в конце
+names:
+  0: smoke
+  1: fire

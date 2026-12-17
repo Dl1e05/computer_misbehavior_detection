@@ -1,0 +1,14 @@
+video_id,event_type,t_s,confidence
+fs-smoke-testneg07,smoke/detection,1.52,0.343
+fs-smoke-testpos01,smoke/detection,1.5,0.572
+fs-smoke-testpos02,smoke/detection,1.134,0.614
+fs-smoke-testpos03,smoke/detection,3.0,0.39
+fs-smoke-testpos04,smoke/detection,1.16,0.535
+fs-smoke-testpos06,smoke/detection,1.2,0.413
+fs-smoke-testpos07,smoke/detection,45.2,0.635
+fs-smoke-testpos08,smoke/detection,2.933,0.452
+fs-smoke-testpos09,smoke/detection,1.133,0.639
+fs-smoke-testpos10,smoke/detection,1.134,0.719
+fs-smoke-testpos11,smoke/detection,1.52,0.593
+fs-smoke-testpos12,smoke/detection,1.136,0.668
+fs-smoke-testpos13,smoke/detection,1.134,0.654

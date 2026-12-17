@@ -1,0 +1,6 @@
+# Только Home Fire: val — dev для выбора v5 (огонь в помещениях), test — один раз после выбора.
+path: data/processed/fire/v5/homefire
+train: train.txt
+val: val.txt
+test: test.txt
+names: {0: smoke, 1: fire}

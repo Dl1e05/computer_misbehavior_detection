@@ -1,0 +1,251 @@
+{
+ "created": "2026-12-16 13:45",
+ "rules": {
+  "camera_tampering": {
+   "hold_s": 3
+  }
+ },
+ "detector": "weights/yolo26n.pt",
+ "videos": [
+  {
+   "clip": "yt-7Ek5LeIujwo",
+   "object": "camera",
+   "act": [
+    25.5,
+    31.5
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     18.018,
+     0.871
+    ]
+   ],
+   "found": false,
+   "false": 1
+  },
+  {
+   "clip": "yt-RUuMtSEw8ZQ",
+   "object": "camera",
+   "act": [
+    14.5,
+    20.5
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     20.5,
+     0.978
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-R3HJ8lD41mM",
+   "object": "camera",
+   "act": [
+    10.3,
+    17.0
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     14.5,
+     0.906
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-sF2_6o9YI64",
+   "object": "camera",
+   "act": [
+    14.5,
+    22.0
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     21.521,
+     0.873
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-CSb9nE5vPtc",
+   "object": "camera",
+   "act": [
+    12.5,
+    18.0
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     20.52,
+     0.891
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-gF4M3zu-AV8",
+   "object": "wall",
+   "act": [
+    18.5,
+    31.5
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt--GELuSdlPfk",
+   "object": "mailbox",
+   "act": [
+    1.0,
+    7.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-bl7Iz3vfhkI",
+   "object": "panel",
+   "act": [
+    0.0,
+    61.5
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-zZRr91DBzRs",
+   "object": "door",
+   "act": [
+    6.0,
+    19.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-AcCkQJ6qnRk",
+   "object": "door",
+   "act": [
+    3.5,
+    5.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-WhhIkHnEQaU",
+   "object": "door",
+   "act": [
+    3.0,
+    24.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-LhHfpmDO2yQ",
+   "object": "object",
+   "act": [
+    6.0,
+    138.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-tP9FRGqNIs0",
+   "object": "camera",
+   "act": [
+    14.5,
+    31.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-R2CA4VP8ihI",
+   "object": "elevator",
+   "act": [
+    0.0,
+    37.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-abQbhpOYJR8",
+   "object": "elevator",
+   "act": [
+    8.0,
+    62.0
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     52.52,
+     1.0
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-uPLIlzu72CQ",
+   "object": "object",
+   "act": [
+    11.5,
+    19.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  }
+ ],
+ "youtube_dev": {
+  "videos": 16,
+  "videos_positive": 16,
+  "intervals": 16,
+  "tp": 5,
+  "fn": 11,
+  "fp": 1,
+  "duplicates": 0,
+  "precision": 0.833,
+  "recall": 0.312,
+  "f1": 0.455,
+  "calm_hours": 0.076,
+  "fp_per_hour": 13.19,
+  "delay_p50_s": 7.021,
+  "delay_p95_s": 37.22,
+  "clips": {
+   "pos_pred": 6,
+   "pos_miss": 10,
+   "neg_pred": 0,
+   "neg_clean": 0
+  }
+ }
+}

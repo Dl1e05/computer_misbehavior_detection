@@ -1,0 +1,2750 @@
+{
+ "created": "2026-12-05 16:32",
+ "videos": 242,
+ "wall_s": 8332.4,
+ "config": {
+  "task": "fight",
+  "split": "dev",
+  "fps": 8.0,
+  "hold_s": 0.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "fight": {
+    "scorer": "skeleton",
+    "scorer_params": {
+     "weights": "weights/fight/1.0.0/skeleton.pt"
+    },
+    "solo": true,
+    "suspect_thr": 0.807,
+    "confirm_scorer": "video_model",
+    "confirm_scorer_params": {
+     "weights": "weights/fight_video_m3_j.pt"
+    },
+    "confirm_thr": 0.87359,
+    "window_s": 2.0,
+    "end_s": 3.0,
+    "confirm_hits": 1
+   }
+  },
+  "label": "all",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/yolo26n-det-1.0.0/bytetrack-1.0/yolo26n-pose-1.0.0/fight-m2m3-1.0.0"
+ },
+ "levels": {
+  "suspicion": {
+   "overall": {
+    "videos": 242,
+    "videos_positive": 37,
+    "intervals": 51,
+    "tp": 47,
+    "fn": 4,
+    "fp": 1198,
+    "duplicates": 163,
+    "precision": 0.038,
+    "recall": 0.922,
+    "f1": 0.073,
+    "calm_hours": 12.179,
+    "fp_per_hour": 98.36,
+    "delay_p50_s": 1.767,
+    "delay_p95_s": 10.293,
+    "clips": {
+     "pos_pred": 36,
+     "pos_miss": 1,
+     "neg_pred": 119,
+     "neg_clean": 86
+    }
+   },
+   "by_tag": {
+    "handheld": {
+     "videos": 11,
+     "videos_positive": 11,
+     "intervals": 17,
+     "tp": 16,
+     "fn": 1,
+     "fp": 45,
+     "duplicates": 31,
+     "precision": 0.262,
+     "recall": 0.941,
+     "f1": 0.41,
+     "calm_hours": 0.143,
+     "fp_per_hour": 314.56,
+     "delay_p50_s": 2.133,
+     "delay_p95_s": 23.517,
+     "clips": {
+      "pos_pred": 11,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "low_conf": {
+     "videos": 7,
+     "videos_positive": 7,
+     "intervals": 14,
+     "tp": 13,
+     "fn": 1,
+     "fp": 55,
+     "duplicates": 29,
+     "precision": 0.191,
+     "recall": 0.929,
+     "f1": 0.317,
+     "calm_hours": 0.169,
+     "fp_per_hour": 325.12,
+     "delay_p50_s": 1.767,
+     "delay_p95_s": 29.667,
+     "clips": {
+      "pos_pred": 7,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "night": {
+     "videos": 5,
+     "videos_positive": 5,
+     "intervals": 8,
+     "tp": 8,
+     "fn": 0,
+     "fp": 15,
+     "duplicates": 21,
+     "precision": 0.348,
+     "recall": 1.0,
+     "f1": 0.516,
+     "calm_hours": 0.054,
+     "fp_per_hour": 275.51,
+     "delay_p50_s": 1.517,
+     "delay_p95_s": 4.125,
+     "clips": {
+      "pos_pred": 5,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "ubi": {
+     "videos": 242,
+     "videos_positive": 37,
+     "intervals": 51,
+     "tp": 47,
+     "fn": 4,
+     "fp": 1198,
+     "duplicates": 163,
+     "precision": 0.038,
+     "recall": 0.922,
+     "f1": 0.073,
+     "calm_hours": 12.179,
+     "fp_per_hour": 98.36,
+     "delay_p50_s": 1.767,
+     "delay_p95_s": 10.293,
+     "clips": {
+      "pos_pred": 36,
+      "pos_miss": 1,
+      "neg_pred": 119,
+      "neg_clean": 86
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "ubi-f_170_0_0_1_0",
+      "file": "data/raw/ubi_fights/fight/F_170_0_0_1_0.mp4",
+      "tags": "ubi"
+     },
+     {
+      "video_id": "ubi-f_190_0_0_1_1",
+      "file": "data/raw/ubi_fights/fight/F_190_0_0_1_1.mp4",
+      "tags": "ubi;low_conf"
+     },
+     {
+      "video_id": "ubi-f_215_1_0_0_1",
+      "file": "data/raw/ubi_fights/fight/F_215_1_0_0_1.mp4",
+      "tags": "ubi"
+     },
+     {
+      "video_id": "ubi-f_30_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_30_1_0_0_0.mp4",
+      "tags": "ubi;handheld"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "ubi-f_101_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_101_1_2_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       7.0,
+       11.767,
+       18.633,
+       22.9,
+       35.767,
+       85.767,
+       90.267,
+       99.633,
+       107.133,
+       115.133,
+       116.0
+      ]
+     },
+     {
+      "video_id": "ubi-f_105_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_105_1_0_0_0.mp4",
+      "tags": "ubi;handheld",
+      "times_s": [
+       0.5
+      ]
+     },
+     {
+      "video_id": "ubi-f_110_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_110_1_2_0_0.mp4",
+      "tags": "ubi;handheld",
+      "times_s": [
+       0.5,
+       4.5,
+       51.633,
+       53.4,
+       57.4,
+       61.633,
+       71.133,
+       75.633,
+       81.0,
+       92.0,
+       95.133,
+       98.633,
+       105.5,
+       106.633,
+       115.767
+      ]
+     },
+     {
+      "video_id": "ubi-f_120_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_120_1_0_0_0.mp4",
+      "tags": "ubi;handheld",
+      "times_s": [
+       3.0,
+       55.5,
+       92.633,
+       96.4,
+       97.633
+      ]
+     },
+     {
+      "video_id": "ubi-f_125_0_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_125_0_2_0_0.mp4",
+      "tags": "ubi;handheld;night",
+      "times_s": [
+       18.267,
+       50.0,
+       51.0,
+       55.267
+      ]
+     },
+     {
+      "video_id": "ubi-f_130_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_130_1_2_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       6.9,
+       118.0
+      ]
+     },
+     {
+      "video_id": "ubi-f_135_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_135_1_2_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       6.5,
+       34.267
+      ]
+     },
+     {
+      "video_id": "ubi-f_140_0_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_140_0_0_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       23.633,
+       59.133,
+       65.5
+      ]
+     },
+     {
+      "video_id": "ubi-f_150_0_1_0_0",
+      "file": "data/raw/ubi_fights/fight/F_150_0_1_0_0.mp4",
+      "tags": "ubi;low_conf",
+      "times_s": [
+       2.267,
+       11.4,
+       15.4,
+       20.133,
+       26.4,
+       33.633,
+       45.133,
+       46.4,
+       55.9,
+       64.133,
+       68.267,
+       80.5,
+       81.0,
+       83.767,
+       88.133,
+       137.633,
+       140.4,
+       141.5
+      ]
+     },
+     {
+      "video_id": "ubi-f_158_1_0_1_1",
+      "file": "data/raw/ubi_fights/fight/F_158_1_0_1_1.mp4",
+      "tags": "ubi;night;low_conf",
+      "times_s": [
+       67.5,
+       73.9,
+       97.0
+      ]
+     },
+     {
+      "video_id": "ubi-f_175_0_1_0_0",
+      "file": "data/raw/ubi_fights/fight/F_175_0_1_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       26.267,
+       27.767,
+       32.0,
+       35.633,
+       39.4,
+       41.267,
+       46.5,
+       57.767
+      ]
+     },
+     {
+      "video_id": "ubi-f_185_0_0_1_0",
+      "file": "data/raw/ubi_fights/fight/F_185_0_0_1_0.mp4",
+      "tags": "ubi;night",
+      "times_s": [
+       42.0,
+       107.4
+      ]
+     },
+     {
+      "video_id": "ubi-f_190_0_0_1_1",
+      "file": "data/raw/ubi_fights/fight/F_190_0_0_1_1.mp4",
+      "tags": "ubi;low_conf",
+      "times_s": [
+       1.633,
+       19.633,
+       44.0,
+       48.767,
+       62.9,
+       65.0,
+       76.9,
+       94.9,
+       100.4,
+       106.133,
+       117.267,
+       128.4
+      ]
+     },
+     {
+      "video_id": "ubi-f_195_1_0_1_0",
+      "file": "data/raw/ubi_fights/fight/F_195_1_0_1_0.mp4",
+      "tags": "ubi;low_conf",
+      "times_s": [
+       15.9,
+       33.0,
+       42.9,
+       47.4,
+       52.133,
+       80.267
+      ]
+     },
+     {
+      "video_id": "ubi-f_200_0_0_0_1",
+      "file": "data/raw/ubi_fights/fight/F_200_0_0_0_1.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.767,
+       8.267,
+       17.633,
+       36.633
+      ]
+     },
+     {
+      "video_id": "ubi-f_205_0_1_0_0",
+      "file": "data/raw/ubi_fights/fight/F_205_0_1_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.4,
+       3.5,
+       4.5,
+       9.133
+      ]
+     },
+     {
+      "video_id": "ubi-f_35_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_35_1_2_0_0.mp4",
+      "tags": "ubi;handheld",
+      "times_s": [
+       23.267,
+       29.0
+      ]
+     },
+     {
+      "video_id": "ubi-f_40_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_40_1_0_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       13.9,
+       21.633,
+       53.767,
+       72.0,
+       77.5,
+       79.133,
+       85.5,
+       105.633,
+       111.267
+      ]
+     },
+     {
+      "video_id": "ubi-f_45_0_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_45_0_0_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       18.4,
+       21.767,
+       25.4
+      ]
+     },
+     {
+      "video_id": "ubi-f_50_1_1_0_0",
+      "file": "data/raw/ubi_fights/fight/F_50_1_1_0_0.mp4",
+      "tags": "ubi;handheld;night",
+      "times_s": [
+       30.767
+      ]
+     },
+     {
+      "video_id": "ubi-f_55_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_55_1_0_0_0.mp4",
+      "tags": "ubi;handheld;low_conf",
+      "times_s": [
+       158.633
+      ]
+     },
+     {
+      "video_id": "ubi-f_5_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_5_1_2_0_0.mp4",
+      "tags": "ubi;handheld",
+      "times_s": [
+       0.267
+      ]
+     },
+     {
+      "video_id": "ubi-f_60_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_60_1_2_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       3.633,
+       28.767
+      ]
+     },
+     {
+      "video_id": "ubi-f_65_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_65_1_0_0_0.mp4",
+      "tags": "ubi;handheld;night;low_conf",
+      "times_s": [
+       10.0,
+       27.267,
+       38.133,
+       44.267,
+       46.133
+      ]
+     },
+     {
+      "video_id": "ubi-f_70_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_70_1_2_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       9.133
+      ]
+     },
+     {
+      "video_id": "ubi-f_75_0_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_75_0_0_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       13.133,
+       76.767,
+       79.767
+      ]
+     },
+     {
+      "video_id": "ubi-f_80_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_80_1_2_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       6.9,
+       14.4,
+       27.4,
+       38.4,
+       44.5,
+       63.267
+      ]
+     },
+     {
+      "video_id": "ubi-f_95_0_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_95_0_0_0_0.mp4",
+      "tags": "ubi;handheld;low_conf",
+      "times_s": [
+       3.767,
+       14.9,
+       54.133,
+       59.5,
+       78.5,
+       126.267,
+       134.133,
+       137.0,
+       142.9,
+       153.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_0_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_0_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.4,
+       2.4,
+       9.5,
+       10.5,
+       14.0,
+       17.5,
+       18.767,
+       19.767,
+       20.5,
+       20.5,
+       22.5,
+       26.5,
+       30.4,
+       34.267,
+       36.0,
+       38.133,
+       39.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_100_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_100_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.4,
+       5.4,
+       9.633,
+       15.133,
+       25.767,
+       29.9,
+       43.0,
+       43.4,
+       51.9,
+       72.633,
+       83.4,
+       84.4,
+       86.633,
+       92.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_115_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_115_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       27.767,
+       40.0,
+       70.267,
+       82.133,
+       104.267,
+       116.267,
+       132.0,
+       136.5,
+       143.267,
+       158.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_117_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_117_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       16.133,
+       60.633,
+       109.133,
+       125.267,
+       131.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_127_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_127_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       7.5,
+       60.5,
+       70.633,
+       75.133,
+       84.4,
+       110.5,
+       145.633,
+       157.267,
+       204.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_131_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_131_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       2.9,
+       69.9,
+       83.9,
+       87.5,
+       92.633,
+       112.5,
+       116.767,
+       125.9,
+       132.5,
+       153.267,
+       172.633,
+       185.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_133_1_0_1_1",
+      "file": "data/raw/ubi_fights/normal/N_133_1_0_1_1.mp4",
+      "tags": "ubi",
+      "times_s": [
+       6.633,
+       17.767,
+       44.133,
+       49.5,
+       56.133,
+       69.133,
+       69.267,
+       140.5,
+       144.267,
+       160.267,
+       171.5,
+       182.133,
+       193.9,
+       216.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_140_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_140_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       69.633,
+       127.133,
+       164.4,
+       169.267,
+       188.267,
+       192.5,
+       200.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_147_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_147_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       134.267,
+       228.9,
+       247.267,
+       490.767,
+       494.267,
+       505.9,
+       720.4,
+       730.767,
+       764.267,
+       791.5,
+       798.633,
+       807.5,
+       881.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_151_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_151_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       10.0,
+       16.633,
+       29.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_155_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_155_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       395.4,
+       411.133,
+       415.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_158_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_158_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       130.4,
+       241.267,
+       385.133,
+       482.767,
+       527.5,
+       612.267,
+       671.9,
+       675.4,
+       906.0,
+       913.0,
+       973.767,
+       976.267,
+       1125.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_160_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_160_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       97.267,
+       101.267,
+       107.0,
+       147.5,
+       172.767,
+       278.0,
+       288.767,
+       302.4,
+       372.267,
+       413.0,
+       482.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_168_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_168_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       38.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_170_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_170_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       67.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_175_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_175_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       11.4,
+       64.0,
+       67.767,
+       78.767,
+       86.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_177_0_0_1_1",
+      "file": "data/raw/ubi_fights/normal/N_177_0_0_1_1.mp4",
+      "tags": "ubi",
+      "times_s": [
+       21.5,
+       24.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_180_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_180_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       21.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_195_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_195_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       226.767,
+       236.4,
+       365.267,
+       371.767,
+       421.4,
+       441.4,
+       447.133,
+       503.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_200_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_200_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.5,
+       65.267,
+       104.267,
+       117.133,
+       205.633,
+       210.133,
+       219.267,
+       323.0,
+       358.0,
+       359.9,
+       570.5,
+       574.5,
+       592.767,
+       599.4,
+       630.633,
+       650.267,
+       656.0,
+       670.133,
+       677.767,
+       782.767,
+       888.4,
+       895.633,
+       897.767,
+       900.4,
+       915.5,
+       917.767,
+       932.133,
+       933.9,
+       954.9,
+       961.4,
+       1000.5,
+       1010.633,
+       1025.4,
+       1031.0,
+       1093.9,
+       1104.267,
+       1112.5,
+       1123.5,
+       1132.4,
+       1241.4,
+       1326.4,
+       1355.633,
+       1357.4,
+       1445.9,
+       1631.4,
+       1657.767,
+       1663.5,
+       1697.633,
+       1749.0,
+       2044.5,
+       2158.767,
+       2245.633,
+       2250.5,
+       2482.767,
+       2599.0,
+       2628.0,
+       2635.9,
+       2694.5,
+       2698.4,
+       2708.767,
+       2714.767,
+       2767.4,
+       2783.133,
+       2814.4,
+       2853.0,
+       2976.5,
+       2985.267,
+       3083.9,
+       3093.133,
+       3183.267,
+       3407.133,
+       3476.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_205_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_205_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.633,
+       28.0,
+       89.9,
+       92.767,
+       94.9,
+       98.9,
+       105.0,
+       117.633,
+       122.767,
+       125.267,
+       129.4,
+       140.5,
+       143.9,
+       185.9,
+       293.9,
+       301.633,
+       326.9,
+       351.4,
+       372.9,
+       386.9,
+       388.267,
+       399.133,
+       400.0,
+       408.5,
+       420.0,
+       446.4,
+       482.633,
+       497.267,
+       510.9,
+       517.767,
+       518.267,
+       518.9,
+       522.4,
+       562.133,
+       567.133,
+       569.5,
+       577.767,
+       578.767,
+       591.4,
+       624.0,
+       631.9,
+       641.267,
+       649.4,
+       654.9,
+       667.133,
+       668.9,
+       680.4,
+       705.5,
+       734.267,
+       755.133,
+       757.0,
+       765.267,
+       846.267,
+       852.5,
+       870.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_210_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_210_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.5,
+       10.0,
+       19.0,
+       30.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_215_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_215_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.9,
+       5.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_220_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_220_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       14.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_230_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_230_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       5.4,
+       9.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_240_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_240_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       2.767,
+       3.9,
+       4.9,
+       7.267,
+       10.9,
+       17.9,
+       21.4,
+       22.133,
+       24.267,
+       27.267,
+       36.267,
+       39.4,
+       47.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_245_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_245_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       10.5,
+       17.0,
+       19.4,
+       49.9,
+       71.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_260_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_260_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       66.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_261_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_261_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       83.133,
+       114.267,
+       123.767,
+       123.9,
+       156.9,
+       236.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_265_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_265_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       2.9,
+       7.5,
+       19.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_270_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_270_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       3.0,
+       31.767,
+       32.9,
+       47.5,
+       70.267,
+       91.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_275_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_275_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_280_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_280_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       31.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_282_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_282_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       17.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_290_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_290_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       9.4,
+       12.9,
+       17.267,
+       40.5,
+       75.133,
+       83.9,
+       110.4,
+       131.767,
+       155.133,
+       159.4,
+       164.133,
+       181.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_295_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_295_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       62.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_2_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_2_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.633,
+       7.767,
+       9.4,
+       15.4,
+       15.767,
+       68.133,
+       101.267,
+       102.0,
+       109.267,
+       130.5,
+       131.4,
+       136.0,
+       159.0,
+       166.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_300_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_300_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       44.0,
+       178.133,
+       195.267,
+       201.0,
+       341.767,
+       351.4,
+       390.9,
+       446.267,
+       461.767,
+       467.9,
+       468.5,
+       469.4,
+       514.133,
+       517.267,
+       540.133,
+       662.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_320_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_320_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       50.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_330_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_330_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       2.9,
+       6.133,
+       12.133,
+       26.133,
+       27.133,
+       36.767,
+       45.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_33_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_33_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       13.5,
+       25.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_349_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_349_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.633,
+       7.767,
+       9.4,
+       15.4,
+       15.767,
+       68.133,
+       101.267,
+       102.0,
+       109.267,
+       130.5,
+       131.4,
+       136.0,
+       159.0,
+       166.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_34_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_34_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.0,
+       5.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_350_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_350_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       21.767,
+       125.133,
+       138.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_35_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_35_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       8.633,
+       9.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_360_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_360_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.633,
+       18.9,
+       32.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_361_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_361_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       40.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_365_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_365_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.5,
+       17.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_370_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_370_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       47.5,
+       61.767,
+       133.767,
+       164.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_372_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_372_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_375_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_375_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_380_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_380_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       3.5,
+       28.133,
+       43.767,
+       58.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_390_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_390_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       12.267,
+       34.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_392_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_392_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.9,
+       10.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_395_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_395_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.0,
+       7.133,
+       9.4,
+       17.9,
+       22.5,
+       25.133,
+       26.267,
+       33.267,
+       37.9,
+       44.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_396_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_396_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       7.0,
+       33.4,
+       35.267,
+       57.633,
+       90.4,
+       102.633,
+       112.767,
+       119.633,
+       134.767,
+       148.0,
+       157.767,
+       199.5,
+       208.767,
+       230.9,
+       328.9,
+       337.133,
+       395.5,
+       397.633,
+       398.633,
+       412.133,
+       412.633,
+       484.5,
+       486.133,
+       505.633,
+       599.0,
+       600.9,
+       722.9,
+       728.133,
+       758.4,
+       853.0,
+       861.0,
+       874.9,
+       892.633,
+       894.633,
+       905.4,
+       924.633,
+       925.0,
+       938.5,
+       1043.0,
+       1114.767,
+       1122.133,
+       1157.633,
+       1157.9,
+       1278.267,
+       1426.767,
+       1431.267,
+       1433.5,
+       1493.0,
+       1517.633,
+       1519.767,
+       1540.633,
+       1548.633,
+       1567.5,
+       1630.133,
+       1693.4,
+       1704.133,
+       1734.9,
+       1773.133,
+       1831.133,
+       1958.0,
+       1963.4,
+       1974.9,
+       1979.0,
+       1984.0,
+       1984.4,
+       2004.9,
+       2007.767,
+       2009.133,
+       2045.633,
+       2110.767,
+       2660.9,
+       2664.267,
+       2713.0,
+       2860.5,
+       2999.133,
+       3031.133,
+       3035.0,
+       3035.133,
+       3157.5,
+       3159.0,
+       3169.0,
+       3195.4,
+       3202.633,
+       3213.0,
+       3314.133,
+       3368.267,
+       3396.633,
+       3406.133,
+       3419.633,
+       3429.9,
+       3434.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_405_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_405_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       28.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_40_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_40_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       12.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_420_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_420_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       47.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_425_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_425_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.633,
+       1.0,
+       9.633,
+       22.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_440_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_440_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       54.133,
+       219.5,
+       225.9,
+       227.267,
+       231.0,
+       300.4,
+       305.9,
+       846.133,
+       979.633,
+       1002.767,
+       1010.4,
+       1071.5,
+       1081.767,
+       1086.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_450_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_450_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       38.4,
+       41.9,
+       59.633,
+       101.9,
+       108.4,
+       113.267,
+       118.5,
+       118.767,
+       125.9,
+       142.4,
+       162.267,
+       173.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_45_1_0_0_0",
+      "file": "data/raw/ubi_fights/normal/N_45_1_0_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       6.267,
+       16.133,
+       22.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_460_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_460_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       3.633,
+       48.9,
+       105.767,
+       138.267,
+       186.5,
+       188.4,
+       243.4,
+       306.5,
+       310.267,
+       426.9,
+       461.133,
+       475.633,
+       504.767,
+       519.767,
+       568.5,
+       582.267,
+       610.5,
+       710.633,
+       733.9,
+       782.0,
+       788.9,
+       805.9,
+       812.767,
+       859.9,
+       862.5,
+       868.633,
+       873.4,
+       880.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_465_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_465_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       14.4,
+       35.9,
+       247.267,
+       254.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_475_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_475_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       11.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_480_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_480_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       8.0,
+       13.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_485_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_485_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       25.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_500_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_500_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.267,
+       33.4,
+       55.633,
+       67.267,
+       73.133,
+       84.4,
+       87.767,
+       93.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_502_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_502_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       41.5,
+       63.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_515_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_515_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       11.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_51_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_51_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       14.4,
+       35.9,
+       247.267,
+       254.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_520_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_520_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       44.633,
+       175.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_525_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_525_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       28.0,
+       36.5,
+       45.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_530_0_1_1_0",
+      "file": "data/raw/ubi_fights/normal/N_530_0_1_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       58.633,
+       64.9,
+       90.9,
+       96.633,
+       110.633,
+       153.133,
+       193.767,
+       197.0,
+       210.133,
+       276.0,
+       314.267,
+       315.5,
+       334.133,
+       334.5,
+       351.633,
+       363.633,
+       384.0,
+       387.267,
+       392.767,
+       410.5,
+       419.4,
+       421.267,
+       438.9,
+       459.0,
+       514.5,
+       567.267,
+       572.5,
+       605.133,
+       620.767,
+       747.0,
+       776.133,
+       783.4,
+       802.767,
+       1324.9,
+       1350.4,
+       1365.4,
+       1368.9,
+       1393.767,
+       1397.5,
+       1406.633,
+       1421.9,
+       1426.633,
+       1427.767,
+       1588.4,
+       1600.5,
+       1760.0,
+       1760.5,
+       1848.4,
+       2041.133,
+       2048.133,
+       2131.0,
+       2148.267,
+       2154.9,
+       2171.9,
+       2199.0,
+       2218.633,
+       2373.633,
+       2477.267,
+       2714.9,
+       2723.9,
+       2752.0,
+       2754.267,
+       3336.133,
+       3370.4,
+       3403.9,
+       3404.767,
+       3411.133,
+       3423.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_535_0_1_1_0",
+      "file": "data/raw/ubi_fights/normal/N_535_0_1_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       58.5,
+       63.0,
+       74.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_536_0_1_1_0",
+      "file": "data/raw/ubi_fights/normal/N_536_0_1_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_545_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_545_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       194.9,
+       208.767,
+       997.0,
+       1018.9,
+       1032.9,
+       1045.767,
+       1047.4,
+       1072.267,
+       1109.133,
+       1126.5,
+       1169.0,
+       1192.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_550_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_550_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       19.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_551_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_551_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       30.5,
+       36.267,
+       48.0,
+       51.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_559_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_559_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       94.0,
+       94.767,
+       124.9,
+       127.633,
+       141.267,
+       143.4,
+       192.267,
+       207.133,
+       215.4,
+       240.4,
+       264.0,
+       277.0,
+       278.0,
+       332.767,
+       340.5,
+       345.4,
+       361.0,
+       402.133,
+       407.0,
+       429.133,
+       429.133,
+       463.0,
+       471.9,
+       480.633,
+       483.5,
+       488.633,
+       500.0,
+       550.633,
+       550.767,
+       556.633,
+       566.133,
+       567.5,
+       569.0,
+       598.5,
+       605.4,
+       611.9,
+       615.633,
+       626.0,
+       637.267,
+       638.767,
+       643.133,
+       657.5,
+       688.5,
+       689.0,
+       689.9,
+       778.267,
+       798.267,
+       822.267,
+       847.633,
+       861.4,
+       881.633,
+       908.267,
+       909.5,
+       933.4,
+       948.9,
+       976.633,
+       985.633,
+       1032.133,
+       1050.133,
+       1085.4,
+       1128.0,
+       1134.633,
+       1188.133,
+       1199.633,
+       1203.5,
+       1206.767,
+       1234.4,
+       1273.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_565_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_565_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       14.133,
+       17.4,
+       49.267,
+       54.4,
+       64.4,
+       77.267,
+       77.4,
+       89.9,
+       93.767,
+       96.9,
+       98.9,
+       109.267,
+       111.633,
+       119.633,
+       121.767,
+       133.133,
+       144.633,
+       146.9,
+       157.0,
+       166.267,
+       168.4,
+       176.767,
+       177.9,
+       192.767,
+       202.4,
+       202.9,
+       215.133,
+       224.5,
+       226.267,
+       270.5,
+       276.267,
+       279.5,
+       282.133,
+       286.267,
+       286.767,
+       287.4,
+       289.5,
+       292.767,
+       302.133,
+       302.767,
+       309.633,
+       314.0,
+       318.9,
+       319.133,
+       323.133,
+       324.5,
+       331.133,
+       339.633,
+       340.133,
+       340.133,
+       344.133,
+       345.4,
+       349.4,
+       359.267,
+       365.9,
+       383.0,
+       386.267,
+       391.633,
+       401.4,
+       412.767,
+       422.133,
+       431.5,
+       436.4,
+       439.4,
+       444.0,
+       448.633,
+       462.5,
+       463.133,
+       482.133,
+       498.267,
+       501.133,
+       503.9,
+       509.767,
+       512.767,
+       530.133,
+       530.9,
+       543.4,
+       546.767,
+       551.9,
+       554.133,
+       562.9,
+       566.767,
+       592.133,
+       596.133,
+       597.267,
+       605.767,
+       606.0,
+       607.267,
+       611.633,
+       616.4,
+       619.133,
+       619.9,
+       620.767,
+       621.133,
+       624.267,
+       624.5,
+       630.767,
+       646.0,
+       649.0,
+       655.633,
+       659.4,
+       664.133,
+       664.5,
+       667.0,
+       670.633,
+       671.5,
+       674.5,
+       675.133,
+       680.133,
+       680.267,
+       683.9,
+       687.4,
+       689.133,
+       689.5,
+       703.133,
+       721.133,
+       727.0,
+       736.5,
+       753.4,
+       755.133,
+       759.767,
+       760.4,
+       764.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_569_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_569_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       12.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_571_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_571_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       19.5,
+       20.767,
+       25.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_582_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_582_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       73.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_585_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_585_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       12.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_5_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_5_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       20.5,
+       25.0,
+       32.4,
+       54.5,
+       110.267,
+       121.633,
+       129.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_600_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_600_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.133,
+       11.267,
+       21.5,
+       27.267,
+       28.5,
+       29.133,
+       38.633,
+       41.4,
+       55.0,
+       64.4,
+       66.5,
+       70.0,
+       70.9,
+       77.633,
+       79.267,
+       82.767,
+       95.5,
+       103.133,
+       121.633,
+       130.133,
+       134.633,
+       138.4,
+       159.133,
+       161.9,
+       165.633,
+       166.267,
+       167.133,
+       178.633,
+       190.633,
+       194.767,
+       213.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_605_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_605_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       9.267,
+       26.133,
+       39.9,
+       45.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_610_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_610_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.767,
+       5.0,
+       16.633,
+       111.4,
+       113.4,
+       127.133,
+       139.5,
+       147.5,
+       150.633,
+       235.5,
+       261.9,
+       275.5,
+       278.5,
+       281.767,
+       291.9,
+       316.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_616_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_616_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       6.633,
+       8.267,
+       9.633,
+       15.633,
+       27.5,
+       47.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_617_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_617_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       6.0,
+       24.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_622_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_622_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       37.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_625_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_625_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.5,
+       5.267,
+       8.267,
+       9.633,
+       24.4,
+       28.4,
+       37.133,
+       47.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_630_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_630_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_640_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_640_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.4,
+       5.767,
+       11.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_660_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_660_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       6.767,
+       8.0,
+       9.767,
+       140.133,
+       140.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_680_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_680_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       92.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_684_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_684_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       32.5,
+       41.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_687_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_687_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       140.5,
+       146.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_704_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_704_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       13.0,
+       17.9,
+       96.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_706_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_706_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       10.267,
+       12.9,
+       99.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_710_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_710_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       268.9,
+       289.0,
+       306.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_719_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_719_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       5.9,
+       8.133,
+       22.267,
+       27.5,
+       29.5,
+       30.633,
+       39.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_720_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_720_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       30.767,
+       72.267,
+       100.4,
+       106.0,
+       108.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_722_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_722_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.4,
+       10.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_725_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_725_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1612.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_730_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_730_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       21.5,
+       24.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_750_1_1_1_0",
+      "file": "data/raw/ubi_fights/normal/N_750_1_1_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       43.5,
+       44.5,
+       58.767
+      ]
+     },
+     {
+      "video_id": "ubi-n_770_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_770_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       13.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_772_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_772_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       13.267
+      ]
+     },
+     {
+      "video_id": "ubi-n_775_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_775_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       9.267,
+       26.133,
+       39.9,
+       45.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_777_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_777_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       0.5,
+       5.267,
+       8.267,
+       9.633,
+       24.4,
+       28.4,
+       37.133,
+       47.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_780_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_780_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_782_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_782_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       5.5,
+       9.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_7_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_7_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       1.0,
+       5.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_80_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_80_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       17.4,
+       20.133,
+       28.633,
+       36.5,
+       44.633,
+       50.4,
+       59.0,
+       88.133,
+       95.5,
+       119.5,
+       124.4,
+       142.4,
+       147.133,
+       163.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_95_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_95_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       15.0,
+       24.133,
+       51.0,
+       75.767,
+       150.0,
+       165.9,
+       167.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_96_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_96_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       2.9
+      ]
+     }
+    ]
+   }
+  },
+  "confirmation": {
+   "overall": {
+    "videos": 242,
+    "videos_positive": 37,
+    "intervals": 51,
+    "tp": 41,
+    "fn": 10,
+    "fp": 40,
+    "duplicates": 102,
+    "precision": 0.506,
+    "recall": 0.804,
+    "f1": 0.621,
+    "calm_hours": 12.179,
+    "fp_per_hour": 3.28,
+    "delay_p50_s": 2.767,
+    "delay_p95_s": 17.0,
+    "clips": {
+     "pos_pred": 34,
+     "pos_miss": 3,
+     "neg_pred": 8,
+     "neg_clean": 197
+    }
+   },
+   "by_tag": {
+    "handheld": {
+     "videos": 11,
+     "videos_positive": 11,
+     "intervals": 17,
+     "tp": 14,
+     "fn": 3,
+     "fp": 4,
+     "duplicates": 20,
+     "precision": 0.778,
+     "recall": 0.824,
+     "f1": 0.8,
+     "calm_hours": 0.143,
+     "fp_per_hour": 27.96,
+     "delay_p50_s": 3.566,
+     "delay_p95_s": 31.443,
+     "clips": {
+      "pos_pred": 11,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "low_conf": {
+     "videos": 7,
+     "videos_positive": 7,
+     "intervals": 14,
+     "tp": 9,
+     "fn": 5,
+     "fp": 2,
+     "duplicates": 15,
+     "precision": 0.818,
+     "recall": 0.643,
+     "f1": 0.72,
+     "calm_hours": 0.169,
+     "fp_per_hour": 11.82,
+     "delay_p50_s": 5.9,
+     "delay_p95_s": 41.467,
+     "clips": {
+      "pos_pred": 7,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "night": {
+     "videos": 5,
+     "videos_positive": 5,
+     "intervals": 8,
+     "tp": 7,
+     "fn": 1,
+     "fp": 2,
+     "duplicates": 8,
+     "precision": 0.778,
+     "recall": 0.875,
+     "f1": 0.824,
+     "calm_hours": 0.054,
+     "fp_per_hour": 36.73,
+     "delay_p50_s": 3.0,
+     "delay_p95_s": 17.067,
+     "clips": {
+      "pos_pred": 5,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "ubi": {
+     "videos": 242,
+     "videos_positive": 37,
+     "intervals": 51,
+     "tp": 41,
+     "fn": 10,
+     "fp": 40,
+     "duplicates": 102,
+     "precision": 0.506,
+     "recall": 0.804,
+     "f1": 0.621,
+     "calm_hours": 12.179,
+     "fp_per_hour": 3.28,
+     "delay_p50_s": 2.767,
+     "delay_p95_s": 17.0,
+     "clips": {
+      "pos_pred": 34,
+      "pos_miss": 3,
+      "neg_pred": 8,
+      "neg_clean": 197
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "ubi-f_150_0_1_0_0",
+      "file": "data/raw/ubi_fights/fight/F_150_0_1_0_0.mp4",
+      "tags": "ubi;low_conf"
+     },
+     {
+      "video_id": "ubi-f_170_0_0_1_0",
+      "file": "data/raw/ubi_fights/fight/F_170_0_0_1_0.mp4",
+      "tags": "ubi"
+     },
+     {
+      "video_id": "ubi-f_190_0_0_1_1",
+      "file": "data/raw/ubi_fights/fight/F_190_0_0_1_1.mp4",
+      "tags": "ubi;low_conf"
+     },
+     {
+      "video_id": "ubi-f_215_1_0_0_1",
+      "file": "data/raw/ubi_fights/fight/F_215_1_0_0_1.mp4",
+      "tags": "ubi"
+     },
+     {
+      "video_id": "ubi-f_30_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_30_1_0_0_0.mp4",
+      "tags": "ubi;handheld"
+     },
+     {
+      "video_id": "ubi-f_65_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_65_1_0_0_0.mp4",
+      "tags": "ubi;handheld;night;low_conf"
+     },
+     {
+      "video_id": "ubi-f_90_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_90_1_2_0_0.mp4",
+      "tags": "ubi"
+     },
+     {
+      "video_id": "ubi-f_95_0_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_95_0_0_0_0.mp4",
+      "tags": "ubi;handheld;low_conf"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "ubi-f_120_1_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_120_1_0_0_0.mp4",
+      "tags": "ubi;handheld",
+      "times_s": [
+       92.633,
+       98.633
+      ]
+     },
+     {
+      "video_id": "ubi-f_125_0_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_125_0_2_0_0.mp4",
+      "tags": "ubi;handheld;night",
+      "times_s": [
+       59.267
+      ]
+     },
+     {
+      "video_id": "ubi-f_135_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_135_1_2_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       13.5
+      ]
+     },
+     {
+      "video_id": "ubi-f_140_0_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_140_0_0_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       23.633,
+       60.133,
+       65.5
+      ]
+     },
+     {
+      "video_id": "ubi-f_150_0_1_0_0",
+      "file": "data/raw/ubi_fights/fight/F_150_0_1_0_0.mp4",
+      "tags": "ubi;low_conf",
+      "times_s": [
+       140.633
+      ]
+     },
+     {
+      "video_id": "ubi-f_175_0_1_0_0",
+      "file": "data/raw/ubi_fights/fight/F_175_0_1_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       27.767,
+       33.0,
+       35.633,
+       46.5,
+       57.767
+      ]
+     },
+     {
+      "video_id": "ubi-f_185_0_0_1_0",
+      "file": "data/raw/ubi_fights/fight/F_185_0_0_1_0.mp4",
+      "tags": "ubi;night",
+      "times_s": [
+       43.0
+      ]
+     },
+     {
+      "video_id": "ubi-f_190_0_0_1_1",
+      "file": "data/raw/ubi_fights/fight/F_190_0_0_1_1.mp4",
+      "tags": "ubi;low_conf",
+      "times_s": [
+       94.9
+      ]
+     },
+     {
+      "video_id": "ubi-f_200_0_0_0_1",
+      "file": "data/raw/ubi_fights/fight/F_200_0_0_0_1.mp4",
+      "tags": "ubi",
+      "times_s": [
+       39.633
+      ]
+     },
+     {
+      "video_id": "ubi-f_205_0_1_0_0",
+      "file": "data/raw/ubi_fights/fight/F_205_0_1_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       10.133
+      ]
+     },
+     {
+      "video_id": "ubi-f_35_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_35_1_2_0_0.mp4",
+      "tags": "ubi;handheld",
+      "times_s": [
+       23.267
+      ]
+     },
+     {
+      "video_id": "ubi-f_45_0_0_0_0",
+      "file": "data/raw/ubi_fights/fight/F_45_0_0_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       21.4,
+       25.4
+      ]
+     },
+     {
+      "video_id": "ubi-f_80_1_2_0_0",
+      "file": "data/raw/ubi_fights/fight/F_80_1_2_0_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       15.4
+      ]
+     },
+     {
+      "video_id": "ubi-n_0_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_0_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       4.4,
+       17.5,
+       20.5,
+       20.5,
+       26.5,
+       34.267,
+       36.0,
+       40.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_100_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_100_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       43.0,
+       45.4,
+       58.9
+      ]
+     },
+     {
+      "video_id": "ubi-n_300_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_300_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       469.4,
+       540.133
+      ]
+     },
+     {
+      "video_id": "ubi-n_35_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_35_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       8.633
+      ]
+     },
+     {
+      "video_id": "ubi-n_440_0_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_440_0_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       219.5,
+       233.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_559_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_559_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       689.0
+      ]
+     },
+     {
+      "video_id": "ubi-n_565_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_565_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       324.5
+      ]
+     },
+     {
+      "video_id": "ubi-n_600_1_0_1_0",
+      "file": "data/raw/ubi_fights/normal/N_600_1_0_1_0.mp4",
+      "tags": "ubi",
+      "times_s": [
+       166.267
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

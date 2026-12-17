@@ -1,0 +1,7 @@
+video_id,event_type,t_s,confidence
+rwf-1dce57d821,smoke/detection,1.133,0.408
+rwf-4fadb0ff2d,fire/detection,1.133,0.68
+rwf-7f8c55aff6,fire/detection,1.133,0.461
+rwf-a10818f061,fire/detection,3.4,0.367
+rwf-c61927a2a2,smoke/detection,1.133,0.422
+rwf-cc619d9570,fire/detection,1.133,0.729

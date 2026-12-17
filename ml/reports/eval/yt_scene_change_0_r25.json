@@ -1,0 +1,49 @@
+{
+ "params": {
+  "zones": [
+   "kiosk-shutter"
+  ],
+  "min_ratio": 0.25,
+  "hold_s": 3,
+  "person_window_s": 60,
+  "learn_s": 2
+ },
+ "videos": [
+  {
+   "clip": "yt-uPLIlzu72CQ",
+   "act": [
+    11.5,
+    19.0
+   ],
+   "events": [],
+   "found": false
+  },
+  {
+   "clip": "yt-gF4M3zu-AV8",
+   "act": [
+    18.5,
+    31.5
+   ],
+   "events": [],
+   "found": false
+  },
+  {
+   "clip": "yt-AcCkQJ6qnRk",
+   "act": [
+    3.5,
+    5.0
+   ],
+   "events": [],
+   "found": false
+  },
+  {
+   "clip": "yt-zZRr91DBzRs",
+   "act": [
+    6.0,
+    19.0
+   ],
+   "events": [],
+   "found": false
+  }
+ ]
+}

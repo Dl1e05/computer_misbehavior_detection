@@ -1,0 +1,131 @@
+{
+ "created": "2026-12-16 14:29",
+ "rules": {
+  "camera_tampering": {
+   "hold_s": 3
+  }
+ },
+ "detector": "weights/yolo26n.pt",
+ "videos": [
+  {
+   "clip": "yt-pHFZVS32Dp8",
+   "object": "camera",
+   "act": [
+    23.0,
+    34.0
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     9.16,
+     1.0
+    ]
+   ],
+   "found": false,
+   "false": 1
+  },
+  {
+   "clip": "yt-Kc-dK_aq3BU",
+   "object": "camera",
+   "act": [
+    4.3,
+    10.7
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     13.031,
+     0.906
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-qgJFN5Xiro8",
+   "object": "camera",
+   "act": [
+    17.5,
+    23.3
+   ],
+   "events": [
+    [
+     "camera_tampering",
+     "detection",
+     16.0,
+     0.84
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-rDKv94CRoN8",
+   "object": "camera",
+   "act": [
+    2.5,
+    9.799999999999997
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-_UpmcKrZVuw",
+   "object": "camera",
+   "act": [
+    37.0,
+    40.5
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-6wZd7ftnB48",
+   "object": "camera",
+   "act": [
+    10.5,
+    13.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-rRfnCVnPuLw",
+   "object": "camera",
+   "act": [
+    131.0,
+    136.5
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  }
+ ],
+ "youtube_test": {
+  "videos": 7,
+  "videos_positive": 7,
+  "intervals": 7,
+  "tp": 2,
+  "fn": 5,
+  "fp": 1,
+  "duplicates": 0,
+  "precision": 0.667,
+  "recall": 0.286,
+  "f1": 0.4,
+  "calm_hours": 0.08,
+  "fp_per_hour": 12.48,
+  "delay_p50_s": 4.366,
+  "delay_p95_s": 8.294,
+  "clips": {
+   "pos_pred": 3,
+   "pos_miss": 4,
+   "neg_pred": 0,
+   "neg_clean": 0
+  }
+ }
+}

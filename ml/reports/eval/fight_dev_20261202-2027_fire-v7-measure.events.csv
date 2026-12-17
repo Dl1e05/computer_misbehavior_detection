@@ -1,0 +1,16 @@
+video_id,event_type,t_s,confidence
+rwf-1dce57d821,smoke/detection,1.133,0.65
+rwf-2028dca954,fire/detection,1.133,0.286
+rwf-3cfc12ee8e,fire/detection,4.9,0.544
+rwf-45cd420903,smoke/detection,1.5,0.324
+rwf-47fd1b01e9,fire/detection,3.0,0.308
+rwf-4fadb0ff2d,fire/detection,1.133,0.758
+rwf-7f8c55aff6,fire/detection,1.133,0.54
+rwf-a10818f061,fire/detection,3.4,0.366
+rwf-a1b110a74e,fire/detection,1.5,0.265
+rwf-af37442738,smoke/detection,3.767,0.351
+rwf-ba6bc515d6,smoke/detection,1.133,0.676
+rwf-c61927a2a2,smoke/detection,1.5,0.358
+rwf-cc619d9570,fire/detection,1.133,0.787
+rwf-dc5521e2c4,fire/detection,1.133,0.563
+rwf-ffddd2b08a,fire/detection,1.133,0.359

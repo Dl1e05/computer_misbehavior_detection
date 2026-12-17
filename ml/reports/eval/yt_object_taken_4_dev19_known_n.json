@@ -1,0 +1,258 @@
+{
+ "created": "2026-12-16 13:59",
+ "rules": {
+  "object_taken": {
+   "confirm_s": 2,
+   "same_look": 0.35,
+   "known_s": 5
+  }
+ },
+ "detector": "weights/yolo26n.pt",
+ "videos": [
+  {
+   "clip": "yt-fgL3ilVGkpU",
+   "object": "laptop",
+   "act": [
+    36.0,
+    47.5
+   ],
+   "events": [
+    [
+     "object_taken",
+     "detection",
+     46.633,
+     0.345
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-pWI7KOaO3lI",
+   "object": "laptop",
+   "act": [
+    12.5,
+    45.0
+   ],
+   "events": [
+    [
+     "object_taken",
+     "detection",
+     14.882,
+     0.257
+    ]
+   ],
+   "found": true,
+   "false": 0
+  },
+  {
+   "clip": "yt-VxrJ2HesnDk",
+   "object": "laptop",
+   "act": [
+    37.0,
+    54.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-nb-fW7F9D-M",
+   "object": "laptop",
+   "act": [
+    87.0,
+    99.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-W-KpXHUQkks",
+   "object": "laptop",
+   "act": [
+    7.5,
+    11.9
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-m5Iz8Oro1gM",
+   "object": "phone",
+   "act": [
+    55.5,
+    62.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-XFyIIysGVuU",
+   "object": "phone",
+   "act": [
+    51.0,
+    99.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-FzQJoRqOnoM",
+   "object": "bag",
+   "act": [
+    23.0,
+    39.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-JUsKImV-0FI",
+   "object": "bag",
+   "act": [
+    4.0,
+    34.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-aNE-dhF0i_c",
+   "object": "bag",
+   "act": [
+    5.0,
+    23.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-P1UnFmvpH-U",
+   "object": "laptop",
+   "act": [
+    14.5,
+    20.5
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-yzYyua6LBUw",
+   "object": "wallet",
+   "act": [
+    21.0,
+    31.5
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-q9rxl3_-Cec",
+   "object": "bag",
+   "act": [
+    9.0,
+    24.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-Cr8g1EqH8jE",
+   "object": "wallet",
+   "act": [
+    11.3,
+    20.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-pokRR5NOu5E",
+   "object": "backpack",
+   "act": [
+    19.0,
+    36.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-YBs97VEXTTI",
+   "object": "backpack",
+   "act": [
+    34.0,
+    50.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-JO7vzMa73Rc",
+   "object": "phone",
+   "act": [
+    4.0,
+    34.0
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-bOHOabCNszo",
+   "object": "phone",
+   "act": [
+    10.399999999999999,
+    18.9
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  },
+  {
+   "clip": "yt-Y8itLg1ERqU",
+   "object": "backpack",
+   "act": [
+    9.0,
+    14.5
+   ],
+   "events": [],
+   "found": false,
+   "false": 0
+  }
+ ],
+ "youtube_dev": {
+  "videos": 19,
+  "videos_positive": 19,
+  "intervals": 19,
+  "tp": 2,
+  "fn": 17,
+  "fp": 0,
+  "duplicates": 0,
+  "precision": 1.0,
+  "recall": 0.105,
+  "f1": 0.19,
+  "calm_hours": 0.188,
+  "fp_per_hour": 0.0,
+  "delay_p50_s": 6.508,
+  "delay_p95_s": 10.22,
+  "clips": {
+   "pos_pred": 2,
+   "pos_miss": 17,
+   "neg_pred": 0,
+   "neg_clean": 0
+  }
+ }
+}

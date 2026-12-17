@@ -1,0 +1,14 @@
+video_id,event_type,t_s,confidence
+fs-fire-negsvideo2,fire/detection,4.2,0.352
+fs-fire-negsvideo7,fire/detection,1.133,0.77
+fs-fire-negsvideo8,fire/detection,31.532,0.328
+fs-fire-posvideo1,fire/detection,8.2,0.397
+fs-fire-posvideo10,fire/detection,1.134,0.722
+fs-fire-posvideo11,fire/detection,1.267,0.462
+fs-fire-posvideo2,fire/detection,1.502,0.622
+fs-fire-posvideo3,fire/detection,2.636,0.353
+fs-fire-posvideo4,fire/detection,1.134,0.816
+fs-fire-posvideo5,fire/detection,1.134,0.707
+fs-fire-posvideo6,fire/detection,1.2,0.543
+fs-fire-posvideo8,fire/detection,1.134,0.597
+fs-fire-posvideo9,fire/detection,1.134,0.688

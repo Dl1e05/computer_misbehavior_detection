@@ -1,0 +1,107 @@
+"""Узел ML в составе системы: камеры из BE -> видео с MediaMTX -> огонь, дым, драка, падение -> MQTT -> BE -> фронт.
+
+    python scripts/run_node.py                 # всё из app.yaml (backend, mqtt) и ml/.env
+    python scripts/run_node.py --no-faces      # без лиц участников
+
+Нужно: запущенные BE (API, обработчик событий), брокер MQTT и MediaMTX; в интерфейсе
+(Камеры) — камера с кодом, под которым MediaMTX отдаёт поток (cam-01 -> rtsp://.../cam-01).
+Секреты — в ml/.env (шаблон ml/.env.example). Отдельное окно с видео не открывается:
+видео и инциденты смотрим во фронте.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+# RTSP по TCP: по UDP RTP-пакеты не проходят через проброс портов Docker и NAT и теряются на Wi-Fi.
+# OpenCV (FFmpeg) на Windows видит эту переменную, только если она была при старте процесса, —
+# поэтому без неё узел один раз перезапускает себя с ней. Своё значение — задать до запуска.
+RTSP_OPTIONS = "OPENCV_FFMPEG_CAPTURE_OPTIONS"
+if __name__ == "__main__" and RTSP_OPTIONS not in os.environ:
+    child = subprocess.Popen([sys.executable, *sys.argv], env={**os.environ, RTSP_OPTIONS: "rtsp_transport;tcp"})
+    while True:
+        try:
+            sys.exit(child.wait())
+        except KeyboardInterrupt:          # Ctrl+C получает и дочерний процесс: ждём, пока он закроется
+            continue
+
+import yaml  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from vision.runtime.node import Node  # noqa: E402
+from vision.sources.registry import BackendRegistry, RegistryError  # noqa: E402
+
+
+def load_env(path: Path) -> None:
+    """KEY=VALUE из ml/.env; переменные, уже заданные в окружении, не трогаем."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def load_yaml(name: str) -> dict:
+    return yaml.safe_load((ROOT / "configs" / name).read_text(encoding="utf-8")) or {}
+
+
+def log_event(e) -> None:
+    logging.warning("EVENT %s", e.to_bytes().decode("utf-8"))
+
+
+def log_participant(p, reason: str | None = None) -> None:
+    msg = json.loads(p.to_bytes())
+    if msg.get("embedding"):
+        msg["embedding"] = f"[{len(msg['embedding'])} чисел]"
+    logging.info("PARTICIPANT %s%s", json.dumps(msg, ensure_ascii=False), f" ({reason})" if reason else "")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--no-faces", action="store_true", help="не считать лица участников")
+    p.add_argument("--no-mqtt", action="store_true", help="не отправлять в MQTT, только лог")
+    args = p.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    load_env(ROOT / ".env")
+
+    app = load_yaml("app.yaml")
+    be = app.get("backend", {})
+    api_url = os.getenv("BACKEND_API_URL") or be.get("api_url", "http://localhost:8000/api/v1")
+    media_url = os.getenv("MEDIA_RTSP_URL") or be.get("media_url", "rtsp://127.0.0.1:8554")
+    mqtt = app.setdefault("mqtt", {})
+    mqtt["host"] = os.getenv("MQTT_HOST") or mqtt.get("host", "localhost")
+    mqtt["port"] = int(os.getenv("MQTT_PORT") or mqtt.get("port", 1883))
+    rules = load_yaml("cameras.yaml").get("backend_rules") or {}
+    if not rules:
+        p.error("нет backend_rules в configs/cameras.yaml")
+
+    try:
+        registry = BackendRegistry(api_url, os.getenv(be.get("token_env", "ML_SERVICE_TOKEN"), ""))
+    except RegistryError as e:
+        p.error(str(e))
+    logging.info("BE %s, видео %s/<camera_id>, MQTT %s:%s", api_url, media_url, mqtt["host"], mqtt["port"])
+
+    node = Node(app, ROOT, registry, rules, media_url=media_url, process_fps=be.get("process_fps", 8),
+                poll_s=float(be.get("poll_s", 30)), faces=not args.no_faces, mqtt=not args.no_mqtt,
+                on_event=log_event, on_participant=log_participant)
+    stop = threading.Event()
+    try:
+        node.run(stop)
+    except KeyboardInterrupt:
+        logging.info("остановка")
+        stop.set()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+{
+ "created": "2026-12-16 13:52",
+ "rules": {
+  "camera_tampering": {
+   "hold_s": 3
+  }
+ },
+ "detector": "weights/yolo26n.pt",
+ "meva_dev": {
+  "events": 0,
+  "hours": 2.67,
+  "per_hour": 0.0,
+  "list": {}
+ }
+}

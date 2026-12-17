@@ -1,0 +1,6 @@
+video_id,event_type,t_s,confidence
+meva-2018-03-07.10-50-00.bus.g331,fire/detection,222.0,0.291
+meva-2018-03-07.11-25-06.bus.g340,fire/detection,201.0,0.254
+meva-2018-03-07.17-20-00.bus.g331,smoke/detection,1.5,0.293
+meva-2018-03-11.11-45-00.school.g420,fire/detection,40.5,0.263
+meva-2018-03-13.16-25-01.school.g420,fire/detection,237.0,0.45

@@ -1,0 +1,136 @@
+{
+  "timezone": "Asia/Almaty",
+  "zones": [
+    {
+      "zone_id": "fbbdb037-4023-57e9-957c-75ce21f0822b",
+      "camera_id": "cam-01",
+      "polygon": [
+        [
+          0.35,
+          0.72
+        ],
+        [
+          0.65,
+          0.72
+        ],
+        [
+          0.65,
+          1.0
+        ],
+        [
+          0.35,
+          1.0
+        ]
+      ],
+      "version": 1,
+      "active": true,
+      "name": "zone-1"
+    },
+    {
+      "zone_id": "02354e71-a2d5-53c5-b706-4649b1be54fe",
+      "camera_id": "cam-01",
+      "polygon": [
+        [
+          0.05,
+          0.5
+        ],
+        [
+          0.8,
+          0.5
+        ],
+        [
+          0.8,
+          1.0
+        ],
+        [
+          0.05,
+          1.0
+        ]
+      ],
+      "version": 1,
+      "active": true,
+      "name": "zone-hall"
+    },
+    {
+      "zone_id": "5e832400-e004-55aa-9b46-1fd6178ad8c7",
+      "camera_id": "cam-01",
+      "polygon": [
+        [
+          0.35,
+          0.72
+        ],
+        [
+          0.65,
+          0.72
+        ],
+        [
+          0.65,
+          1.0
+        ],
+        [
+          0.35,
+          1.0
+        ]
+      ],
+      "version": 1,
+      "active": true,
+      "name": "zone-1-night",
+      "schedule": [
+        {
+          "days": "mon-fri",
+          "from": "22:00",
+          "to": "07:00"
+        },
+        {
+          "days": "sat,sun",
+          "from": "00:00",
+          "to": "24:00"
+        }
+      ]
+    },
+    {
+      "zone_id": "456e9222-6a58-58f5-a0fa-e7f3c5da2c4e",
+      "camera_id": "cam-scene",
+      "polygon": [
+        [
+          0.245,
+          0.19
+        ],
+        [
+          0.38,
+          0.19
+        ],
+        [
+          0.38,
+          0.345
+        ],
+        [
+          0.245,
+          0.345
+        ]
+      ],
+      "version": 1,
+      "active": true,
+      "name": "kiosk-shutter"
+    }
+  ],
+  "lines": [
+    {
+      "line_id": "c16ee1e7-5efb-58f0-a6af-adb38f62b8b0",
+      "camera_id": "cam-01",
+      "points": [
+        [
+          0.1,
+          0.75
+        ],
+        [
+          0.8,
+          0.75
+        ]
+      ],
+      "version": 1,
+      "active": true,
+      "name": "line-walk-1"
+    }
+  ]
+}

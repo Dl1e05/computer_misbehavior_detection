@@ -1,0 +1,11 @@
+furg-cleaner
+furg-hand_held_camera_wildfire
+furg-hand_held_nasa_training
+furg-hand_held_nasa_training2
+furg-icra
+furg-non_fire_patrolbot_onboard
+kmu-flame1
+kmu-flame4
+kmu-smoke_or_flame_like_object_1
+kmu-smoke_or_flame_like_object_10
+kmu-smoke_or_flame_like_object_3

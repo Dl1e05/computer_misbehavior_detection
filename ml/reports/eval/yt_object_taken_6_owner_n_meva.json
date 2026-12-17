@@ -1,0 +1,17 @@
+{
+ "created": "2026-12-16 14:11",
+ "rules": {
+  "object_taken": {
+   "confirm_s": 2,
+   "same_look": 0.35,
+   "known_s": 5
+  }
+ },
+ "detector": "weights/yolo26n.pt",
+ "meva_dev": {
+  "events": 0,
+  "hours": 2.67,
+  "per_hour": 0.0,
+  "list": {}
+ }
+}

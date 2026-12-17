@@ -14,6 +14,8 @@
 - moved     — контуры сцены почти не совпадают с эталоном (корреляция карт градиентов < moved_corr):
                камеру развернули (замер: сдвиг/разворот 0.02–0.22; толпа на demo1 0.42–0.71, человек 0.88).
 Состояние должно держаться hold_s подряд -> одно событие на эпизод; снова — после clear_s нормы.
+hold_any: true — отсчёт hold_s общий для всех видов: когда камеру ломают, вид меняется каждую секунду
+(закрыли рукой -> засветили -> сдвинули), и по отдельности ни один не держится hold_s (THEFT_YT.md).
 Если камеру развернули и так оставили, через relearn_s новый вид становится эталоном.
 Известное ограничение: выключенный свет похож на «закрыли» (тёмный однородный кадр).
 Событие: incident camera_tampering, participants пустой, extra: tamper_type.
@@ -76,6 +78,7 @@ class CameraTamperingRule(Rule):
         self.min_ref_sharp = float(p.get("min_ref_sharp", 30.0))
         self.moved_corr = float(p.get("moved_corr", 0.3))
         self.adapt = float(p.get("adapt", 0.02))
+        self.hold_any = bool(p.get("hold_any", False))
         self.reset()
 
     def reset(self) -> None:
@@ -86,6 +89,7 @@ class CameraTamperingRule(Rule):
         self.ref: Measure | None = None
         self._cand: str | None = None
         self._cand_since: datetime | None = None
+        self._bad_since: datetime | None = None
         self._alerted: str | None = None
         self._normal_since: datetime | None = None
         self.state = "learning"                     # для отрисовки/отладки
@@ -123,7 +127,7 @@ class CameraTamperingRule(Rule):
 
         kind, strength = self.classify(m)
         if kind is None:
-            self._cand, self._cand_since = None, None
+            self._cand, self._cand_since, self._bad_since = None, None, None
             self._normal_since = self._normal_since or now
             if self._alerted and (now - self._normal_since).total_seconds() >= self.clear_s:
                 self._alerted = None
@@ -133,15 +137,20 @@ class CameraTamperingRule(Rule):
             return []
 
         self._normal_since = None
+        self._bad_since = self._bad_since or now
         if kind != self._cand:
             self._cand, self._cand_since = kind, now
         held = (now - self._cand_since).total_seconds()
         self.state = kind
         if kind == "moved" and self._alerted == "moved" and held >= self.relearn_s:
             self._set_ref(gray)                                       # камеру так и оставили — новый вид = эталон
-            self._alerted, self._cand = None, None
+            self._alerted, self._cand, self._bad_since = None, None, None
             return []
-        if held >= self.hold_s and self._alerted != kind:
+        if self.hold_any:
+            fire = self._alerted is None and (now - self._bad_since).total_seconds() >= self.hold_s
+        else:
+            fire = held >= self.hold_s and self._alerted != kind
+        if fire:
             self._alerted = kind
             return [Detection(incident_type=self.incident_type, event_type="detection", camera_id=self.camera_id,
                               occurred_at=now, confidence=round(float(np.clip(strength, 0.0, 1.0)), 3),

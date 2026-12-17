@@ -1,0 +1,44 @@
+{
+ "created": "2026-12-16 14:05",
+ "rules": {
+  "object_taken": {
+   "confirm_s": 2,
+   "same_look": 0.35,
+   "known_s": 5
+  }
+ },
+ "detector": "weights/yolo26s.pt",
+ "meva_dev": {
+  "events": 4,
+  "hours": 2.67,
+  "per_hour": 1.5,
+  "list": {
+   "mevafight-2018-03-07.10-50-00.bus.g331": [
+    [
+     "object_taken",
+     "detection",
+     63.25,
+     0.345
+    ],
+    [
+     "object_taken",
+     "detection",
+     67.75,
+     0.321
+    ],
+    [
+     "object_taken",
+     "detection",
+     200.125,
+     0.595
+    ],
+    [
+     "object_taken",
+     "detection",
+     283.25,
+     0.154
+    ]
+   ]
+  }
+ }
+}

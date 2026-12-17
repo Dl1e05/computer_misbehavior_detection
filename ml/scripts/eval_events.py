@@ -57,7 +57,7 @@ def rule_params(task: str, camera: str | None, overrides: list[str]) -> dict:
     return params
 
 
-def run_videos(rows, rules: dict, args, app) -> tuple[dict, dict, dict]:
+def run_videos(rows, rules: dict, args, app, zones: dict | None = None) -> tuple[dict, dict, dict]:
     """rules {имя: параметры} -> события {video_id: [(incident, event_type, t, conf)]}, длительность, статус."""
     events: dict[str, list] = defaultdict(list)
     first_ts, last_t = {}, {}
@@ -67,7 +67,7 @@ def run_videos(rows, rules: dict, args, app) -> tuple[dict, dict, dict]:
         cams = [{"id": r.video_id, "source": r.file, "process_fps": args.fps, "realtime": False,
                  "crop": [float(x) for x in r.crop.split(",")] if r.crop else None,
                  "hold_last_s": args.hold_s, "rules": rules} for r in chunk]
-        node = Pipeline(app, cams, {}, ROOT, fast=True, faces=False, mqtt=False, shared=shared)
+        node = Pipeline(app, cams, zones or {}, ROOT, fast=True, faces=False, mqtt=False, shared=shared)
         shared = shared or node
         status = node.status.snapshot()
         if not any(node.rules.values()):                     # правило выключено (нет весов огня)

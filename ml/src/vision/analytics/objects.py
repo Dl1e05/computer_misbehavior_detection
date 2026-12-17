@@ -18,6 +18,9 @@
   кражи (решение BE). Если предмет просто исчез рядом с чужим, ждём confirm_s: снова появился на
   месте (его заслоняли) — отбой; нет, а человек ушёл — object_taken;
 - пропавший неподвижный предмет помним ghost_s: появился снова примерно там же — продолжает историю.
+- ВЕЩЬ ИЗ СЦЕНЫ (known_s > 0, по умолчанию выключено): предмет, простоявший на месте known_s, защищён, даже если
+  не видели, как его принесли (ноутбук на столе, THEFT_YT.md). Владелец — кто пробыл рядом known_owner_s подряд (вор
+  у стола стоит секунды), иначе — само место. На чёрно-белой (ночной) картинке по одежде никого не узнаём. Против морганий детектора: место вещи сравниваем с картинкой до пропажи — не изменилось, значит вещь там.
 Ограничения: мелкие предметы YOLO26n находит плохо; владелец определяется по треку — при плотной
 толпе и долгих перекрытиях возможны ошибки (поэтому — сигнал на проверку).
 """
@@ -71,6 +74,28 @@ def appearance(image, bbox) -> np.ndarray | None:
     return cv2.normalize(hist, hist).flatten()
 
 
+def _patch(image, bbox) -> np.ndarray | None:
+    """Место предмета: серый кусок 32×32 без средней яркости (чтобы не мешал свет)."""
+    if image is None:
+        return None
+    h, w = image.shape[:2]
+    x1, y1, x2, y2 = (int(max(0, bbox[0])), int(max(0, bbox[1])), int(min(w, bbox[2])), int(min(h, bbox[3])))
+    if x2 - x1 < 4 or y2 - y1 < 4:
+        return None
+    gray = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+    p = cv2.GaussianBlur(cv2.resize(gray, (32, 32), interpolation=cv2.INTER_AREA), (3, 3), 0).astype(np.float32)
+    return p - p.mean()
+
+
+def _similar(a: np.ndarray, b: np.ndarray) -> float:
+    d = float(np.sqrt((a * a).sum() * (b * b).sum()))
+    return float((a * b).sum() / d) if d > 1e-6 else 0.0
+
+
+def _overlap(a, b) -> bool:
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
 @dataclass
 class _Obj:
     obj_id: int
@@ -92,6 +117,10 @@ class _Obj:
     alerted_taken: bool = False
     vanish_suspect: tuple | None = None                   # (person_id, с какого момента)
     last_near: dict = field(default_factory=dict)         # person_id -> когда последний раз рядом
+    known: bool = False                                   # простоял known_s — вещь из сцены
+    home: tuple | None = None                             # где стояла вещь из сцены
+    patch: np.ndarray | None = None                       # как выглядело её место
+    seen_people: dict = field(default_factory=dict)       # person_id -> последний трек (мог уже уйти из кадра)
 
 
 class ObjectWatcher:
@@ -108,6 +137,9 @@ class ObjectWatcher:
         self.confirm_s = float(p.get("confirm_s", 2.0))
         self.ghost_s = float(p.get("ghost_s", 30.0))
         self.same_look = float(p.get("same_look", 0.35))     # расстояние Бхаттачарьи: меньше — тот же человек
+        self.known_s = float(p.get("known_s", 0.0))          # 0 — только принесённые при нас
+        self.known_owner_s = float(p.get("known_owner_s", 20.0))
+        self.same_place = float(p.get("same_place", 0.7))    # место выглядит так же — вещь не унесли
         self.objs: dict[int, _Obj] = {}
         self.ghosts: list[_Obj] = []
         self._next_virtual = 1_000_000
@@ -127,17 +159,24 @@ class ObjectWatcher:
                 out.append(t)
         return out
 
+    def _look(self, image, bbox) -> np.ndarray | None:
+        if self.known_s > 0 and image is not None:             # ночная камера: цвета нет, все «похожи»
+            small = cv2.resize(image, (64, 36), interpolation=cv2.INTER_AREA)
+            if float(cv2.cvtColor(small, cv2.COLOR_BGR2HSV)[..., 1].mean()) < 20:
+                return None
+        return appearance(image, bbox)
+
     def _same_person(self, o: _Obj, t, image) -> bool:
         if o.owner is not None and t.track_id == o.owner:
             return True
         if o.owner_look is None or image is None:
             return False
-        look = appearance(image, t.bbox)
+        look = self._look(image, t.bbox)
         return look is not None and cv2.compareHist(o.owner_look, look, cv2.HISTCMP_BHATTACHARYYA) < self.same_look
 
     def _set_owner(self, o: _Obj, t, image) -> None:
         o.owner = t.track_id
-        look = appearance(image, t.bbox)
+        look = self._look(image, t.bbox)
         if look is not None:
             o.owner_look = look
 
@@ -186,7 +225,9 @@ class ObjectWatcher:
 
     def _step(self, o: _Obj, ctx: RuleContext, persons, by_id) -> list[Detection]:
         now = ctx.ts
-        o.vanish_suspect = None
+        at_home = o.home is not None and _iou(o.bbox, o.home) >= 0.3
+        if not o.known or at_home:
+            o.vanish_suspect = None
         c, size = _center(o.bbox), _size(o.bbox)
         o.hist.append((now, c[0], c[1], size))
         while o.hist and (now - o.hist[0][0]).total_seconds() > self.static_s:
@@ -202,12 +243,15 @@ class ObjectWatcher:
         for t in near:
             o.near_since.setdefault(t.track_id, now)
             o.last_near[t.track_id] = now
+            o.seen_people[t.track_id] = t
         owner_near = o.owner is not None and o.owner in near_ids
         if owner_near:
             o.owner_near_at = now
         out: list[Detection] = []
 
-        if moving:
+        if o.known and o.home is not None and not at_home:     # вещь из сцены уехала с места — решаем отдельно
+            return self._known_gone(o, ctx, persons, near, owner_near)
+        if moving and not o.known:
             carrier = min(near, key=lambda t: _rect_dist(c, t.bbox), default=None)
             if (o.placed and o.brought and o.owner is not None and carrier is not None and not o.alerted_taken
                     and not owner_near and not self._same_person(o, carrier, ctx.image)):
@@ -226,14 +270,19 @@ class ObjectWatcher:
         o.static_since = o.static_since or now
         if not o.placed:
             o.placed, o.alerted_taken = True, False
-            if near:                                           # кто рядом при постановке — владелец
+            if near and (o.brought or self.known_s <= 0):      # кто рядом при постановке — владелец
                 self._set_owner(o, min(near, key=lambda t: _rect_dist(c, t.bbox)), ctx.image)
             if o.owner is not None and o.owner in near_ids:
                 o.owner_near_at = now
+        if self.known_s > 0 and (now - o.static_since).total_seconds() >= self.known_s:
+            o.known = True
+        if o.known and not any(_overlap(o.bbox, t.bbox) for t in persons):
+            o.home, o.patch = tuple(o.bbox), _patch(ctx.image, o.bbox)
         attended = owner_near
         if not attended:                                       # кто-то давно рядом — присматривает
+            need = self.attend_s if o.brought or self.known_s <= 0 else self.known_owner_s
             for t in near:
-                if (now - o.near_since[t.track_id]).total_seconds() >= self.attend_s \
+                if (now - o.near_since[t.track_id]).total_seconds() >= need \
                         or self._same_person(o, t, ctx.image):
                     self._set_owner(o, t, ctx.image)
                     attended = True
@@ -254,6 +303,8 @@ class ObjectWatcher:
         now = ctx.ts
         gone = (now - o.last_seen).total_seconds()
         out: list[Detection] = []
+        if o.known:
+            return self._known_gone(o, ctx, persons, self._near(o, persons), False)
         if o.placed and o.brought and o.owner is not None and not o.alerted_taken:
             recent = [pid for pid, ts in o.last_near.items() if (o.last_seen - ts).total_seconds() <= 1.0]
             owner_recent = o.owner is not None and o.owner in recent
@@ -274,3 +325,38 @@ class ObjectWatcher:
             if o.placed and not o.alerted_taken:
                 self.ghosts.append(o)
         return out
+
+    # ---------- вещи из сцены (known_s > 0) ----------
+
+    def _known_gone(self, o: _Obj, ctx: RuleContext, persons, near, owner_near: bool) -> list[Detection]:
+        """Вещь из сцены сдвинулась или пропала. Ждём, пока её место откроется, и сверяем картинку."""
+        now = ctx.ts
+        for t in near:
+            o.last_near[t.track_id] = now
+            o.seen_people[t.track_id] = t
+        if o.vanish_suspect is None:
+            o.vanish_suspect = (None, now)
+        since = o.vanish_suspect[1]
+        if (now - since).total_seconds() < self.confirm_s:
+            return []
+        waited = (now - since).total_seconds() > self.ghost_s
+        blocked = o.home is None or any(_overlap(o.home, t.bbox) for t in persons)
+        if blocked and not waited:
+            return []                                          # место заслонено — ещё не знаем
+        self.objs.pop(o.obj_id, None)
+        place = None if blocked else _patch(ctx.image, o.home)
+        if place is None or o.patch is None or o.alerted_taken:
+            return []
+        if _similar(place, o.patch) >= self.same_place:        # вещь на месте, детектор её потерял
+            o.known, o.vanish_suspect = False, None
+            self.ghosts.append(o)
+            return []
+        # кто был рядом около пропажи; владелец среди них — значит, забрал сам (или при нём)
+        recent = [pid for pid, ts in o.last_near.items() if (since - ts).total_seconds() <= 1.0]
+        people = [o.seen_people[p] for p in recent if p in o.seen_people]
+        if not people or any(self._same_person(o, t, ctx.image) for t in people):
+            return []
+        c = _center(o.home)
+        t = min(people, key=lambda p: _rect_dist(c, p.bbox))
+        o.alerted_taken, o.bbox = True, o.home
+        return [self._detection(TAKEN, o, ctx, [t], min(o.conf, t.conf), {})]

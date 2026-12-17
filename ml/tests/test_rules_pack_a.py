@@ -260,3 +260,13 @@ def test_tampering_reference_not_learned_on_black_start():
     rule = RULES["camera_tampering"]("cam", {"learn_s": 1})
     frames = [np.zeros_like(base)] * (2 * FPS) + [base] * (8 * FPS)
     assert tamper_run(rule, frames) == []
+
+
+def test_tampering_hold_any_counts_changing_kinds_together():
+    base = scene()
+    cov, glare = np.full_like(base, 20), np.full_like(base, 255)
+    frames = ([cov] * FPS + [glare] * FPS) * 3                              # камеру ломают: вид меняется каждую секунду
+    for hold_any, n in ((False, 0), (True, 1)):
+        rule = RULES["camera_tampering"]("cam", {"hold_s": 3, "hold_any": hold_any})
+        tamper_run(rule, [base] * (6 * FPS))
+        assert len(tamper_run(rule, frames, t0=T0 + timedelta(seconds=6))) == n

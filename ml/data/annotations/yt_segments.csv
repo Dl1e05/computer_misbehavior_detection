@@ -1,0 +1,72 @@
+clip_id,video_id,incident,type,place,object,cam_start_s,cam_end_s,act_start_s,act_end_s,quality,split,note
+yt-KxD59je5E84,KxD59je5E84,yt-KxD59je5E84,theft,library,laptop,14,46,14,35,B,test,"уверенность низкая; мужчина у кабинки берёт ноутбук; плашки, повтор"
+yt-fgL3ilVGkpU,fgL3ilVGkpU,yt-fgL3ilVGkpU,theft,library,laptop,0,52,36,47.5,C,dev,уверенность низкая; забрал чёрную вещь со стола; снято с экрана
+yt-pWI7KOaO3lI,pWI7KOaO3lI,yt-pWI7KOaO3lI,theft,office,laptop,38,112,50.5,83,B,dev,"уверенность высокая; забирает ноутбуки с двух столов, ИК-камера"
+yt-VxrJ2HesnDk,VxrJ2HesnDk,yt-VxrJ2HesnDk,theft,office,laptop,3,81,40,57,A,dev,уверенность высокая; закрыл ноутбук газетой и забрал; хозяин за столом
+yt-Nybes7BT_U8,Nybes7BT_U8,yt-Nybes7BT_U8,theft,conference,laptop,21,55,34,50.4,A,test,"уверенность высокая; берёт ноутбук с дальнего стола, уходит в дверь"
+yt-nb-fW7F9D-M,nb-fW7F9D-M,yt-nb-fW7F9D-M,theft,cafe,laptop,10,180,97,109,A,dev,"уверенность средняя; сел за спиной, вынул ноутбук из сумки на стуле"
+yt-CFd30j23kww,CFd30j23kww,yt-CFd30j23kww,theft,cafe,laptop,29.5,44,41,44,B,test,"уверенность низкая; зум в новостях, кусок обрывается во время кражи"
+yt-W-KpXHUQkks,W-KpXHUQkks,yt-W-KpXHUQkks,theft,cafe,laptop,0,25,7.5,11.9,C,dev,уверенность средняя; выхватил со стола и убежал; мелко
+yt-i6CDeYmRIh4,i6CDeYmRIh4,yt-i6CDeYmRIh4,theft,cafe,laptop,14,112,83.5,105,A,test,уверенность высокая; ноутбук со стойки в рюкзак
+yt-1wmE5t06pgk,1wmE5t06pgk,yt-1wmE5t06pgk,theft,cafe,laptop,0,20,12.9,19.8,B,test,"уверенность высокая; ночь, снимает ноутбук кассы"
+yt-z1d3V4gZOIc,z1d3V4gZOIc,yt-z1d3V4gZOIc,theft,library,laptop,0,24,10,13.5,A,test,уверенность средняя; ноутбук со стойки библиотеки; ускоренная запись
+yt-tuSEzRCxxfg,tuSEzRCxxfg,yt-tuSEzRCxxfg,theft,cafe,phone,0,53,41,52,C,test,уверенность низкая; телефон со стола; снято с экрана
+yt-aivZEYmjjG4,aivZEYmjjG4,yt-aivZEYmjjG4,theft,reception,phone,0,66,22.9,62.9,B,test,уверенность средняя; закрыл телефон бумагой и забрал; камера сверху
+yt-m5Iz8Oro1gM,m5Iz8Oro1gM,yt-m5Iz8Oro1gM,theft,office,phone,15,79,70.5,77,A,dev,уверенность средняя; телефон с дальнего стола
+yt-qxtLW2o8f3U,qxtLW2o8f3U,yt-qxtLW2o8f3U,theft,office,unknown,0,66,42,55.5,A,test,"уверенность средняя; обыскал два стола; что взял, не видно"
+yt-XFyIIysGVuU,XFyIIysGVuU,yt-XFyIIysGVuU,theft,office,phone,14,113,65,113,A,dev,уверенность средняя; телефон под газетой на стойке
+yt-4Q7IO0Md3hQ,4Q7IO0Md3hQ,yt-4Q7IO0Md3hQ,theft,cafe,bag,0,24,12.4,18,A,test,уверенность высокая; сумка с пола у стула; хозяйка рядом
+yt-FzQJoRqOnoM,FzQJoRqOnoM,yt-FzQJoRqOnoM,theft,cafe,bag,0,46,23,39,A,dev,"уверенность низкая; сумка со стула, терраса; мелко"
+yt-JUsKImV-0FI,JUsKImV-0FI,yt-JUsKImV-0FI,theft,church,bag,62,108,66,96,B,dev,"уверенность средняя; сумка со скамьи, повторы"
+yt-oZKjFlF-0pE,oZKjFlF-0pE,yt-oZKjFlF-0pE,theft,office,wallet,0,88,33.5,75,A,test,уверенность средняя; кошелёк из сумки под столом
+yt-aNE-dhF0i_c,aNE-dhF0i_c,yt-aNE-dhF0i_c,theft,reception,bag,38,96,43,61,B,dev,"уверенность низкая; сумка у стойки, толпа"
+yt-P1UnFmvpH-U,P1UnFmvpH-U,yt-P1UnFmvpH-U,theft,cafe,laptop,42.5,63,57,63,B,dev,"уверенность средняя; сумка с ноутбуком от стула, подсветка кругом в новостях"
+yt-pHFZVS32Dp8,pHFZVS32Dp8,yt-pHFZVS32Dp8,vandalism,stairs,camera,0,39,23,34,B,test,"уверенность высокая; бьёт молотком по камере; монтаж, логотип"
+yt-Kc-dK_aq3BU,Kc-dK_aq3BU,yt-Kc-dK_aq3BU,vandalism,stairs,camera,0,20.5,4.3,10.7,A,test,"уверенность высокая; в маске бьёт камеру палкой, камера свёрнута"
+yt-7Ek5LeIujwo,7Ek5LeIujwo,yt-7Ek5LeIujwo,vandalism,elevator,camera,0,32,25.5,31.5,C,dev,уверенность высокая; срывает камеру в лифте; снято с экрана
+yt-RUuMtSEw8ZQ,RUuMtSEw8ZQ,yt-RUuMtSEw8ZQ,vandalism,elevator,camera,0,31.5,14.5,20.5,A,dev,уверенность высокая; сломал камеру в лифте
+yt-R3HJ8lD41mM,R3HJ8lD41mM,yt-R3HJ8lD41mM,vandalism,stairs,camera,0,17.5,10.3,17,A,dev,уверенность высокая; в маске разбил камеру
+yt-sF2_6o9YI64,sF2_6o9YI64,yt-sF2_6o9YI64,vandalism,elevator,camera,0,22.5,14.5,22,B,dev,уверенность высокая; сбивает камеру молотком
+yt-CSb9nE5vPtc,CSb9nE5vPtc,yt-CSb9nE5vPtc,vandalism,hall,camera,0,48,12.5,18,A,dev,уверенность высокая; закрасил или закрыл камеру
+yt-qgJFN5Xiro8,qgJFN5Xiro8,yt-qgJFN5Xiro8,vandalism,elevator,camera,0,23.4,17.5,23.3,A,test,уверенность высокая; разбивают камеру в лифте
+yt-rDKv94CRoN8,rDKv94CRoN8,yt-rDKv94CRoN8,vandalism,elevator,camera,41.2,51.4,43.7,51,B,test,уверенность высокая; разрисовала объектив помадой; до действия 2.5 с
+yt-gF4M3zu-AV8,gF4M3zu-AV8,yt-gF4M3zu-AV8,vandalism,elevator,wall,0,31.5,18.5,31.5,A,dev,"уверенность высокая; рисуют краской на стене, в конце закрашивают камеру"
+yt-_UpmcKrZVuw,_UpmcKrZVuw,yt-_UpmcKrZVuw,vandalism,elevator,camera,0,41,37,40.5,A,test,уверенность высокая; заклеила камеру; до этого закрывала рукой на 24 с
+yt-6wZd7ftnB48,6wZd7ftnB48,yt-6wZd7ftnB48,vandalism,elevator,camera,0,32,10.5,13,A,test,"уверенность высокая; удар шлемом, камера сдвинута и так осталась"
+yt-5exXodbcb7Y,5exXodbcb7Y,yt-5exXodbcb7Y,vandalism,elevator,elevator,0,41,16,30,A,test,уверенность низкая; ломает что-то над дверью лифта
+yt--GELuSdlPfk,-GELuSdlPfk,yt--GELuSdlPfk,vandalism,hall,mailbox,25,34,26,32,B,dev,уверенность высокая; ломает почтовые ящики
+yt-bl7Iz3vfhkI,bl7Iz3vfhkI,yt-bl7Iz3vfhkI,vandalism,elevator,panel,20.5,82,20.5,82,C,dev,уверенность средняя; портит панель у лифта; спокойного начала нет
+yt-B9FUNGylixg,B9FUNGylixg,yt-B9FUNGylixg,vandalism,elevator,wall,0,38,1,15,B,test,уверенность средняя; пишет на двери лифта; надписи поверх видео
+yt-zZRr91DBzRs,zZRr91DBzRs,yt-zZRr91DBzRs,vandalism,corridor,door,2,26,8,21,A,dev,уверенность высокая; ломает дверь
+yt-AcCkQJ6qnRk,AcCkQJ6qnRk,yt-zZRr91DBzRs,vandalism,corridor,door,2,15,5.5,7,A,dev,уверенность средняя; дверь выбита и падает; та же камера
+yt-WGrSZmz49kA,WGrSZmz49kA,yt-WGrSZmz49kA,vandalism,hall,railing,1,18,6,12,A,test,уверенность средняя; группа ломает перила или ящики
+yt-WhhIkHnEQaU,WhhIkHnEQaU,yt-WhhIkHnEQaU,vandalism,hall,door,0,39,3,24,A,dev,уверенность средняя; снимают дверь
+yt-2fnBR7o3Hcc,2fnBR7o3Hcc,yt-2fnBR7o3Hcc,vandalism,hall,door,26,186,36,186,A,test,уверенность высокая; выбивает дверь; запись ускорена
+yt-VT-yo2COaqk,VT-yo2COaqk,yt-VT-yo2COaqk,vandalism,corridor,glass,0,68,36,52,A,test,уверенность средняя; бьют стекло двери в конце коридора; мелко
+yt-LhHfpmDO2yQ,LhHfpmDO2yQ,yt-LhHfpmDO2yQ,vandalism,corridor,object,0,138,6,138,A,dev,уверенность низкая; портит вещи у двери; съёмка через глазок
+yt-o_ZRyP0kk7M,o_ZRyP0kk7M,yt-o_ZRyP0kk7M,vandalism,corridor,wall,57.2,84,57.2,79,B,test,уверенность средняя; портят стену в пустом здании; монтаж
+yt-yzYyua6LBUw,yzYyua6LBUw,yt-yzYyua6LBUw,theft,cafe,wallet,0,38,21,31.5,B,dev,уверенность средняя; садится к столу и забирает кошелёк; обводка поверх видео
+yt-qSQr7N7CQZk,qSQr7N7CQZk,yt-qSQr7N7CQZk,theft,cafe,phone,0,87,78,84,A,test,уверенность средняя; телефон со стойки
+yt-q9rxl3_-Cec,q9rxl3_-Cec,yt-q9rxl3_-Cec,theft,office,bag,0,24,9,24,B,dev,"уверенность средняя; обыскивают кабинет и забирают вещи; что именно, не видно"
+yt-Cr8g1EqH8jE,Cr8g1EqH8jE,yt-Cr8g1EqH8jE,theft,counter,wallet,0,24,11.3,20,A,dev,"уверенность средняя; кошелёк с прилавка, до кражи виден"
+yt-y4yZlUdoUYM,y4yZlUdoUYM,yt-y4yZlUdoUYM,theft,reception,phone,0,47,43.5,47,B,test,уверенность средняя; телефон со стойки аптеки; обводка
+yt-pokRR5NOu5E,pokRR5NOu5E,yt-pokRR5NOu5E,theft,cafe,backpack,14,51,33,50,B,dev,уверенность высокая; рюкзак с пола под курткой; запись с пропусками времени
+yt-YBs97VEXTTI,YBs97VEXTTI,yt-YBs97VEXTTI,theft,cafe,backpack,0,50,34,50,B,dev,"уверенность средняя; рюкзак у стены в очереди; толпа, надписи"
+yt-SCTJcjxQS0Y,SCTJcjxQS0Y,yt-SCTJcjxQS0Y,theft,cafe,bag,16,23,17,22,B,test,уверенность средняя; сумка с соседнего стула; кусок короткий
+yt-5K-Nh8B2lZM,5K-Nh8B2lZM,yt-5K-Nh8B2lZM,theft,cafe,bag,0,15,5,15,B,test,уверенность средняя; сумка в пустом кафе; плашка
+yt-JO7vzMa73Rc,JO7vzMa73Rc,yt-JO7vzMa73Rc,theft,office,phone,0,51,4,34,B,dev,уверенность высокая; телефоны со столов пустого офиса
+yt-HvUuZpWnxjY,HvUuZpWnxjY,yt-HvUuZpWnxjY,theft,office,phone,0,58,17,26,A,test,уверенность высокая; телефон со стола кабинета
+yt-bOHOabCNszo,bOHOabCNszo,yt-bOHOabCNszo,theft,reception,phone,17.6,39.5,28,36.5,B,dev,уверенность высокая; телефон со стойки клиники
+yt-6w0hdQnxKhc,6w0hdQnxKhc,yt-6w0hdQnxKhc,theft,office,phone,16,36,25,34,C,test,уверенность средняя; телефон из-за стойки; снято с экрана
+yt-mBHiJPYGfzM,mBHiJPYGfzM,yt-mBHiJPYGfzM,theft,office,phone,0,15,2,12.5,A,test,уверенность низкая; телефон со стола под бумагами
+yt-pIABDohLlCw,pIABDohLlCw,yt-pIABDohLlCw,theft,cafe,backpack,10,34,20,30,B,test,уверенность средняя; рюкзак у стула; обводка
+yt-Y8itLg1ERqU,Y8itLg1ERqU,yt-Y8itLg1ERqU,theft,cafe,backpack,15.5,30,24.5,30,B,dev,уверенность высокая; рюкзак с пола у стула; обводка
+yt-tP9FRGqNIs0,tP9FRGqNIs0,yt-tP9FRGqNIs0,vandalism,stairs,camera,0,34.5,14.5,31,B,dev,"уверенность высокая; отрывает камеру, потом нет сигнала"
+yt-rRfnCVnPuLw,rRfnCVnPuLw,yt-rRfnCVnPuLw,vandalism,stairs,camera,0,165,131,136.5,A,test,"уверенность высокая; разбивает камеру, потом нет сигнала; до этого стоит у неё"
+yt-R2CA4VP8ihI,R2CA4VP8ihI,yt-R2CA4VP8ihI,vandalism,hall,elevator,0,45,0,37,B,dev,уверенность средняя; выламывают части лифта; спокойного начала нет
+yt-XV6dawrpWik,XV6dawrpWik,yt-XV6dawrpWik,vandalism,stairs,wall,0,28,1,13.5,A,test,уверенность средняя; царапает покрашенную стену
+yt-abQbhpOYJR8,abQbhpOYJR8,yt-abQbhpOYJR8,vandalism,elevator,elevator,0,100,8,62,A,dev,уверенность средняя; бьёт стены лифта и замахивается на камеру
+yt-M5DiSTFTx5c,M5DiSTFTx5c,yt-M5DiSTFTx5c,vandalism,elevator,wall,4,28,6,26,C,test,уверенность средняя; пишет на стене лифта; снято с экрана
+yt-73nH5T7WRl0,73nH5T7WRl0,yt-M5DiSTFTx5c,vandalism,elevator,wall,2.5,27,3.5,27,C,test,"уверенность средняя; рисует в лифте; снято с экрана, вид обрезан"
+yt-Q2wfSFyL0GA,Q2wfSFyL0GA,yt-Q2wfSFyL0GA,vandalism,elevator,elevator,0,58.5,17,55,A,test,уверенность средняя; отрывают панель в лифте
+yt-uPLIlzu72CQ,uPLIlzu72CQ,yt-uPLIlzu72CQ,vandalism,hall,object,4,26.5,15.5,23,B,dev,уверенность высокая; скидывают цветы на пол

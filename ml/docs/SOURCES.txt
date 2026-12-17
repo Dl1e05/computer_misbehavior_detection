@@ -1,0 +1,503 @@
+ИСТОЧНИКИ ДАННЫХ — ML-модуль видеоаналитики
+============================================
+
+Здесь все видео, картинки и разметка, которые использует проект: откуда взяты, чьи, на каких условиях.
+Всё — только для исследования (диплом). Сами видео, кадры и обученные на них веса не публикуем.
+
+Часть 2 (YouTube) пишет скрипт: python scripts/fetch_youtube.py sources
+Часть 1 правим руками. Даты — когда скачано или проверено, если записано.
+
+
+ЧАСТЬ 1. ДАТАСЕТЫ
+=================
+
+ДРАКИ
+
+1. RWF-2000
+   Авторы: M. Cheng, K. Cai, M. Li. RWF-2000: An Open Large Scale Video Database for Violence Detection. ICPR 2020.
+   DOI 10.1109/ICPR48806.2021.9412502
+   Где: https://zenodo.org/records/15687512 ; https://github.com/mchengny/RWF2000-Video-Database-for-Violence-Detection
+   Условия: на Zenodo CC BY 4.0; условия авторов — только исследования, без распространения и изменений. Скачано 21.11.2026.
+
+2. Surveillance Camera Fight (SCF)
+   Авторы: S. Akti и др., 2019.
+   Где: https://github.com/seymanurakti/fight-detection-surv-dataset
+   Условия: MIT; клипы изначально с YouTube.
+
+3. UBI-Fights
+   Авторы: B. Degardin, H. Proença (SOCIA Lab, Univ. Beira Interior), IJCB 2020.
+   Где: https://socia-lab.di.ubi.pt/EventDetection (использована копия с Kaggle)
+   Условия: только исследования. Время драк разметили сами.
+
+4. Bus Violence
+   Авторы: L. Ciampi и др., Sensors 2022.
+   Где: https://zenodo.org/records/7044203
+   Условия: CC BY 4.0 на Zenodo, в описании — некоммерческое использование.
+
+5. AIRTLab
+   Авторы: M. Bianculli и др., Data in Brief 2020.
+   Где: https://github.com/airtlab/A-Dataset-for-Automatic-Violence-Detection-in-Videos
+   Условия: свободно для исследований и обучения.
+
+ОБЫЧНАЯ ЖИЗНЬ НА КАМЕРАХ (ложные тревоги), 5 КРАЖ
+
+6. MEVA
+   Авторы: Kitware / IARPA DIVA.
+   Где: https://mevadata.org ; s3://mevadata-public-01/drops-123-r13
+   Условия: CC BY 4.0.
+
+КРАЖИ И ВАНДАЛИЗМ
+
+7. UCF-Crime (исследование R1; видео удалены с диска 15.12.2026)
+   Авторы: W. Sultani, C. Chen, M. Shah. Real-world Anomaly Detection in Surveillance Videos. CVPR 2018.
+   Где: https://www.crcv.ucf.edu/research/real-world-anomaly-detection-in-surveillance-videos/
+   Условия: лицензии на странице нет — только исследование.
+
+8. Ролики с YouTube — см. часть 2.
+
+ПАДЕНИЯ
+
+9. UR Fall Detection Dataset
+   Авторы: B. Kwolek, M. Kepski. Computer Methods and Programs in Biomedicine, 2014.
+   Где: https://fenix.ur.edu.pl/~mkepski/ds/uf.html
+   Условия: CC BY-NC-SA 4.0. Скачано 21.11.2026.
+
+10. Le2i Fall Dataset
+    Авторы: I. Charfi, J. Mitéran, J. Dubois, M. Atri, R. Tourki. Journal of Electronic Imaging, 22(4), 2013.
+    Где: dat@UBFC (FallDataset.zip), LE2I UMR6306, Дижон
+    Условия: CC BY-NC-SA 3.0.
+
+11. CAUCAFall
+    Где: Mendeley Data, 7w7fccy7ky, версия 5 — https://data.mendeley.com/datasets/7w7fccy7ky/5
+    Условия: CC BY 4.0.
+
+12. GMDCSA24
+    Авторы: E. Alam, A. Sufian, P. Dutta, M. Leo, I. A. Hameed. Data in Brief, 2024.
+    Где: https://doi.org/10.5281/zenodo.12921216
+    Условия: MIT.
+
+13. OmniFall (только разметка времени)
+    Где: https://huggingface.co/datasets/simplexsigil2/omnifall
+    Условия: CC BY-NC-SA 4.0.
+
+ОГОНЬ И ДЫМ
+
+14. D-Fire
+    Авторы: P. de Venâncio и др. Neural Computing and Applications, 2022.
+    Где: https://github.com/gaiasd/DFireDataset
+    Условия: файл LICENSE в репозитории. Проверено 24.11.2026.
+
+15. FASDD_CV
+    Авторы: Wang и др., 2024. DOI 10.57760/sciencedb.j00104.00103
+    Где: копия https://huggingface.co/datasets/seawsurf/fire_smoke_dataset_fasdd_cv
+    Условия: CC BY 4.0 (новые версии — CC BY-SA 4.0).
+
+16. FIRESENSE
+    Авторы: CERTH, Bilkent.
+    Где: https://zenodo.org/records/836749
+    Условия: CC BY 4.0.
+
+17. Home Fire Dataset
+    Авторы: Peng, Kim. YOLO-HF, IEEE Access 2025.
+    Где: https://github.com/PengBo0/Home-fire-dataset
+    Условия: CC BY-NC 4.0.
+
+18. IFireSmoke
+    Где: https://huggingface.co/datasets/shahriar-5/IFireSmoke ;
+    копия https://huggingface.co/datasets/Stevebirth/fire-ulm-indoor-fs-grouped
+    Условия: CC BY 4.0.
+
+19. Flame (Candle, Lighter, Match)
+    Автор: Sreemanta Barman.
+    Где: https://www.kaggle.com/datasets/sreemantabarman/flame-dataset-candlelightermatch-stick-flames
+    Условия: CC BY-NC-SA 4.0.
+
+20. FURG Fire Dataset
+    Где: https://github.com/steffensbola/furg-fire-dataset
+    Условия: CC0 1.0.
+
+21. KMU Fire & Smoke
+    Авторы: KMU CVPR Lab.
+    Где: ссылка при скачивании не записана — НАЙТИ перед сдачей диплома.
+    Условия: только академические исследования.
+
+ЛИЦА
+
+22. LFW — Labeled Faces in the Wild (funneled)
+    Авторы: University of Massachusetts Amherst.
+    Где: http://vis-www.cs.umass.edu/lfw/ (скачано через sklearn)
+    Условия: для исследований. Скачано 24.11.2026.
+
+ГОТОВЫЕ МОДЕЛИ
+
+23. YOLO26 (n, s, m, n-pose) — Ultralytics, AGPL-3.0: https://docs.ultralytics.com/models/yolo26/
+24. InsightFace buffalo_l — код MIT, веса только для некоммерческих исследований: https://pypi.org/project/insightface/
+25. r2plus1d_18 и Swin3D-T (Kinetics-400) — torchvision: https://docs.pytorch.org/vision/main/models.html
+
+
+ЧАСТЬ 2. РОЛИКИ С YOUTUBE
+=========================
+
+Права — у авторов каналов. Берём короткие куски записей с камер наблюдения только для исследования: видео и
+кадры не публикуем, лица не распознаём. Ролики, которые посмотрели и не взяли, —
+data/annotations/yt_rejected.csv; их на диске нет.
+
+КРАЖИ (38)
+
+1. Laptop Theft Shocker in Ahmedabad Library | Staff Employee Caught on CCTV | TV9Gujarati
+   Канал: TV9 Gujarati. Опубликовано: 13.02.2026.
+   https://www.youtube.com/watch?v=KxD59je5E84
+   Взят кусок 14-46 с. Лицензия: стандартная лицензия YouTube.
+
+2. library mein chor in camera #trend #youtube #youtubeshorts #laptop #theif #bharat #delhi #upsc
+   Канал: Parshant Sharma . Опубликовано: 14.09.2023.
+   https://www.youtube.com/watch?v=fgL3ilVGkpU
+   Взят кусок 0-52 с. Лицензия: Creative Commons Attribution license (reuse allowed).
+
+3. Laptop Theft
+   Канал: 10PointZero Limited. Опубликовано: 22.07.2019.
+   https://www.youtube.com/watch?v=pWI7KOaO3lI
+   Взят кусок 38-112 с. Лицензия: стандартная лицензия YouTube.
+
+4. Same person | thief stealing laptop from office | #laptop theft
+   Канал: SKYS Info. Опубликовано: 17.06.2023.
+   https://www.youtube.com/watch?v=VxrJ2HesnDk
+   Взят кусок 3-81 с. Лицензия: стандартная лицензия YouTube.
+
+5. IDENTIFIED! Nairobi Man caught on camera in Westlands Hotel stealing laptops from workshop attendees
+   Канал: Sauti TV. Опубликовано: 18.01.2024.
+   https://www.youtube.com/watch?v=Nybes7BT_U8
+   Взят кусок 21-55 с. Лицензия: стандартная лицензия YouTube.
+
+6. CCTV Caught stealing laptop from bag @ Oyster Boy Metro Walk (Camera 4)
+   Канал: Laurence Patrick Co. Опубликовано: 18.01.2011.
+   https://www.youtube.com/watch?v=nb-fW7F9D-M
+   Взят кусок 10-180 с. Лицензия: стандартная лицензия YouTube.
+
+7. WATCH: Montreal university student's laptop stolen at a restaurant | CAUGHT ON CAM
+   Канал: CTV News. Опубликовано: 08.03.2023.
+   https://www.youtube.com/watch?v=CFd30j23kww
+   Взят кусок 30-44 с. Лицензия: стандартная лицензия YouTube.
+
+8. Thief steal a laptop in seconds
+   Канал: NowaGruppen. Опубликовано: 05.10.2013.
+   https://www.youtube.com/watch?v=W-KpXHUQkks
+   Взят кусок 0-25 с. Лицензия: стандартная лицензия YouTube.
+
+9. Laptop Thief.wmv
+   Канал: MsevenP. Опубликовано: 12.03.2010.
+   https://www.youtube.com/watch?v=i6CDeYmRIh4
+   Взят кусок 14-112 с. Лицензия: стандартная лицензия YouTube.
+
+10. Kemah coffee shop theft surveillance video
+   Канал: KPRC 2 Click2Houston. Опубликовано: 05.04.2018.
+   https://www.youtube.com/watch?v=1wmE5t06pgk
+   Взят кусок 0-20 с. Лицензия: стандартная лицензия YouTube.
+
+11. Laptop Thief
+   Канал: Midlands State University - I.T.S Department. Опубликовано: 06.01.2023.
+   https://www.youtube.com/watch?v=z1d3V4gZOIc
+   Взят кусок 0-24 с. Лицензия: стандартная лицензия YouTube.
+
+12. FULL FOOTAGE CCTV 7:04am: Thief steals my iPhone 5 at Tropicana Cafe
+   Канал: Chris Murphy. Опубликовано: 08.02.2013.
+   https://www.youtube.com/watch?v=tuSEzRCxxfg
+   Взят кусок 0-53 с. Лицензия: стандартная лицензия YouTube.
+
+13. CCTV shows moment thief steals hotel concierge's mobile phone
+   Канал: Daily Mail World. Опубликовано: 17.03.2019.
+   https://www.youtube.com/watch?v=aivZEYmjjG4
+   Взят кусок 0-66 с. Лицензия: стандартная лицензия YouTube.
+
+14. Live Theft Mobile at Baripada |Challu Chor | Caught on CC TV Camera
+   Канал: SRM Creatives. Опубликовано: 11.08.2017.
+   https://www.youtube.com/watch?v=m5Iz8Oro1gM
+   Взят кусок 15-79 с. Лицензия: стандартная лицензия YouTube.
+
+15. CCTV footage of a recent walk in theft at our offices.
+   Канал: handmadeza. Опубликовано: 07.05.2010.
+   https://www.youtube.com/watch?v=qxtLW2o8f3U
+   Взят кусок 0-66 с. Лицензия: стандартная лицензия YouTube.
+
+16. Mobile phone theft caught on security cam (CCTV) in Thrissur
+   Канал: Jinoy Johnson. Опубликовано: 22.11.2012.
+   https://www.youtube.com/watch?v=XFyIIysGVuU
+   Взят кусок 14-113 с. Лицензия: стандартная лицензия YouTube.
+
+17. Comedian's bag stolen from under her seat by brazen thieves in London restaurant
+   Канал: The Independent. Опубликовано: 31.12.2025.
+   https://www.youtube.com/watch?v=4Q7IO0Md3hQ
+   Взят кусок 0-24 с. Лицензия: стандартная лицензия YouTube.
+
+18. Look how easy it is to steal a bag
+   Канал: TimesLIVE. Опубликовано: 20.06.2018.
+   https://www.youtube.com/watch?v=FzQJoRqOnoM
+   Взят кусок 0-46 с. Лицензия: стандартная лицензия YouTube.
+
+19. Lady Stolen Purse In Mumbai Church, Recorded In CCTV Footage | ABN Telugu
+   Канал: ABN Telugu . Опубликовано: 21.07.2021.
+   https://www.youtube.com/watch?v=JUsKImV-0FI
+   Взят кусок 62-108 с. Лицензия: стандартная лицензия YouTube.
+
+20. Women steal wallet from office
+   Канал: KPRC 2 Click2Houston. Опубликовано: 05.04.2018.
+   https://www.youtube.com/watch?v=oZKjFlF-0pE
+   Взят кусок 0-88 с. Лицензия: стандартная лицензия YouTube.
+
+21. Video of theft from Hotel ibis Styles Lyon Confluence foyer
+   Канал: Wayne M. Опубликовано: 09.08.2016.
+   https://www.youtube.com/watch?v=aNE-dhF0i_c
+   Взят кусок 38-96 с. Лицензия: стандартная лицензия YouTube.
+
+22. Distraction theft on camera: Laptop bag swiped at busy restaurant
+   Канал: CTV News. Опубликовано: 08.01.2019.
+   https://www.youtube.com/watch?v=P1UnFmvpH-U
+   Взят кусок 42-63 с. Лицензия: стандартная лицензия YouTube.
+
+23. УМВД 40 Кража кошелька в кафе
+   Канал: УМВД России по Калужской области. Опубликовано: 02.10.2018.
+   https://www.youtube.com/watch?v=yzYyua6LBUw
+   Взят кусок 0-38 с. Лицензия: стандартная лицензия YouTube.
+
+24. Украл телефон (Новосибирск)
+   Канал: Camera TV. Опубликовано: 19.08.2014.
+   https://www.youtube.com/watch?v=qSQr7N7CQZk
+   Взят кусок 0-87 с. Лицензия: стандартная лицензия YouTube.
+
+25. Women Caught Stealing From Pastor During Church
+   Канал: ABC News. Опубликовано: 26.10.2016.
+   https://www.youtube.com/watch?v=q9rxl3_-Cec
+   Взят кусок 0-24 с. Лицензия: стандартная лицензия YouTube.
+
+26. Wallet theft in Mississauga
+   Канал: The Mississauga News. Опубликовано: 25.09.2019.
+   https://www.youtube.com/watch?v=Cr8g1EqH8jE
+   Взят кусок 0-24 с. Лицензия: стандартная лицензия YouTube.
+
+27. Присвоил забытый в аптеке телефон: момент кражи попал на камеру
+   Канал: Gagauzmd. Опубликовано: 14.10.2022.
+   https://www.youtube.com/watch?v=y4yZlUdoUYM
+   Взят кусок 0-47 с. Лицензия: стандартная лицензия YouTube.
+
+28. Delincuentes robaron mochila de comensal sin que se dé cuenta
+   Канал: RPP Noticias. Опубликовано: 01.12.2014.
+   https://www.youtube.com/watch?v=pokRR5NOu5E
+   Взят кусок 14-51 с. Лицензия: стандартная лицензия YouTube.
+
+29. De no creer: así roba este ladrón en los restaurantes
+   Канал: América TV. Опубликовано: 11.04.2018.
+   https://www.youtube.com/watch?v=YBs97VEXTTI
+   Взят кусок 0-50 с. Лицензия: стандартная лицензия YouTube.
+
+30. Video: captan a ladrón de bolsa en restaurante; usó su abrigo para esconder el botín
+   Канал: UnoTV. Опубликовано: 27.07.2022.
+   https://www.youtube.com/watch?v=SCTJcjxQS0Y
+   Взят кусок 16-23 с. Лицензия: стандартная лицензия YouTube.
+
+31. La Libertad: Restaurante queda vacío y un sujeto entra para robar morral
+   Канал: Cosmos Televisión. Опубликовано: 01.05.2024.
+   https://www.youtube.com/watch?v=5K-Nh8B2lZM
+   Взят кусок 0-15 с. Лицензия: стандартная лицензия YouTube.
+
+32. Ingresa a oficina y hurta celulares
+   Канал: Denunciascm. Опубликовано: 02.11.2016.
+   https://www.youtube.com/watch?v=JO7vzMa73Rc
+   Взят кусок 0-51 с. Лицензия: стандартная лицензия YouTube.
+
+33. Panchito nos roba un celular de la oficina.
+   Канал: Marco Alba. Опубликовано: 12.06.2015.
+   https://www.youtube.com/watch?v=HvUuZpWnxjY
+   Взят кусок 0-58 с. Лицензия: стандартная лицензия YouTube.
+
+34. Câmera registra furto de celular em clínica médica de Varginha
+   Канал: REDEMAISHD. Опубликовано: 05.09.2017.
+   https://www.youtube.com/watch?v=bOHOabCNszo
+   Взят кусок 18-40 с. Лицензия: стандартная лицензия YouTube.
+
+35. Robó un celular en una oficina pública y quedó grabado en video
+   Канал: Panorama Play. Опубликовано: 07.03.2016.
+   https://www.youtube.com/watch?v=6w0hdQnxKhc
+   Взят кусок 16-36 с. Лицензия: стандартная лицензия YouTube.
+
+36. ROBO DE CELULAR OFICINA
+   Канал: Maria Bravo. Опубликовано: 05.08.2009.
+   https://www.youtube.com/watch?v=mBHiJPYGfzM
+   Взят кусок 0-15 с. Лицензия: стандартная лицензия YouTube.
+
+37. Robo en un segundo: le sacaron la mochila en un restaurante de Bariloche:
+   Канал: Telenueve. Опубликовано: 29.05.2023.
+   https://www.youtube.com/watch?v=pIABDohLlCw
+   Взят кусок 10-34 с. Лицензия: стандартная лицензия YouTube.
+
+38. Robo en restaurantes de Puerto Madero: le sacaron la mochila en el medio del local
+   Канал: Telenueve. Опубликовано: 29.05.2023.
+   https://www.youtube.com/watch?v=Y8itLg1ERqU
+   Взят кусок 16-30 с. Лицензия: стандартная лицензия YouTube.
+
+
+ВАНДАЛИЗМ (33)
+
+39. Уфимский «олдбой» пытался молотком разбить антивандальную камеру
+   Канал: Телеканал UTV. Опубликовано: 31.01.2022.
+   https://www.youtube.com/watch?v=pHFZVS32Dp8
+   Взят кусок 0-39 с. Лицензия: стандартная лицензия YouTube.
+
+40. "НЕИЗВЕСТНЫЙ" в маске ломает камеру видеонаблюдения (Часть 1).
+   Канал: Uncle Smoogle. Опубликовано: 20.12.2025.
+   https://www.youtube.com/watch?v=Kc-dK_aq3BU
+   Взят кусок 0-20 с. Лицензия: стандартная лицензия YouTube.
+
+41. тот же мчс-ник портит лифт и отрывает камеру видео наблюдения
+   Канал: Radist Morze. Опубликовано: 10.12.2017.
+   https://www.youtube.com/watch?v=7Ek5LeIujwo
+   Взят кусок 0-32 с. Лицензия: стандартная лицензия YouTube.
+
+42. Сломал камеру в лифте
+   Канал: О Вологде. Опубликовано: 27.05.2018.
+   https://www.youtube.com/watch?v=RUuMtSEw8ZQ
+   Взят кусок 0-32 с. Лицензия: стандартная лицензия YouTube.
+
+43. Мужчина в маске разбил камеру в подъезде
+   Канал: Город55 Омск. Опубликовано: 16.09.2022.
+   https://www.youtube.com/watch?v=R3HJ8lD41mM
+   Взят кусок 0-18 с. Лицензия: Creative Commons Attribution license (reuse allowed).
+
+44. Парень намеренно сломал камеру в лифте в мкр Покровский
+   Канал: ДЕЛА Красноярск. Опубликовано: 12.03.2021.
+   https://www.youtube.com/watch?v=sF2_6o9YI64
+   Взят кусок 0-22 с. Лицензия: стандартная лицензия YouTube.
+
+45. Злой дух "управляшка" ломает камеру и гадит в подъезде
+   Канал: EktbTV. Опубликовано: 17.06.2016.
+   https://www.youtube.com/watch?v=CSb9nE5vPtc
+   Взят кусок 0-48 с. Лицензия: стандартная лицензия YouTube.
+
+46. Разбил камеру в лифте на Потребкооперации
+   Канал: Первый городской канал в Кирове. Опубликовано: 19.10.2023.
+   https://www.youtube.com/watch?v=qgJFN5Xiro8
+   Взят кусок 0-23 с. Лицензия: стандартная лицензия YouTube.
+
+47. Вандализм в Бердске: незваный гость разрисовал лифт и попал на видео
+   Канал: Медиа Холдинг ТВК. Опубликовано: 18.01.2022.
+   https://www.youtube.com/watch?v=rDKv94CRoN8
+   Взят кусок 41-51 с. Лицензия: стандартная лицензия YouTube.
+
+48. Вандалы в Оренбурге расписали лифт краской
+   Канал: Новости Оренбурга (orenday.ru). Опубликовано: 29.02.2020.
+   https://www.youtube.com/watch?v=gF4M3zu-AV8
+   Взят кусок 0-32 с. Лицензия: стандартная лицензия YouTube.
+
+49. Гости портят камеру в лифте.
+   Канал: Гражданский контроль Киров. Опубликовано: 15.07.2018.
+   https://www.youtube.com/watch?v=_UpmcKrZVuw
+   Взят кусок 0-41 с. Лицензия: стандартная лицензия YouTube.
+
+50. CCTV Gets Smashed Inside PPR Lift 😭
+   Канал: PropSpot Malaysia. Опубликовано: 28.09.2026.
+   https://www.youtube.com/watch?v=6wZd7ftnB48
+   Взят кусок 0-32 с. Лицензия: стандартная лицензия YouTube.
+
+51. Лифтовой вандал ломает лифт
+   Канал: takruset14. Опубликовано: 30.04.2014.
+   https://www.youtube.com/watch?v=5exXodbcb7Y
+   Взят кусок 0-41 с. Лицензия: стандартная лицензия YouTube.
+
+52. Ленивый вандал крушит имущество под камерами собственного дома
+   Канал: Кстати Новости Нижнего Новгорода. Опубликовано: 06.06.2017.
+   https://www.youtube.com/watch?v=-GELuSdlPfk
+   Взят кусок 25-34 с. Лицензия: стандартная лицензия YouTube.
+
+53. Вандал из лифта принес извинения
+   Канал: Сургут 24. Опубликовано: 05.12.2022.
+   https://www.youtube.com/watch?v=bl7Iz3vfhkI
+   Взят кусок 20-82 с. Лицензия: стандартная лицензия YouTube.
+
+54. Вандал в лифте попал на камеру видеонаблюдения
+   Канал: Юрий Лобяк. Опубликовано: 17.11.2020.
+   https://www.youtube.com/watch?v=B9FUNGylixg
+   Взят кусок 0-38 с. Лицензия: стандартная лицензия YouTube.
+
+55. Видеонаблюдение в подъезде. Дверь Часть 3
+   Канал: Camera TV. Опубликовано: 23.12.2018.
+   https://www.youtube.com/watch?v=zZRr91DBzRs
+   Взят кусок 2-26 с. Лицензия: Creative Commons Attribution license (reuse allowed).
+
+56. Камера в подъезде.  Дверь Часть 1
+   Канал: Camera TV. Опубликовано: 18.04.2018.
+   https://www.youtube.com/watch?v=AcCkQJ6qnRk
+   Взят кусок 2-15 с. Лицензия: Creative Commons Attribution license (reuse allowed).
+
+57. Ломает ящики в подъезде
+   Канал: Go31 | Новости Белгорода. Опубликовано: 14.03.2023.
+   https://www.youtube.com/watch?v=WGrSZmz49kA
+   Взят кусок 1-18 с. Лицензия: стандартная лицензия YouTube.
+
+58. Пример вандализма в подъезде
+   Канал: Торговый Дом СВА. Опубликовано: 08.05.2014.
+   https://www.youtube.com/watch?v=WhhIkHnEQaU
+   Взят кусок 0-39 с. Лицензия: стандартная лицензия YouTube.
+
+59. Мужчина три часа выбивал дверь подъезда, пока не заметил кнопку домофона
+   Канал: ipvision.by. Опубликовано: 24.11.2017.
+   https://www.youtube.com/watch?v=2fnBR7o3Hcc
+   Взят кусок 26-186 с. Лицензия: стандартная лицензия YouTube.
+
+60. Юные вандалы громят стёкла в подъезде многоэтажки в Воронеже
+   Канал: МОЁ! Online | Все новости Воронежа. Опубликовано: 26.03.2019.
+   https://www.youtube.com/watch?v=VT-yo2COaqk
+   Взят кусок 0-68 с. Лицензия: стандартная лицензия YouTube.
+
+61. Pasir Ris Vandal - Video 3
+   Канал: NightmareOnStreet51. Опубликовано: 19.08.2010.
+   https://www.youtube.com/watch?v=LhHfpmDO2yQ
+   Взят кусок 0-138 с. Лицензия: стандартная лицензия YouTube.
+
+62. Vandals caught in the act
+   Канал: hannibalcourierpost. Опубликовано: 15.11.2008.
+   https://www.youtube.com/watch?v=o_ZRyP0kk7M
+   Взят кусок 57-84 с. Лицензия: стандартная лицензия YouTube.
+
+63. Очередной акт вандализма в подъезде.
+   Канал: Garry Potter. Опубликовано: 28.12.2018.
+   https://www.youtube.com/watch?v=tP9FRGqNIs0
+   Взят кусок 0-34 с. Лицензия: стандартная лицензия YouTube.
+
+64. Сосед разбивает камеру видеонаблюдения молотком
+   Канал: Territorija. Опубликовано: 30.04.2011.
+   https://www.youtube.com/watch?v=rRfnCVnPuLw
+   Взят кусок 0-165 с. Лицензия: стандартная лицензия YouTube.
+
+65. Подъездные вандалы
+   Канал: Gorod 3466. Опубликовано: 07.02.2017.
+   https://www.youtube.com/watch?v=R2CA4VP8ihI
+   Взят кусок 0-45 с. Лицензия: стандартная лицензия YouTube.
+
+66. Тётка царапает в подъезде свежепокрашенные стены
+   Канал: Grigorii Aleksanin. Опубликовано: 27.07.2012.
+   https://www.youtube.com/watch?v=XV6dawrpWik
+   Взят кусок 0-28 с. Лицензия: стандартная лицензия YouTube.
+
+67. Молодой парень в Уфе избил лифт и чуть не разбил камеру наблюдения
+   Канал: Актуальные новости. Опубликовано: 04.01.2021.
+   https://www.youtube.com/watch?v=abQbhpOYJR8
+   Взят кусок 0-100 с. Лицензия: стандартная лицензия YouTube.
+
+68. Вандал в грузовом лифте (10.02.2022)
+   Канал: Светлановское TV (ООО "Арктика") [12+]. Опубликовано: 10.02.2022.
+   https://www.youtube.com/watch?v=M5DiSTFTx5c
+   Взят кусок 4-28 с. Лицензия: стандартная лицензия YouTube.
+
+69. Вандал-художник в лифте Первого корпуса.
+   Канал: Светлановское TV (ООО "Арктика") [12+]. Опубликовано: 22.01.2022.
+   https://www.youtube.com/watch?v=73nH5T7WRl0
+   Взят кусок 2-27 с. Лицензия: стандартная лицензия YouTube.
+
+70. Вандалы подростки громят лифт
+   Канал: Reporter K (Репортеръ). Опубликовано: 23.03.2021.
+   https://www.youtube.com/watch?v=Q2wfSFyL0GA
+   Взят кусок 0-58 с. Лицензия: стандартная лицензия YouTube.
+
+71. Устроили погром в подъезде
+   Канал: 161RU Ростов-на-Дону. Опубликовано: 19.12.2016.
+   https://www.youtube.com/watch?v=uPLIlzu72CQ
+   Взят кусок 4-26 с. Лицензия: стандартная лицензия YouTube.

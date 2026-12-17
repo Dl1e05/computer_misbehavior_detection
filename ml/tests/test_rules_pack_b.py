@@ -191,3 +191,86 @@ def test_only_configured_object_classes(cls, ok):
                           objects=[Track(1, bag, 0.7, cls)], object_names=NAMES)
         out += rule.update(ctx)
     assert bool(out) == ok
+
+
+# ---------- вещь из сцены (known_s): ноутбук уже лежал на столе, когда камера включилась ----------
+
+class Desk:
+    """Ноутбук лежит с первого кадра; draw — есть ли он на картинке, det — видит ли его детектор."""
+
+    def __init__(self, **params):
+        self.rule = RULES["object_taken"]("cam", {"confirm_s": 2, "known_s": 5, "attend_s": 5, **params})
+        self.i, self.events = 0, []
+
+    def step(self, persons=(), draw=True, det=True, seconds=1.0):
+        for _ in range(round(seconds * FPS)):
+            img = np.full((H, W, 3), 128, np.uint8)
+            if draw:
+                x1, y1, x2, y2 = BAG_AT
+                img[y1:y2, x1:x2] = 30
+                img[y1 + 5:y1 + 30, x1 + 5:x2 - 5] = 220        # экран — рисунок, по которому узнаём место
+            for _, (x1, y1, x2, y2), color in persons:
+                img[int(y1):int(y2), int(x1):int(x2)] = color
+            ctx = RuleContext("cam", T0 + timedelta(seconds=self.i / FPS), W, H,
+                              [Track(pid, b, 0.9, 0) for pid, b, _ in persons], image=img,
+                              objects=[Track(1, BAG_AT, 0.7, 63)] if det else [], object_names=NAMES)
+            self.events += self.rule.update(ctx)
+            self.i += 1
+        return self
+
+
+def test_known_item_taken_from_desk():
+    d = Desk().step(seconds=8)
+    d.step([person(500, BLUE, 2)], draw=False, det=False, seconds=1)          # подошёл, закрыл собой и взял
+    d.step([person(800, BLUE, 2)], draw=False, det=False, seconds=1)
+    d.step([], draw=False, det=False, seconds=3)                              # уже ушёл из кадра
+    assert [e.incident_type for e in d.events] == ["object_taken"]
+    assert d.events[0].participants[0].track_id == 2
+    assert parse("event", event_from_detection(d.events[0], "run", "m").to_bytes()).details.object_class == "laptop"
+
+
+def test_known_item_needs_known_s():
+    d = Desk(known_s=0).step(seconds=8)                                       # режим выключен — как раньше
+    d.step([person(500, BLUE, 2)], draw=False, det=False, seconds=1).step([], draw=False, det=False, seconds=4)
+    assert d.events == []
+
+
+def test_known_item_detector_blink_is_not_theft():
+    d = Desk().step(seconds=8)
+    d.step([person(620, BLUE, 2)], det=False, seconds=6)                      # человек рядом, детектор потерял вещь
+    d.step([], det=False, seconds=4)
+    assert d.events == []
+
+
+def test_known_item_occluded_then_visible_again():
+    d = Desk().step(seconds=8)
+    d.step([person(500, BLUE, 2)], det=False, seconds=6).step([], seconds=5)
+    assert d.events == []
+
+
+def test_known_item_taken_by_its_owner():
+    d = Desk().step([person(560, RED, 1)], seconds=25)                        # сидел за ноутбуком — он и хозяин
+    d.step([person(500, RED, 1)], draw=False, det=False, seconds=1)
+    d.step([person(800, RED, 1)], draw=False, det=False, seconds=1).step([], draw=False, det=False, seconds=3)
+    assert d.events == []
+
+
+def test_known_item_gone_without_people():
+    d = Desk().step(seconds=8).step([], draw=False, det=False, seconds=6)     # никого рядом — не кража
+    assert d.events == []
+
+
+def test_known_item_thief_lingers_is_not_owner():
+    d = Desk().step(seconds=8)
+    d.step([person(560, BLUE, 2)], seconds=10)                                # топчется у стола 10 с — ещё не хозяин
+    d.step([person(500, BLUE, 2)], draw=False, det=False, seconds=1)
+    d.step([], draw=False, det=False, seconds=4)
+    assert [e.incident_type for e in d.events] == ["object_taken"]
+
+
+def test_known_item_grey_night_camera_owner_not_matched_by_clothes():
+    grey = (90, 90, 90)
+    d = Desk().step([person(560, grey, 1)], seconds=25).step(seconds=3)       # хозяин посидел и ушёл
+    d.step([person(500, grey, 2)], draw=False, det=False, seconds=1)          # другой, но на ч/б выглядит так же
+    d.step([], draw=False, det=False, seconds=4)
+    assert [e.participants[0].track_id for e in d.events] == [2]

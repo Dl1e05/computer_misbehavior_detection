@@ -1,0 +1,17 @@
+# Build context of images built from the repository root (gateway/).
+# An allow-list: only the frontend sources and the landing pages; the
+# backend builds from backend/ with its own .dockerignore.
+*
+!gateway/nginx/
+!frontend/
+!landing/
+
+frontend/node_modules
+frontend/dist
+frontend/.vite
+landing/*.md
+
+# Secrets never enter an image.
+**/.env
+**/.env.*
+**/*.local

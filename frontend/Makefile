@@ -7,7 +7,7 @@ help: ## Список команд
 install: ## Установить зависимости
 	npm install
 
-dev: ## Dev-сервер на http://localhost:5173
+dev: ## Dev-сервер на http://localhost:5173/app/
 	npm run dev
 
 build: ## Production-сборка в dist/

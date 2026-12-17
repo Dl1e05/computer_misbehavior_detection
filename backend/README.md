@@ -78,6 +78,25 @@ API часть проекта computermisbehaviordetection.
   - Удалённый клип: ссылка на просмотр — `409 CLIP_UNAVAILABLE` с `state: deleted`, повтор — `409 CLIP_NOT_RETRYABLE`; в архиве он виден с `clip_state: deleted`.
   - Удалить клипы раньше срока: уменьшить `RETENTION_CLIPS_DAYS` и перезапустить архив — при запуске он сразу удалит все клипы старше нового срока.
 
+## Docker-образ
+
+`Dockerfile` собирает один образ для всех процессов бэкенда; процесс выбирается командой:
+
+| Команда | Процесс |
+| --- | --- |
+| (по умолчанию) | API, uvicorn на порту 8000 |
+| `python -m app.workers.events` | обработчик событий ML (только один экземпляр) |
+| `python -m app.workers.timers` | таймеры и потерянные ML-узлы |
+| `python -m app.workers.archive` | архив клипов (только один экземпляр) |
+| `alembic upgrade head` | миграции (нужны `DB_MIGRATION_USER` и `DB_MIGRATION_PASSWORD`) |
+| `python -m app.dev.create_user --login ... --role ...` | пользователь (запускать с `-it`, пароль спрашивается) |
+
+```bash
+docker build -t crimetor-backend .
+```
+
+Настройки приходят только из переменных окружения: `.env`, тесты и файлы Mosquitto и PostgreSQL в образ не попадают (`.dockerignore`). Внутри контейнера `DB_HOST` и `MQTT_HOST` - имена сервисов Compose, а `DB_PORT` и `MQTT_PORT` - их внутренние порты (5432, 1883). API запускается с `--proxy-headers`: адрес посетителя (лимит ИИ-помощника) берется из `X-Forwarded-For` шлюза, если адрес шлюза есть в `FORWARDED_ALLOW_IPS` (по умолчанию доверяется только `127.0.0.1`). Процессы работают от пользователя без прав root и корректно завершаются по `docker stop`.
+
 ## Проверки
 
 ### Pre-commit (при каждом коммите)

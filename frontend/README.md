@@ -28,7 +28,7 @@
    ```bash
    npm run dev
    ```
-   Запросы `/api/*` проксируются на `http://localhost:8000`. Другой адрес backend задается переменной `VITE_API_PROXY_TARGET` (например, в `.env.local`, файл в `.gitignore`):
+   Приложение открывается на `http://localhost:5173/app/`: оно собрано под путь `/app/` (`base` в `vite.config.ts`, `basepath` роутера), потому что в общем проекте шлюз отдает лендинг на `/`, а приложение на `/app/`. Запросы `/api/*` проксируются на `http://localhost:8000`. Другой адрес backend задается переменной `VITE_API_PROXY_TARGET` (например, в `.env.local`, файл в `.gitignore`):
    ```
    VITE_API_PROXY_TARGET=http://localhost:8001
    ```
@@ -43,7 +43,7 @@
 docker compose --env-file backend/.env -f backend/compose.dev.yaml --profile ui up --build -d frontend mediamtx
 ```
 
-Frontend доступен только на `http://localhost:5173`; WHEP и WebRTC-порты MediaMTX опубликованы только на loopback. Контейнер использует Nginx и по умолчанию проксирует API к `http://host.docker.internal:8000`, а `/media/*` - к сервису `mediamtx` внутри Compose. Переопределите `API_UPSTREAM`, `MEDIA_UPSTREAM` или `FRONTEND_PORT` в окружении Compose для своей конфигурации. В Linux `host.docker.internal` добавляется через `host-gateway`. Backend на хосте должен принимать подключения с Docker gateway; если он слушает только `127.0.0.1`, задайте адрес интерфейса Docker bridge или запустите API в контейнере в общей сети. Ограничьте доступ к этому интерфейсу локальной сетью Docker и firewall. Не публикуйте anonymous dev-потоки в сети.
+Frontend доступен только на `http://localhost:5173/app/` (запрос `/` перенаправляется туда); WHEP и WebRTC-порты MediaMTX опубликованы только на loopback. Контейнер использует Nginx и по умолчанию проксирует API к `http://host.docker.internal:8000`, а `/media/*` - к сервису `mediamtx` внутри Compose. Переопределите `API_UPSTREAM`, `MEDIA_UPSTREAM` или `FRONTEND_PORT` в окружении Compose для своей конфигурации. В Linux `host.docker.internal` добавляется через `host-gateway`. Backend на хосте должен принимать подключения с Docker gateway; если он слушает только `127.0.0.1`, задайте адрес интерфейса Docker bridge или запустите API в контейнере в общей сети. Ограничьте доступ к этому интерфейсу локальной сетью Docker и firewall. Не публикуйте anonymous dev-потоки в сети.
 
 Чтобы оставить только сервисы backend, запустите `docker compose -f backend/compose.dev.yaml up -d` без профиля `ui`. Переменные для базы данных и MQTT берутся из `backend/.env`.
 

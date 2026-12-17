@@ -1,0 +1,164 @@
+# The whole project behind one address (without the ML service):
+#
+#   cp .env.example .env              # then fill in the secrets
+#   docker compose up -d --build
+#   docker compose run --rm -it api python -m app.dev.create_user --login admin --role ADMINISTRATOR
+#
+#   http://localhost:8080/            landing
+#   http://localhost:8080/app/        operator UI
+#   http://localhost:8080/api/v1/     backend API
+#
+# Only the gateway is published (and MediaMTX's WebRTC port, which the
+# browser reaches directly). Settings come from .env; the hosts and ports
+# inside this network are fixed here.
+
+name: crimetor
+
+# Settings every backend process gets. Empty optional values count as unset.
+x-backend-env: &backend-env
+  DB_HOST: database
+  DB_PORT: "5432"
+  DB_NAME: ${DB_NAME:?set DB_NAME in .env}
+  DB_USER: ${DB_USER:?set DB_USER in .env}
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+  MQTT_HOST: mqtt
+  MQTT_PORT: "1883"
+  MQTT_USERNAME: ${MQTT_USERNAME:?set MQTT_USERNAME in .env}
+  MQTT_PASSWORD: ${MQTT_PASSWORD:?set MQTT_PASSWORD in .env}
+  SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:?set SESSION_SIGNING_KEY in .env}
+  CLIP_LINK_SIGNING_KEY: ${CLIP_LINK_SIGNING_KEY:?set CLIP_LINK_SIGNING_KEY in .env}
+  ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:?set ML_SERVICE_TOKEN in .env}
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+  DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+  ASSISTANT_LOGIN: ${ASSISTANT_LOGIN:-}
+  ASSISTANT_PASSWORD: ${ASSISTANT_PASSWORD:-}
+
+x-backend: &backend
+  build: ./backend
+  image: crimetor-backend
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    mqtt:
+      condition: service_started
+
+services:
+  database:
+    image: pgvector/pgvector:pg17
+    environment:
+      # Schema owner (runs migrations). The app connects as DB_USER instead,
+      # which backend/postgres/init creates when the volume is first made.
+      POSTGRES_USER: ${DB_MIGRATION_USER:?set DB_MIGRATION_USER in .env}
+      POSTGRES_PASSWORD: ${DB_MIGRATION_PASSWORD:?set DB_MIGRATION_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
+      APP_DB_USER: ${DB_USER:?set DB_USER in .env}
+      APP_DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  # Writes the broker's config and password file (from .env) into a volume
+  # on every start, so a changed MQTT_PASSWORD needs no manual step.
+  mqtt-config:
+    image: eclipse-mosquitto:2
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:?set MQTT_USERNAME in .env}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?set MQTT_PASSWORD in .env}
+    volumes:
+      - ./backend/mosquitto/mosquitto.conf:/src/mosquitto.conf:ro
+      - mosquitto_config:/config
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        cp /src/mosquitto.conf /config/mosquitto.conf
+        rm -f /config/passwd
+        mosquitto_passwd -c -b /config/passwd "$$MQTT_USERNAME" "$$MQTT_PASSWORD"
+        chown -R 1883:1883 /config
+        chmod 0600 /config/passwd
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    volumes:
+      - mosquitto_config:/mosquitto/config:ro
+      - mosquitto_data:/mosquitto/data
+    depends_on:
+      mqtt-config:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Video: a test camera cam-01 (see frontend/dev/mediamtx.yml). The browser
+  # gets WebRTC media on 8189 directly; signalling goes through the gateway.
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.0-ffmpeg
+    volumes:
+      - ./frontend/dev/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "127.0.0.1:8189:8189/udp"
+      - "127.0.0.1:8189:8189/tcp"
+    restart: unless-stopped
+
+  # Brings the schema to the latest revision, then exits; the only process
+  # with the schema owner's password.
+  migrate:
+    build: ./backend
+    image: crimetor-backend
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *backend-env
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:?set DB_MIGRATION_USER in .env}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?set DB_MIGRATION_PASSWORD in .env}
+    healthcheck:
+      disable: true
+    depends_on:
+      database:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      # Not published: only the gateway reaches it, so its X-Forwarded-For
+      # (the visitor's address) is trusted from any address in here.
+      FORWARDED_ALLOW_IPS: "*"
+
+  events:
+    <<: *backend
+    command: ["python", "-m", "app.workers.events"]
+    environment: *backend-env
+    # The image's check asks the API port, which a worker does not open.
+    healthcheck:
+      disable: true
+
+  timers:
+    <<: *backend
+    command: ["python", "-m", "app.workers.timers"]
+    environment: *backend-env
+    healthcheck:
+      disable: true
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    image: crimetor-gateway
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      - api
+      - mediamtx
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  mosquitto_config:
+  mosquitto_data:

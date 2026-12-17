@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from vision.analytics.zones import Line, Zone, find
 from vision.rules.base import RULES, Detection, Participant, Rule, RuleContext, register
-from vision.rules import (crowd, fall, fight, fire, line, loitering, lying, objects,  # noqa: F401 (fire: fire + smoke)
+from vision.rules import (crowd, fall, fall_model, fight, fire, line, loitering, lying, objects,  # noqa: F401 (fire: fire + smoke)
                           running, scene_change, tampering, zone)                         # — регистрируют правила
 
 

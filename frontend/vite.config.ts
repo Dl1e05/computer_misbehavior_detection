@@ -21,6 +21,8 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    // The gateway serves the landing at / and this app under /app/
+    base: '/app/',
     plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), tailwindcss()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

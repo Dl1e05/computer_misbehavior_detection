@@ -11,7 +11,7 @@
   const GREETING = "Здравствуйте! Я помогу разобраться с сайтом: покажу демо, сравню тарифы и вживую покажу, как оплатить. Спросите что угодно.";
   const SUGGESTIONS = ["Покажи, как оплатить", "Какой тариф выбрать?", "Покажи сценарий пожара", "Работает ли система?"];
 
-  // Where each target lives. Must match TARGETS in assistant.py.
+  // Where each target lives. Must match TARGETS in backend/src/app/services/assistant.py.
   const TARGETS = {
     "page-demo": { page: "index.html", selector: "#story" },
     "page-pricing": { page: "pricing.html", selector: "#plans-title" },
@@ -157,11 +157,30 @@
     }));
   }
 
+  // Backend errors come as {"error": {"code", "details"}}; the texts for
+  // people are here, in Russian.
+  const PROVIDER_ERRORS = {
+    auth: "DeepSeek не принял ключ сервера. Сообщите администратору сайта.",
+    balance: "На балансе DeepSeek закончились средства.",
+    busy: "DeepSeek перегружен запросами. Попробуйте через минуту."
+  };
+  function errorText(data) {
+    const error = (data && data.error) || {};
+    if (error.code === "RATE_LIMITED") return "Слишком много вопросов подряд. Попробуйте через несколько минут.";
+    if (error.code === "ASSISTANT_NOT_CONFIGURED") return "Помощник пока не настроен на сервере.";
+    if (error.code === "VALIDATION_ERROR") return "Вопрос пустой или слишком длинный.";
+    if (error.code === "ASSISTANT_PROVIDER_ERROR") {
+      const reason = error.details && error.details.reason;
+      return PROVIDER_ERRORS[reason] || "DeepSeek не отвечает. Попробуйте позже.";
+    }
+    return "Помощник не ответил. Попробуйте еще раз.";
+  }
+
   async function ask(question) {
     question = question.trim();
     if (!question || busy) return;
     if (location.protocol === "file:") {
-      setStatus("Помощник работает только через сервер: запустите server.py в папке landing и откройте http://localhost:8000", "error");
+      setStatus("Помощник работает только через сервер: запустите проект (docker compose up) и откройте http://localhost:8080", "error");
       return;
     }
     busy = true;
@@ -171,13 +190,13 @@
     const node = renderMessage("user", question);
     setStatus("Помощник думает...", "info");
     try {
-      const response = await fetch("/api/assistant/chat", {
+      const response = await fetch("/api/v1/assistant/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history.slice(-12), page: currentPage })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Помощник не ответил. Попробуйте еще раз.");
+      if (!response.ok) throw new Error(errorText(data));
       const reply = String(data.reply || "").slice(0, 2000) || "Готово.";
       history.push({ role: "assistant", content: reply });
       history = history.slice(-40);
@@ -191,7 +210,7 @@
       node.remove();
       ui.input.value = question;
       ui.chips.hidden = history.length > 0;
-      setStatus(error instanceof TypeError ? "Сервер недоступен. Проверьте, что server.py запущен." : error.message, "error");
+      setStatus(error instanceof TypeError ? "Сервер недоступен. Попробуйте позже." : error.message, "error");
       busy = false;
     }
   }

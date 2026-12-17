@@ -15,7 +15,7 @@ ENV API_UPSTREAM=http://host.docker.internal:8000 \
     MEDIA_UPSTREAM=http://mediamtx:8889 \
     NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|MEDIA_UPSTREAM)$
 
-COPY --from=build /app/dist /usr/share/nginx/html
+COPY --from=build /app/dist /usr/share/nginx/html/app
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 
 EXPOSE 8080

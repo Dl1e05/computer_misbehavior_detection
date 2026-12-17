@@ -1,0 +1,673 @@
+{
+ "created": "2026-12-08 03:14",
+ "videos": 207,
+ "wall_s": 1071.8,
+ "config": {
+  "task": "fall",
+  "split": "test",
+  "fps": 8.0,
+  "hold_s": 5.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "fall": {
+    "fall_window_s": 1.5,
+    "drop_ratio": 0.3,
+    "torso_angle_deg": 60,
+    "aspect_ratio": 1.0,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "kpt_conf": 0.5,
+    "bbox_fallback": true,
+    "pose_memory_s": 2.0
+   }
+  },
+  "label": "all",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/yolo26n-det-1.0.0/bytetrack-1.0/yolo26n-pose-1.0.0/fall-rule-0.1.0"
+ },
+ "levels": {
+  "detection": {
+   "overall": {
+    "videos": 207,
+    "videos_positive": 80,
+    "intervals": 80,
+    "tp": 12,
+    "fn": 68,
+    "fp": 6,
+    "duplicates": 0,
+    "precision": 0.667,
+    "recall": 0.15,
+    "f1": 0.245,
+    "calm_hours": 4.672,
+    "fp_per_hour": 1.28,
+    "delay_p50_s": 5.036,
+    "delay_p95_s": 11.047,
+    "clips": {
+     "pos_pred": 12,
+     "pos_miss": 68,
+     "neg_pred": 3,
+     "neg_clean": 124
+    }
+   },
+   "by_tag": {
+    "adl": {
+     "videos": 79,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "calm_hours": 0.49,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 79
+     }
+    },
+    "adl_sit": {
+     "videos": 22,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "calm_hours": 0.175,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 22
+     }
+    },
+    "caucafall": {
+     "videos": 100,
+     "videos_positive": 50,
+     "intervals": 50,
+     "tp": 5,
+     "fn": 45,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.1,
+     "f1": 0.182,
+     "calm_hours": 0.237,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 6.15,
+     "delay_p95_s": 11.278,
+     "clips": {
+      "pos_pred": 5,
+      "pos_miss": 45,
+      "neg_pred": 0,
+      "neg_clean": 50
+     }
+    },
+    "cctv": {
+     "videos": 48,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 6,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 4.067,
+     "fp_per_hour": 1.48,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 3,
+      "neg_clean": 45
+     }
+    },
+    "corner_high": {
+     "videos": 159,
+     "videos_positive": 80,
+     "intervals": 80,
+     "tp": 12,
+     "fn": 68,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.15,
+     "f1": 0.261,
+     "calm_hours": 0.605,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 5.036,
+     "delay_p95_s": 11.047,
+     "clips": {
+      "pos_pred": 12,
+      "pos_miss": 68,
+      "neg_pred": 0,
+      "neg_clean": 79
+     }
+    },
+    "indoor": {
+     "videos": 48,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 6,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 4.067,
+     "fp_per_hour": 1.48,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 3,
+      "neg_clean": 45
+     }
+    },
+    "le2i": {
+     "videos": 59,
+     "videos_positive": 30,
+     "intervals": 30,
+     "tp": 7,
+     "fn": 23,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.233,
+     "f1": 0.378,
+     "calm_hours": 0.369,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 4.451,
+     "delay_p95_s": 5.096,
+     "clips": {
+      "pos_pred": 7,
+      "pos_miss": 23,
+      "neg_pred": 0,
+      "neg_clean": 29
+     }
+    },
+    "lecture_room": {
+     "videos": 27,
+     "videos_positive": 14,
+     "intervals": 14,
+     "tp": 3,
+     "fn": 11,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.214,
+     "f1": 0.353,
+     "calm_hours": 0.189,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 4.668,
+     "delay_p95_s": 5.133,
+     "clips": {
+      "pos_pred": 3,
+      "pos_miss": 11,
+      "neg_pred": 0,
+      "neg_clean": 13
+     }
+    },
+    "meva": {
+     "videos": 48,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 6,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 4.067,
+     "fp_per_hour": 1.48,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 3,
+      "neg_clean": 45
+     }
+    },
+    "night": {
+     "videos": 20,
+     "videos_positive": 10,
+     "intervals": 10,
+     "tp": 1,
+     "fn": 9,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.1,
+     "f1": 0.182,
+     "calm_hours": 0.049,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 5.75,
+     "delay_p95_s": 5.75,
+     "clips": {
+      "pos_pred": 1,
+      "pos_miss": 9,
+      "neg_pred": 0,
+      "neg_clean": 10
+     }
+    },
+    "office": {
+     "videos": 32,
+     "videos_positive": 16,
+     "intervals": 16,
+     "tp": 4,
+     "fn": 12,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.25,
+     "f1": 0.4,
+     "calm_hours": 0.18,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 4.11,
+     "delay_p95_s": 4.822,
+     "clips": {
+      "pos_pred": 4,
+      "pos_miss": 12,
+      "neg_pred": 0,
+      "neg_clean": 16
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "cauca-FallBackwardsS1",
+      "file": "data/raw/caucafall/fall/FallBackwardsS1.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallForwardS1",
+      "file": "data/raw/caucafall/fall/FallForwardS1.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallLeftS1",
+      "file": "data/raw/caucafall/fall/FallLeftS1.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallRightS1",
+      "file": "data/raw/caucafall/fall/FallRightS1.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallSittingS1",
+      "file": "data/raw/caucafall/fall/FallSittingS1.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallForwardS2",
+      "file": "data/raw/caucafall/fall/FallForwardS2.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallRightS2",
+      "file": "data/raw/caucafall/fall/FallRightS2.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallSittingS2",
+      "file": "data/raw/caucafall/fall/FallSittingS2.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallLeftS2",
+      "file": "data/raw/caucafall/fall/FallLeftS2.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallBackwardsS3",
+      "file": "data/raw/caucafall/fall/FallBackwardsS3.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallForwardS3",
+      "file": "data/raw/caucafall/fall/FallForwardS3.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallLeftS3",
+      "file": "data/raw/caucafall/fall/FallLeftS3.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallRightS3",
+      "file": "data/raw/caucafall/fall/FallRightS3.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallSittingS3",
+      "file": "data/raw/caucafall/fall/FallSittingS3.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallForwardS4",
+      "file": "data/raw/caucafall/fall/FallForwardS4.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallBackwardsS4",
+      "file": "data/raw/caucafall/fall/FallBackwardsS4.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallLeftS4",
+      "file": "data/raw/caucafall/fall/FallLeftS4.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallRightS4",
+      "file": "data/raw/caucafall/fall/FallRightS4.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallSittingS4",
+      "file": "data/raw/caucafall/fall/FallSittingS4.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallLeftS5",
+      "file": "data/raw/caucafall/fall/FallLeftS5.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallForwardS5",
+      "file": "data/raw/caucafall/fall/FallForwardS5.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallRightS5",
+      "file": "data/raw/caucafall/fall/FallRightS5.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallSittingS5",
+      "file": "data/raw/caucafall/fall/FallSittingS5.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallBackwardsS6",
+      "file": "data/raw/caucafall/fall/FallBackwardsS6.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallForwardS6",
+      "file": "data/raw/caucafall/fall/FallForwardS6.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallLeftS6",
+      "file": "data/raw/caucafall/fall/FallLeftS6.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallRightS6",
+      "file": "data/raw/caucafall/fall/FallRightS6.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallSittingS6",
+      "file": "data/raw/caucafall/fall/FallSittingS6.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallForwardS7",
+      "file": "data/raw/caucafall/fall/FallForwardS7.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallLeftS7",
+      "file": "data/raw/caucafall/fall/FallLeftS7.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallRightS7",
+      "file": "data/raw/caucafall/fall/FallRightS7.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallSittingS7",
+      "file": "data/raw/caucafall/fall/FallSittingS7.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallBackwardsS8",
+      "file": "data/raw/caucafall/fall/FallBackwardsS8.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallForwardS8",
+      "file": "data/raw/caucafall/fall/FallForwardS8.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallLeftS8",
+      "file": "data/raw/caucafall/fall/FallLeftS8.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallRightS8",
+      "file": "data/raw/caucafall/fall/FallRightS8.avi",
+      "tags": "caucafall;corner_high;night"
+     },
+     {
+      "video_id": "cauca-FallBackwardsS9",
+      "file": "data/raw/caucafall/fall/FallBackwardsS9.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallForwardS9",
+      "file": "data/raw/caucafall/fall/FallForwardS9.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallLeftS9",
+      "file": "data/raw/caucafall/fall/FallLeftS9.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallSittingS9",
+      "file": "data/raw/caucafall/fall/FallSittingS9.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallBackwardsS10",
+      "file": "data/raw/caucafall/fall/FallBackwardsS10.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallForwardS10",
+      "file": "data/raw/caucafall/fall/FallForwardS10.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallLeftS10",
+      "file": "data/raw/caucafall/fall/FallLeftS10.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallRightS10",
+      "file": "data/raw/caucafall/fall/FallRightS10.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "cauca-FallSittingS10",
+      "file": "data/raw/caucafall/fall/FallSittingS10.avi",
+      "tags": "caucafall;corner_high"
+     },
+     {
+      "video_id": "le2i-lecture_room-2",
+      "file": "data/raw/le2i/Lecture_room/video_2.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-lecture_room-11",
+      "file": "data/raw/le2i/Lecture_room/video_11.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-lecture_room-12",
+      "file": "data/raw/le2i/Lecture_room/video_12.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-office-15",
+      "file": "data/raw/le2i/Office/video_15.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-office-16",
+      "file": "data/raw/le2i/Office/video_16.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-office-14",
+      "file": "data/raw/le2i/Office/video_14.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-office-13",
+      "file": "data/raw/le2i/Office/video_13.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-lecture_room-6",
+      "file": "data/raw/le2i/Lecture_room/video_6.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-lecture_room-7",
+      "file": "data/raw/le2i/Lecture_room/video_7.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-lecture_room-10",
+      "file": "data/raw/le2i/Lecture_room/video_10.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-lecture_room-8",
+      "file": "data/raw/le2i/Lecture_room/video_8.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-lecture_room-9",
+      "file": "data/raw/le2i/Lecture_room/video_9.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-office-9",
+      "file": "data/raw/le2i/Office/video_9.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-office-8",
+      "file": "data/raw/le2i/Office/video_8.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-lecture_room-1",
+      "file": "data/raw/le2i/Lecture_room/video_1.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-office-3",
+      "file": "data/raw/le2i/Office/video_3.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-office-4",
+      "file": "data/raw/le2i/Office/video_4.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-office-1",
+      "file": "data/raw/le2i/Office/video_1.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-lecture_room-5",
+      "file": "data/raw/le2i/Lecture_room/video_5.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-lecture_room-4",
+      "file": "data/raw/le2i/Lecture_room/video_4.avi",
+      "tags": "le2i;corner_high;lecture_room"
+     },
+     {
+      "video_id": "le2i-office-10",
+      "file": "data/raw/le2i/Office/video_10.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-office-12",
+      "file": "data/raw/le2i/Office/video_12.avi",
+      "tags": "le2i;corner_high;office"
+     },
+     {
+      "video_id": "le2i-office-11",
+      "file": "data/raw/le2i/Office/video_11.avi",
+      "tags": "le2i;corner_high;office"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "mevafall-2018-03-07.09-35-01.school.g421",
+      "file": "data/raw/meva/fight_test/2018-03-07.09-35-01.school.G421.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       50.125
+      ]
+     },
+     {
+      "video_id": "mevafall-2018-03-07.10-25-01.school.g421",
+      "file": "data/raw/meva/fight_test/2018-03-07.10-25-01.school.G421.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       26.625,
+       124.25,
+       131.875
+      ]
+     },
+     {
+      "video_id": "mevafall-2018-03-15.15-15-00.school.g421",
+      "file": "data/raw/meva/fight_test/2018-03-15.15-15-00.school.G421.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       146.625,
+       229.5
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

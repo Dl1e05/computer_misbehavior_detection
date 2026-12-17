@@ -30,6 +30,17 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip setuptools wheel cython \
     && pip install -r /tmp/requirements.txt
 
+# Лица (onnxruntime) на CUDA. insightface тянет CPU-шный onnxruntime, а он
+# перетирает модуль onnxruntime-gpu: оставляем только GPU-версию (без NVIDIA
+# она сама работает на CPU). Ей нужен libcurand, которого PyTorch cu132 не
+# ставит; остальные библиотеки CUDA 13 — от PyTorch (LD_LIBRARY_PATH ниже).
+# Отдельный слой: большой слой выше остаётся в кэше.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip uninstall -y onnxruntime \
+    && pip install --force-reinstall --no-deps \
+       "$(grep -i '^onnxruntime-gpu==' /tmp/requirements.txt)" \
+    && pip install --no-deps nvidia-curand==10.4.5.76
+
 
 FROM python:3.13-slim-bookworm AS runtime
 
@@ -53,6 +64,7 @@ COPY scripts/run_node.py ./scripts/run_node.py
 # (том ml_cache, чтобы не качать заново); туда же настройки Ultralytics.
 # RTSP по TCP: по UDP кадры теряются между контейнерами и на Wi-Fi.
 ENV PATH="/opt/venv/bin:$PATH" \
+    LD_LIBRARY_PATH=/opt/venv/lib/python3.13/site-packages/nvidia/cu13/lib:/opt/venv/lib/python3.13/site-packages/nvidia/cudnn/lib \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     HOME=/cache \

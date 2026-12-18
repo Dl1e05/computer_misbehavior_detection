@@ -1,6 +1,7 @@
 """Rate limits (SRS §14.8): the bucket, then login, identification and
 refused clip links through the app."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
@@ -358,6 +359,37 @@ async def test_refused_clip_links_are_limited_per_address(
     assert (await client_from("203.0.113.8").get(url)).status_code == 401
 
 
+async def test_refusals_sent_at_once_are_limited_too(
+    app: FastAPI, client_from: Client, live_sessions: Sessions
+) -> None:
+    # Many bad links at once must not all reach the audit before the
+    # first refusal is counted.
+    app.state.rate_limits = limits(refusals=2)
+    stranger = client_from("203.0.113.7")
+    url = f"/api/v1/clips/{uuid.uuid4()}/content"
+    audited = await audit_count(live_sessions)
+
+    answers = await asyncio.gather(*(stranger.get(url) for _ in range(8)))
+
+    assert sorted(a.status_code for a in answers) == [401] * 2 + [429] * 6
+    assert await audit_count(live_sessions) == audited + 2
+
+
+async def good_link_url(sessions: Sessions, settings: Settings) -> str:
+    user = await add_user(sessions)
+    clip = await add_available_clip(sessions)
+    token = sign(
+        ClipLink(
+            clip_id=clip.id,
+            incident_id=clip.incident_id,
+            user_id=user.id,
+            expires_at=datetime.now(UTC) + timedelta(minutes=1),
+        ),
+        settings.clip_link_signing_key.get_secret_value(),
+    )
+    return f"/api/v1/clips/{clip.id}/content?token={token}"
+
+
 async def test_a_good_link_is_never_counted(
     app: FastAPI,
     client_from: Client,
@@ -366,24 +398,31 @@ async def test_a_good_link_is_never_counted(
 ) -> None:
     # A player asks many times for one link (byte ranges).
     app.state.rate_limits = limits(refusals=1)
-    user = await add_user(live_sessions)
-    clip = await add_available_clip(live_sessions)
-    token = sign(
-        ClipLink(
-            clip_id=clip.id,
-            incident_id=clip.incident_id,
-            user_id=user.id,
-            expires_at=datetime.now(UTC) + timedelta(minutes=1),
-        ),
-        migrated_db.clip_link_signing_key.get_secret_value(),
-    )
     player = client_from("10.0.0.1")
-    url = f"/api/v1/clips/{clip.id}/content?token={token}"
+    url = await good_link_url(live_sessions, migrated_db)
 
     answers = [(await player.get(url)).status_code for _ in range(3)]
 
     # Past the link check every time; the stand-in storage has no file.
     assert answers == [409, 409, 409]
+
+
+async def test_a_good_link_plays_from_a_limited_address(
+    app: FastAPI,
+    client_from: Client,
+    live_sessions: Sessions,
+    migrated_db: Settings,
+) -> None:
+    # One office address: someone's old links used up its refusals; a
+    # colleague's valid link still plays.
+    app.state.rate_limits = limits(refusals=1)
+    office = client_from("10.0.0.1")
+    old = f"/api/v1/clips/{uuid.uuid4()}/content"
+    refused = [(await office.get(old)).status_code for _ in "ab"]
+    url = await good_link_url(live_sessions, migrated_db)
+
+    assert refused == [401, 429]
+    assert (await office.get(url)).status_code == 409
 
 
 async def add_available_clip(sessions: Sessions) -> Clip:

@@ -294,6 +294,16 @@ def test_the_stands_keys_are_skipped_in_any_case() -> None:
     assert not hasattr(settings, "stand_host")
 
 
+def test_a_real_setting_named_stand_is_still_read(tmp_path: Path) -> None:
+    # Only unknown STAND_* keys are skipped, never a setting of the app.
+    class WithStandSetting(Settings):
+        stand_mode: str = "off"
+
+    env = write_env(tmp_path, "STAND_MODE=on\nSTAND_HOST=stand.example")
+
+    assert WithStandSetting(_env_file=env).stand_mode == "on"
+
+
 def test_an_unknown_key_in_env_still_stops_the_app(tmp_path: Path) -> None:
     # Only the STAND_ prefix is skipped: a typo of a real key is not.
     env = write_env(tmp_path, "STAND_HOST=stand.example\nSTANDHOST=x")

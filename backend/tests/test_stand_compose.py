@@ -102,10 +102,16 @@ def test_only_the_proxy_broker_tls_and_webrtc_are_published(
     assert set(ports) == {"proxy", "mqtt", "media-server"}
     # The broker: the TLS listener only, never the plain one.
     assert [p.split(":")[-1] for p in ports["mqtt"]] == ["8883"]
-    assert {p.rsplit(":", 1)[-1] for p in ports["media-server"]} == {
-        "8189/udp",
-        "8189/tcp",
-    }
+    # WebRTC: the same port outside and inside, where the media server
+    # listens (MTX_WEBRTCLOCAL*ADDRESS) and which it tells browsers.
+    webrtc = "${STAND_WEBRTC_PORT:-8189}"
+    assert sorted(ports["media-server"]) == [
+        f"{webrtc}:{webrtc}/tcp",
+        f"{webrtc}:{webrtc}/udp",
+    ]
+    env = environment(stand, "media-server")
+    assert env["MTX_WEBRTCLOCALUDPADDRESS"] == f":{webrtc}"
+    assert env["MTX_WEBRTCLOCALTCPADDRESS"] == f":{webrtc}"
 
 
 def test_the_internal_services_are_on_the_internal_network_only(

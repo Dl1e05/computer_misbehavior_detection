@@ -26,12 +26,14 @@ class Settings(BaseSettings):
     def _skip_stand_keys(cls, data: Any) -> Any:
         # The stand's compose file (compose.yaml) reads its own STAND_* keys
         # from the same .env; they are not the app's. Any other unknown key
-        # still stops the app (extra="forbid"), so a typo is never ignored.
+        # still stops the app (extra="forbid"), so a typo is never ignored;
+        # and a real setting named stand_* would still be read.
         if isinstance(data, dict):
             return {
                 key: value
                 for key, value in data.items()
-                if not str(key).lower().startswith(STAND_PREFIX)
+                if str(key).lower() in cls.model_fields
+                or not str(key).lower().startswith(STAND_PREFIX)
             }
         return data
 

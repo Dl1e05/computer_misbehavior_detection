@@ -223,12 +223,11 @@ async def checked_link(
     """The content route's check: the link (§13.6). A refusal is audited:
     401 without a link, 403 for a bad, old or no longer allowed one.
 
-    Refusals are counted per address (§14.8): past the limit, the address
-    gets 429 before its link is even read, and nothing more is audited.
-    Good links are not counted: a player asks many times for one.
+    Refusals are counted per address (§14.8): past the limit, a refusal
+    is answered 429 and not audited. A good link is never limited, even
+    from an address with many refusals (a shared office address): the
+    link is always read first, and a player asks many times for one.
     """
-    address = client_address(request)
-    check(request, "clip content", limits.clip_refusals_per_address.wait(address))
     try:
         playable = await clips.check_link(
             session,
@@ -238,7 +237,12 @@ async def checked_link(
             now=datetime.now(UTC),
         )
     except ContentRefused as refused:
-        limits.clip_refusals_per_address.hit(address)
+        # Checked and counted together, with no await between them: of
+        # many requests refused at once, only the limit's worth pass.
+        refusals = limits.clip_refusals_per_address
+        address = client_address(request)
+        check(request, "clip content", refusals.wait(address))
+        refusals.hit(address)
         await _save_refused(session, request, clip_id, refused)
         raise ApiError(
             refused.status, refused.code, refused.message, refused.details

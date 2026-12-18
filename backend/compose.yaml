@@ -152,9 +152,10 @@ services:
     image: bluenviron/mediamtx:1.22.1-ffmpeg@sha256:60dfca38d79bdf40b608011396ef4f0ed8435c8d5419d99776dee0d0964d180e
     networks: [backend, media]
     ports:
-      # WebRTC video to browsers (stand/mediamtx.yml).
-      - "${STAND_WEBRTC_PORT:-8189}:8189/udp"
-      - "${STAND_WEBRTC_PORT:-8189}:8189/tcp"
+      # WebRTC video to browsers (stand/mediamtx.yml). The same port inside
+      # and out: the media server tells browsers the port it listens on.
+      - "${STAND_WEBRTC_PORT:-8189}:${STAND_WEBRTC_PORT:-8189}/udp"
+      - "${STAND_WEBRTC_PORT:-8189}:${STAND_WEBRTC_PORT:-8189}/tcp"
     environment:
       MTX_AUTHINTERNALUSERS_1_USER: ${MEDIA_SERVER_USER:?MEDIA_SERVER_USER is required in .env}
       MTX_AUTHINTERNALUSERS_1_PASS: ${MEDIA_SERVER_PASSWORD:?MEDIA_SERVER_PASSWORD is required in .env}

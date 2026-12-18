@@ -1,7 +1,9 @@
 """A request id for every request: in error bodies, logs and the audit log.
 
 Each request is also logged here, once it is answered (SRS §14.7): method,
-path, status, time taken and request id. The path only, never the query
+path, status, time taken and request id. The time is until the response
+starts (its headers): a streamed clip goes on after that, and a failure
+while streaming is not in this line. The path only, never the query
 string: a clip link carries its signed token there (§13.6). So the
 server's own access log, which prints the whole line, is turned off in the
 image (Dockerfile: --no-access-log).

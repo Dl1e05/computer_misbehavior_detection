@@ -8,3 +8,5 @@ __pycache__/
 BE_SRS.md
 # Stand TLS keys and certificates (stand/mqtt-certs.sh, real HTTPS ones).
 /stand/certs/
+# The stand CA root copied out for browsers (README, "Stand").
+/stand-root.crt

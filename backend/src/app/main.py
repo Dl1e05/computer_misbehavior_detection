@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -17,10 +18,16 @@ from app.db.session import (
 from app.realtime.hub import Hub
 from app.realtime.listener import Listener, listen_dsn
 
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
 
 def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # The app's own logs (requests, workers' reports, warnings) at INFO;
+        # uvicorn sets up only its own loggers. A no-op where logging is set
+        # up already (tests).
+        logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
         # Validate settings/.env at startup; the lifespan creates the
         # DB engine once at startup and closes it at shutdown.
         settings = get_settings()

@@ -1,12 +1,23 @@
-"""A request id for every request: in error bodies, logs and the audit log."""
+"""A request id for every request: in error bodies, logs and the audit log.
 
+Each request is also logged here, once it is answered (SRS §14.7): method,
+path, status, time taken and request id. The path only, never the query
+string: a clip link carries its signed token there (§13.6). So the
+server's own access log, which prints the whole line, is turned off in the
+image (Dockerfile: --no-access-log).
+"""
+
+import logging
 import re
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 
 from app.api.errors import REQUEST_ID_HEADER
+
+logger = logging.getLogger(__name__)
 
 # A client's own id is kept only if it is short and plain: it goes into logs
 # and the audit log, where a huge value or a line break could fill or fake
@@ -27,6 +38,19 @@ def install_request_id(app: FastAPI) -> None:
     ) -> Response:
         request_id = new_request_id(request.headers.get(REQUEST_ID_HEADER))
         request.state.request_id = request_id
-        response = await call_next(request)
+        started = time.perf_counter()
+        status = 500  # unless an answer comes
+        try:
+            response = await call_next(request)
+            status = response.status_code
+        finally:
+            logger.info(
+                "%s %s %d %.0fms request=%s",
+                request.method,
+                request.url.path,
+                status,
+                (time.perf_counter() - started) * 1000,
+                request_id,
+            )
         response.headers[REQUEST_ID_HEADER] = request_id
         return response

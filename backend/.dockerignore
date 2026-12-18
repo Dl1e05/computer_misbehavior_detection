@@ -1,0 +1,12 @@
+# Only what the Dockerfile copies is needed; the rest stays out of the build
+# context. Secrets and the SRS never reach an image.
+*
+!pyproject.toml
+# The package's readme (pyproject.toml): the build needs it.
+!README.md
+!uv.lock
+!src/
+!alembic.ini
+!migrations/
+**/__pycache__
+**/*.pyc

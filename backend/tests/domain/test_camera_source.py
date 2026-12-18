@@ -23,8 +23,9 @@ FILE = CameraSourceType.FILE
         (RTSP, "rtsp://10.0.0.5:554/Streaming/Channels/101?transportmode=unicast"),
         (RTSP, "rtsp://10.0.0.5/cam/realmonitor?channel=1&subtype=0"),
         (RTSP, "rtsp://10.0.0.5:554/h264?profile=1;fps=15"),
-        (FILE, "videos/lobby.mp4"),
-        (FILE, "/data/demo/fight.mp4"),
+        (FILE, "lobby.mp4"),
+        (FILE, "demo/fight_01.mp4"),
+        (FILE, "a/b/c/d/e/f/g/h.mp4"),
     ],
 )
 def test_accepted(source_type: CameraSourceType, source_ref: str) -> None:
@@ -79,13 +80,29 @@ def test_login_inside_the_source_is_refused(
         pytest.param(RTSP, "rtsp://media/\x00", id="U+0000"),
         pytest.param(FILE, "rtsp://media/cam", id="address as a file"),
         pytest.param(FILE, "   ", id="blank"),
+        # Only inside the media server's videos folder (§14, proposed).
+        pytest.param(FILE, "/data/demo/fight.mp4", id="absolute path"),
+        pytest.param(FILE, "../etc/passwd", id="up a folder"),
+        pytest.param(FILE, "demo/../../x.mp4", id="up a folder inside"),
+        pytest.param(FILE, "./x.mp4", id="dot folder"),
+        pytest.param(FILE, ".hidden.mp4", id="hidden file"),
+        pytest.param(FILE, "demo//x.mp4", id="empty folder name"),
+        pytest.param(FILE, "demo/", id="a folder"),
+        # It becomes part of a command: nothing that could split or add to it.
+        pytest.param(FILE, "a.mp4 -f null -", id="space"),
+        pytest.param(FILE, "-i.mp4", id="starts like an option"),
+        pytest.param(FILE, "a.mp4;rm", id="semicolon"),
+        pytest.param(FILE, "$HOME.mp4", id="dollar"),
+        pytest.param(FILE, "a\\b.mp4", id="backslash"),
+        pytest.param(FILE, "a/b/c/d/e/f/g/h/i.mp4", id="too deep"),
+        pytest.param(FILE, "x" * 129, id="name too long"),
     ],
 )
 def test_invalid_source(source_type: CameraSourceType, source_ref: str) -> None:
     assert source_problem(source_type, source_ref) is SourceProblem.INVALID_SOURCE
 
 
-@pytest.mark.parametrize("value", ["CAM_LOBBY_PASSWORD", "C", "CAM_2"])
+@pytest.mark.parametrize("value", ["CAM_LOBBY_PASSWORD", "CAM_2", "CAM_X"])
 def test_secret_ref_names_a_variable(value: str) -> None:
     assert secret_ref_valid(value)
 
@@ -98,7 +115,13 @@ def test_secret_ref_names_a_variable(value: str) -> None:
         pytest.param("2CAM", id="starts with a digit"),
         pytest.param("CAM-LOBBY", id="dash"),
         pytest.param("CAM LOBBY", id="space"),
-        pytest.param("A" * 129, id="too long"),
+        pytest.param("CAM_" + "A" * 125, id="too long"),
+        # Only CAM_ names: never one of the app's own secrets.
+        pytest.param("SESSION_SIGNING_KEY", id="an app secret"),
+        pytest.param("DB_PASSWORD", id="the database password"),
+        pytest.param("CAM_", id="prefix only"),
+        pytest.param("CAMERA_X", id="other prefix"),
+        pytest.param("C", id="too short"),
     ],
 )
 def test_secret_ref_that_is_not_a_name(value: str) -> None:

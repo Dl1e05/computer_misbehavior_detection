@@ -503,3 +503,29 @@ async def test_two_admins_saving_at_once(
     async with sessions() as session:
         stored = await session.get_one(Camera, uuid.UUID(camera["id"]))
         assert (stored.name, stored.version) == (saved, 2)
+
+
+@pytest.mark.parametrize("code", ["test-pattern", "all_others", "all", "ALL_Others"])
+async def test_a_media_server_path_name_is_refused_as_a_code(
+    client: AsyncClient, admin: dict[str, str], sessions: Sessions, code: str
+) -> None:
+    # Such a camera would overwrite the media server's own path, or delete
+    # it once disabled.
+    response = await client.post(CAMERAS, json=new_camera(code=code), headers=admin)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "CODE_RESERVED"
+    async with sessions() as session:
+        assert await session.scalar(select(Camera)) is None
+    (entry,) = await entries(sessions, "camera.create")
+    assert (entry.result, entry.reason) == (AuditResult.FAILED, "CODE_RESERVED")
+
+
+async def test_a_code_merely_like_a_path_name_is_accepted(
+    client: AsyncClient, admin: dict[str, str]
+) -> None:
+    response = await client.post(
+        CAMERAS, json=new_camera(code="test-pattern-2"), headers=admin
+    )
+
+    assert response.status_code == 201

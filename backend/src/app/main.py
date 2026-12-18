@@ -6,8 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.errors import install_error_handlers
+from app.api.internal import router as internal_router
 from app.api.request_id import install_request_id
 from app.api.v1 import main_router
+from app.archive.media import MediaServer
 from app.archive.storage import ClipStorage
 from app.config import get_settings
 from app.db.session import (
@@ -40,6 +42,8 @@ def create_app() -> FastAPI:
             app.state.session_factory = sessions
             # Clips are streamed out through BE, never linked to (§13.6).
             app.state.clip_storage = ClipStorage.from_settings(settings)
+            # Camera changes go to the media server at once (media_sync).
+            app.state.media_server = MediaServer.from_settings(settings)
             # Realtime (SRS §9): each API process listens for committed
             # changes and pushes them to its own connected clients.
             app.state.hub = Hub()
@@ -54,12 +58,16 @@ def create_app() -> FastAPI:
             storage = getattr(app.state, "clip_storage", None)
             if storage is not None:
                 storage.close()
+            media = getattr(app.state, "media_server", None)
+            if media is not None:
+                await media.aclose()
             await engine.dispose()
 
     app = FastAPI(lifespan=lifespan)
     install_error_handlers(app)
     install_request_id(app)
     app.include_router(main_router)
+    app.include_router(internal_router)
 
     return app
 

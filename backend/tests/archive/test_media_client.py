@@ -262,3 +262,129 @@ async def test_unreachable() -> None:
 )
 def test_covers(spans: list[Span], expected: bool) -> None:
     assert covers(spans, START, END) is expected
+
+
+# Camera paths (the control API)
+
+
+def path_item(name: str, source: str = "publisher") -> dict[str, object]:
+    return {"name": name, "source": source, "record": True}
+
+
+async def test_path_configs_are_read_page_by_page() -> None:
+    pages = {
+        "0": [path_item("all_others"), path_item("cam-01", "rtsp://h/1")],
+        "1": [path_item("cam-02", "rtsp://h/2")],
+    }
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        page = request.url.params["page"]
+        return httpx.Response(
+            200, json={"itemCount": 3, "pageCount": 2, "items": pages[page]}
+        )
+
+    configs = await server(handler).path_configs()
+
+    assert sorted(configs) == ["all_others", "cam-01", "cam-02"]
+    assert configs["cam-02"]["source"] == "rtsp://h/2"
+    assert [r.url.path for r in seen] == ["/v3/config/paths/list"] * 2
+    assert [r.url.params["itemsPerPage"] for r in seen] == ["100", "100"]
+    assert seen[0].headers["Authorization"].startswith("Basic ")
+
+
+async def test_no_paths_at_all() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"itemCount": 0, "pageCount": 0, "items": []})
+
+    assert await server(handler).path_configs() == {}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(401),
+        httpx.Response(200, json={"items": "x"}),
+        httpx.Response(200, text="not json"),
+    ],
+)
+async def test_an_odd_path_list_is_an_error(answer: httpx.Response) -> None:
+    with pytest.raises(MediaServerError):
+        await server(lambda request: answer).path_configs()
+
+
+async def test_one_path_config_or_none() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v3/config/paths/get/cam-01":
+            return httpx.Response(200, json=path_item("cam-01", "rtsp://h/1"))
+        return error(404, "path configuration not found")
+
+    media = server(handler)
+
+    assert (await media.path_config("cam-01") or {})["source"] == "rtsp://h/1"
+    assert await media.path_config("cam-02") is None
+
+
+async def test_paths_are_added_replaced_and_deleted() -> None:
+    seen: list[tuple[str, str, bytes]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, request.content))
+        return httpx.Response(200)
+
+    media = server(handler)
+    await media.add_path("cam-01", {"source": "rtsp://h/1"})
+    await media.replace_path("cam-01", {"source": "rtsp://h/2"})
+    await media.delete_path("cam-01")
+
+    assert seen == [
+        ("POST", "/v3/config/paths/add/cam-01", b'{"source":"rtsp://h/1"}'),
+        ("POST", "/v3/config/paths/replace/cam-01", b'{"source":"rtsp://h/2"}'),
+        ("DELETE", "/v3/config/paths/delete/cam-01", b""),
+    ]
+
+
+async def test_deleting_a_path_already_gone_is_fine() -> None:
+    media = server(lambda request: error(404, "path not found"))
+
+    await media.delete_path("cam-01")
+
+
+@pytest.mark.parametrize("status", [400, 401, 500])
+async def test_a_refused_path_change_is_an_error(status: int) -> None:
+    media = server(lambda request: error(status, "path already exists"))
+
+    with pytest.raises(MediaServerError, match=str(status)):
+        await media.add_path("cam-01", {"source": "rtsp://h/1"})
+    with pytest.raises(MediaServerError):
+        await media.replace_path("cam-01", {"source": "rtsp://h/1"})
+    with pytest.raises(MediaServerError):
+        await media.delete_path("cam-01")
+
+
+async def test_a_path_change_never_repeats_the_answer() -> None:
+    # The answer may echo the source; only the status is told.
+    media = server(lambda request: error(400, "bad source rtsp://secret@h"))
+
+    with pytest.raises(MediaServerError) as raised:
+        await media.add_path("cam-01", {"source": "rtsp://h/1"})
+
+    assert "secret" not in str(raised.value)
+
+
+async def test_a_media_server_down_is_an_error_for_path_calls() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    media = server(handler)
+
+    for call in (
+        media.path_configs(),
+        media.path_config("cam-01"),
+        media.add_path("cam-01", {}),
+        media.replace_path("cam-01", {}),
+        media.delete_path("cam-01"),
+    ):
+        with pytest.raises(MediaServerError, match="ConnectError"):
+            await call

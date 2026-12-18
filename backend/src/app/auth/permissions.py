@@ -17,6 +17,10 @@ from app.domain.incident import Role
 
 class Permission(StrEnum):
     CAMERAS_VIEW = "cameras.view"  # row 2
+    # No row (proposed): watching a camera live. The Operator watches
+    # cameras (glossary); the Administrator checks each stream opens when
+    # registering it (§18.3 D6). The media server asks the BE (D-05).
+    CAMERAS_LIVE = "cameras.live"
     ZONES_VIEW = "zones.view"  # row 3
     CAMERAS_MANAGE = "cameras.manage"  # row 4
     ZONES_MANAGE = "zones.manage"  # row 5
@@ -54,6 +58,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.OPERATOR: frozenset(
         {
             Permission.CAMERAS_VIEW,
+            Permission.CAMERAS_LIVE,
             Permission.ZONES_VIEW,
             Permission.INCIDENTS_VIEW,
             Permission.INCIDENT_TAKE,
@@ -68,6 +73,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.HEAD_OF_SECURITY: frozenset(
         {
             Permission.CAMERAS_VIEW,
+            Permission.CAMERAS_LIVE,
             Permission.ZONES_VIEW,
             Permission.INCIDENTS_VIEW,
             Permission.ESCALATIONS_VIEW,
@@ -89,6 +95,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.ADMINISTRATOR: frozenset(
         {
             Permission.CAMERAS_VIEW,
+            Permission.CAMERAS_LIVE,
             Permission.ZONES_VIEW,
             Permission.CAMERAS_MANAGE,
             Permission.ZONES_MANAGE,

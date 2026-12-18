@@ -23,6 +23,9 @@ COMPOSE = BACKEND / "compose.dev.yaml"
 
 MEDIA_USER = "backend"
 MEDIA_PASSWORD = "test-media-password"
+# The dev media server's own test stream (media/mediamtx.yml): always
+# recording, a path name like any camera code.
+TEST_STREAM = "test-pattern"
 STORAGE_ADMIN = "test-admin"
 STORAGE_ADMIN_PASSWORD = "test-admin-password"
 STORAGE_KEY = "test-backend"
@@ -100,14 +103,14 @@ WaitForRecording = Callable[[float], Awaitable[datetime]]
 
 @pytest.fixture
 def wait_for_recording(media: MediaServer) -> WaitForRecording:
-    """Waits until cam-01's test stream has this much recorded; its end."""
+    """Waits until the test stream has this much recorded; its end."""
 
     async def wait(seconds: float) -> datetime:
         async with asyncio.timeout(STARTUP):
             while True:
                 end = datetime.now(UTC) - timedelta(seconds=1.5)
                 start = end - timedelta(seconds=seconds)
-                if covers(await media.recorded("cam-01", start, end), start, end):
+                if covers(await media.recorded(TEST_STREAM, start, end), start, end):
                     return end
                 await asyncio.sleep(0.5)
 

@@ -4,6 +4,7 @@ Nothing here starts containers; these read the files. README.md, "Stand",
 has the check of the running stand.
 """
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ import pytest
 import yaml
 
 from app.config import Settings
+from app.domain.camera import secret_ref_valid
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_SERVICES = ["api", "events-worker", "timers-worker", "archive-worker"]
@@ -18,6 +20,7 @@ WORKERS = ["events-worker", "timers-worker", "archive-worker"]
 # Logins with more rights than the app's: never in the app's containers.
 OWNER_LOGINS = {"DB_MIGRATION_USER", "DB_MIGRATION_PASSWORD"}
 STORAGE_ADMIN = {"CLIP_STORAGE_ADMIN_USER", "CLIP_STORAGE_ADMIN_PASSWORD"}
+CAMERA_LOGINS = [{"path": "stand/cameras.env", "required": False}]
 
 
 @pytest.fixture(scope="module")
@@ -52,8 +55,8 @@ def test_stronger_logins_never_reach_the_app(
     config = services(stand)[service]
 
     assert not (OWNER_LOGINS | STORAGE_ADMIN) & set(environment(stand, service))
-    # The whole .env would bring them.
-    assert "env_file" not in config
+    # The whole .env would bring them; only the camera logins file may come.
+    assert config.get("env_file", CAMERA_LOGINS) == CAMERA_LOGINS
 
 
 def test_only_the_migration_job_gets_the_schema_owner(stand: dict[str, Any]) -> None:
@@ -86,8 +89,25 @@ def test_only_the_storage_services_get_the_storage_admin(
     assert named == []
 
 
-def test_no_service_reads_the_whole_env_file(stand: dict[str, Any]) -> None:
-    assert [n for n, s in services(stand).items() if "env_file" in s] == []
+def test_only_the_camera_syncing_services_get_the_camera_logins(
+    stand: dict[str, Any],
+) -> None:
+    # The API and the archive worker sync the media server's paths; no
+    # service reads the whole .env.
+    with_files = {
+        n: s["env_file"] for n, s in services(stand).items() if "env_file" in s
+    }
+
+    assert with_files == {"api": CAMERA_LOGINS, "archive-worker": CAMERA_LOGINS}
+
+
+def test_the_camera_logins_example_names_only_cameras() -> None:
+    example = (ROOT / "stand" / "cameras.env.example").read_text()
+    keys = re.findall(r"^#? ?([A-Z][A-Z0-9_]*)=", example, flags=re.MULTILINE)
+    ignored = (ROOT / ".gitignore").read_text().splitlines()
+
+    assert keys and all(secret_ref_valid(key) for key in keys)
+    assert "/stand/cameras.env" in ignored
 
 
 def published(stand: dict[str, Any]) -> dict[str, list[str]]:
@@ -133,21 +153,44 @@ def test_the_api_trusts_client_addresses_only_from_the_edge(
     assert sorted(on_edge) == ["api", "frontend", "proxy"]
 
 
-def test_live_view_is_allowed_only_from_the_frontends_network(
+def test_the_media_server_asks_the_backend_about_everything(
     stand: dict[str, Any],
 ) -> None:
-    media = stand["networks"]["media"]["ipam"]["config"][0]["subnet"]
-    env = environment(stand, "media-server")
-    # The third login of stand/mediamtx.yml is the read-only one.
-    users = yaml.safe_load((ROOT / "stand" / "mediamtx.yml").read_text())
-    viewer = users["authInternalUsers"][2]
+    config = yaml.safe_load((ROOT / "stand" / "mediamtx.yml").read_text())
 
-    assert viewer["permissions"] == [{"action": "read"}]
-    assert env["MTX_AUTHINTERNALUSERS_2_IPS"] == media
+    assert config["authMethod"] == "http"
+    assert config["authHTTPAddress"] == "http://api:8000/internal/media/auth"
+    # Nothing left out of the check, the control API included.
+    assert config["authHTTPExclude"] == []
+    # No logins of its own, so no viewer without a session.
+    assert "authInternalUsers" not in config
+    assert not [k for k in environment(stand, "media-server") if "AUTH" in k]
+
+
+def test_the_media_server_reaches_the_api_and_the_frontend_reaches_it(
+    stand: dict[str, Any],
+) -> None:
     on_media = [
         n for n, s in services(stand).items() if "media" in s.get("networks", [])
     ]
+
     assert sorted(on_media) == ["frontend", "media-server"]
+    assert "backend" in services(stand)["media-server"]["networks"]
+    assert "backend" in services(stand)["api"]["networks"]
+
+
+def test_the_media_servers_health_does_not_need_the_api(
+    stand: dict[str, Any],
+) -> None:
+    # The API starts after the media server; asking the control API would
+    # ask the API about it.
+    check = services(stand)["media-server"]["healthcheck"]["test"]
+
+    assert "9997" not in " ".join(check)
+
+
+def test_file_cameras_videos_are_read_only(stand: dict[str, Any]) -> None:
+    assert "./stand/videos:/videos:ro" in services(stand)["media-server"]["volumes"]
 
 
 @pytest.mark.parametrize("service", APP_SERVICES)

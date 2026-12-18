@@ -5,6 +5,8 @@ real ones.
 """
 
 import asyncio
+import logging
+import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -14,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.archive.media import MediaServer, Sink, Span
+from app.archive.media import MediaServer, MediaServerError, Sink, Span
 from app.archive.storage import ClipStorage
 from app.config import Settings
 from app.db.models import Camera, Clip, Incident, WorkerStatus
@@ -31,6 +33,7 @@ from app.domain.worker import WorkerName
 from app.services import clip_retention
 from app.services.archive import copy_due_clips
 from app.services.clip_retention import ClipSweep
+from app.services.media_sync import SyncResult
 from app.workers import archive as worker
 
 TIMEOUT = 10.0
@@ -670,3 +673,247 @@ async def test_clip_sweep_reports_more(
     second = await worker.sweep_clips(sessions, storage, timedelta(days=30))
 
     assert (first, second) == (True, False)
+
+
+# Camera paths in the media server (services.media_sync)
+
+
+def media_stub() -> MediaServer:
+    return MediaServer(
+        playback_url="http://unused:1",
+        api_url="http://unused:2",
+        user="u",
+        password="p",
+    )
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_worker_syncs_camera_paths_at_start_then_every_minute(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    synced = 0
+
+    async def counting(*args: Any, **kwargs: Any) -> SyncResult:
+        nonlocal synced
+        synced += 1
+        return SyncResult()
+
+    monkeypatch.setattr(worker, "sync_cameras", counting)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        await asyncio.sleep(0.5)  # dozens of ticks
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    assert synced == 1
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_worker_syncs_again_after_the_interval(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "MEDIA_SYNC_EVERY", 0.05)
+    synced = asyncio.Event()
+    count = 0
+
+    async def counting(*args: Any, **kwargs: Any) -> SyncResult:
+        nonlocal count
+        count += 1
+        if count >= 3:
+            synced.set()
+        return SyncResult()
+
+    monkeypatch.setattr(worker, "sync_cameras", counting)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            await synced.wait()
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def run_syncs(
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    results: list[SyncResult | MediaServerError],
+) -> list[bool | set[uuid.UUID]]:
+    """Runs the worker until it made len(results) syncs, answering each
+    with the next result; what it forced each time."""
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "MEDIA_SYNC_EVERY", 0.05)
+    forced: list[bool | set[uuid.UUID]] = []
+    done = asyncio.Event()
+
+    async def watching(
+        *args: Any, force_logins: bool | set[uuid.UUID], **kwargs: Any
+    ) -> SyncResult:
+        forced.append(
+            force_logins if isinstance(force_logins, bool) else set(force_logins)
+        )
+        answer = results[min(len(forced), len(results)) - 1]
+        if len(forced) >= len(results):
+            done.set()
+        if isinstance(answer, MediaServerError):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(worker, "sync_cameras", watching)
+    task = asyncio.create_task(worker.run(settings))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            await done.wait()
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    return forced[: len(results)]
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_logins_are_written_again_until_a_sync_gets_through(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A new stand/cameras.env comes with a restart; not seen by comparing.
+    forced = await run_syncs(
+        migrated_db,
+        monkeypatch,
+        [MediaServerError("ConnectError"), SyncResult(), SyncResult(), SyncResult()],
+    )
+
+    # Every camera until one sync got through, then none.
+    assert forced == [True, True, set(), set()]
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_a_camera_left_unfinished_is_forced_until_it_is_written(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # One forced rewrite failing must not lose that camera's new password.
+    one, two = uuid.uuid4(), uuid.uuid4()
+    forced = await run_syncs(
+        migrated_db,
+        monkeypatch,
+        [
+            SyncResult(failed=2, unfinished={one, two}),
+            SyncResult(failed=1, unfinished={two}),
+            # A camera unfinished now but written before is not forced again.
+            SyncResult(failed=1, unfinished={one}),
+            SyncResult(),
+        ],
+    )
+
+    assert forced == [True, {one, two}, {two}, set()]
+
+
+async def test_the_sync_has_a_time_budget(
+    sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budgets: list[float | None] = []
+
+    async def watching(*args: Any, budget: float | None, **kwargs: Any) -> SyncResult:
+        budgets.append(budget)
+        return SyncResult()
+
+    monkeypatch.setattr(worker, "sync_cameras", watching)
+
+    await worker.sync_media_paths(sessions, media_stub())
+
+    assert budgets == [worker.MEDIA_SYNC_BUDGET]
+    assert worker.MEDIA_SYNC_BUDGET < worker.MEDIA_SYNC_EVERY
+
+
+async def test_a_media_server_that_is_down_only_skips_a_sync(
+    sessions: Sessions,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def down(*args: Any, **kwargs: Any) -> SyncResult:
+        raise MediaServerError("ConnectError")
+
+    monkeypatch.setattr(worker, "sync_cameras", down)
+
+    # None: it did not run, so nothing counts as written.
+    assert await worker.sync_media_paths(sessions, media_stub()) is None
+    assert "camera paths not synced: ConnectError" in caplog.text
+
+
+async def test_a_bug_in_the_sync_does_not_stop_the_worker(
+    sessions: Sessions,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def broken(*args: Any, **kwargs: Any) -> SyncResult:
+        raise RuntimeError("bug in the sync")
+
+    monkeypatch.setattr(worker, "sync_cameras", broken)
+
+    assert await worker.sync_media_paths(sessions, media_stub()) is None
+    assert "camera path sync failed" in caplog.text
+
+
+async def test_the_sync_waits_out_a_database_outage_like_the_rest(
+    sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def db_down(*args: Any, **kwargs: Any) -> SyncResult:
+        raise OperationalError("SELECT ...", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(worker, "sync_cameras", db_down)
+
+    with pytest.raises(OperationalError):
+        await worker.sync_media_paths(sessions, media_stub())
+
+
+async def test_what_the_sync_changed_is_logged(
+    sessions: Sessions,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.workers.archive")
+
+    async def changed(*args: Any, **kwargs: Any) -> SyncResult:
+        return SyncResult(added=2, replaced=1, deleted=0, failed=1)
+
+    monkeypatch.setattr(worker, "sync_cameras", changed)
+
+    await worker.sync_media_paths(sessions, media_stub())
+
+    assert "camera paths: 2 added, 1 updated, 0 removed, 1 failed" in caplog.text
+
+
+async def test_a_sync_where_only_paths_failed_is_logged(
+    sessions: Sessions,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.workers.archive")
+
+    async def failed(*args: Any, **kwargs: Any) -> SyncResult:
+        return SyncResult(failed=2)
+
+    monkeypatch.setattr(worker, "sync_cameras", failed)
+
+    await worker.sync_media_paths(sessions, media_stub())
+
+    assert "camera paths: 0 added, 0 updated, 0 removed, 2 failed" in caplog.text
+
+
+async def test_a_sync_with_nothing_to_do_is_quiet(
+    sessions: Sessions,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.workers.archive")
+
+    answer = SyncResult()
+
+    async def nothing(*args: Any, **kwargs: Any) -> SyncResult:
+        return answer
+
+    monkeypatch.setattr(worker, "sync_cameras", nothing)
+
+    assert await worker.sync_media_paths(sessions, media_stub()) is answer
+
+    assert "camera paths" not in caplog.text

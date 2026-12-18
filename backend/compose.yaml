@@ -157,17 +157,18 @@ services:
       - "${STAND_WEBRTC_PORT:-8189}:${STAND_WEBRTC_PORT:-8189}/udp"
       - "${STAND_WEBRTC_PORT:-8189}:${STAND_WEBRTC_PORT:-8189}/tcp"
     environment:
-      MTX_AUTHINTERNALUSERS_1_USER: ${MEDIA_SERVER_USER:?MEDIA_SERVER_USER is required in .env}
-      MTX_AUTHINTERNALUSERS_1_PASS: ${MEDIA_SERVER_PASSWORD:?MEDIA_SERVER_PASSWORD is required in .env}
-      MTX_AUTHINTERNALUSERS_2_IPS: ${STAND_MEDIA_SUBNET:-172.29.241.0/28}
       MTX_WEBRTCADDITIONALHOSTS: ${STAND_HOST:?STAND_HOST is required in .env}
       MTX_WEBRTCLOCALUDPADDRESS: :${STAND_WEBRTC_PORT:-8189}
       MTX_WEBRTCLOCALTCPADDRESS: :${STAND_WEBRTC_PORT:-8189}
     volumes:
       - ./stand/mediamtx.yml:/mediamtx.yml:ro
       - media_recordings:/recordings
+      # File cameras' videos (source type "file": a path inside this folder).
+      - ./stand/videos:/videos:ro
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/info"]
+      # Its RTSP port, which answers without asking the backend: the API
+      # starts after the media server.
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8554"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -204,6 +205,11 @@ services:
   api:
     <<: *backend
     networks: [backend, edge]
+    # The cameras' logins (CAM_* = login:password), for the media server
+    # paths; only here and in the archive worker, which both sync them.
+    env_file: &camera-logins
+      - path: stand/cameras.env
+        required: false
     environment:
       <<: *backend-env
       # Only the proxy and the frontend (the edge network) may say who the
@@ -222,6 +228,7 @@ services:
   archive-worker:
     <<: *worker
     command: ["python", "-m", "app.workers.archive"]
+    env_file: *camera-logins
 
   # The FE team's image (../frontend/Dockerfile): the built app, and /api
   # and /media passed on to the API and the media server.
@@ -270,11 +277,8 @@ networks:
     ipam:
       config:
         - subnet: ${STAND_EDGE_SUBNET:-172.29.240.0/28}
-  # Frontend and media server: live view requests come only from here.
+  # Frontend and media server: the frontend passes /media/ on to it.
   media:
-    ipam:
-      config:
-        - subnet: ${STAND_MEDIA_SUBNET:-172.29.241.0/28}
   # The broker's published TLS port.
   outside:
 

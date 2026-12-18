@@ -10,3 +10,10 @@ BE_SRS.md
 /stand/certs/
 # The stand CA root copied out for browsers (README, "Stand").
 /stand-root.crt
+# File cameras' videos (large, and video of people): only the folders.
+/media/videos/*
+!/media/videos/.gitkeep
+/stand/videos/*
+!/stand/videos/.gitkeep
+# The stand's camera logins (README, "Stand").
+/stand/cameras.env

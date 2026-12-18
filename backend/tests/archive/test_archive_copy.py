@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from tests.archive.conftest import TEST_STREAM
 
 from app.archive.media import MediaServer
 from app.archive.storage import ClipStorage
@@ -30,8 +31,8 @@ async def test_a_recorded_window_ends_up_in_the_storage(
     storage: ClipStorage,
     wait_for_recording: WaitForRecording,
 ) -> None:
-    # The media server's test stream records path cam-01: the camera code.
-    camera = await make_camera("cam-01")
+    # The media server's test stream: its path name is the camera code.
+    camera = await make_camera(TEST_STREAM)
     end = await wait_for_recording(3)
     incident = Incident(
         incident_type=IncidentType.FALL,
@@ -77,7 +78,7 @@ async def test_retention_deletes_the_stored_file(
 ) -> None:
     # The deletion procedure (§13.10) on the real storage: copied, then
     # past its period, the file is gone and the record says deleted.
-    camera = await make_camera("cam-01")
+    camera = await make_camera(TEST_STREAM)
     end = await wait_for_recording(3)
     incident = Incident(
         incident_type=IncidentType.FALL,

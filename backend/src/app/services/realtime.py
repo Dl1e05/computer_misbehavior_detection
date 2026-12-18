@@ -29,11 +29,11 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import Permission, has_permission
-from app.db.models import Identification, Incident, Notification
+from app.db.models import Identification, Incident, Notification, Participant
 from app.domain.analytics import (
     AnalyticsLossReason,
     AnalyticsStatus,
@@ -124,8 +124,14 @@ async def announce(
     """Announces a change of this incident once the transaction commits."""
     if message_type not in INCIDENT_MESSAGE_TYPES:
         raise ValueError(f"{message_type} is not about an incident")
-    # Flushed first, so version and status are what will be committed.
+    # Flushed first, so version, status and participants are what will be
+    # committed.
     await session.flush()
+    participants = await session.scalar(
+        select(func.count())
+        .select_from(Participant)
+        .where(Participant.incident_id == incident.id)
+    )
     await _send(
         session,
         message_type,
@@ -139,6 +145,9 @@ async def announce(
             "camera_id": str(incident.camera_id),
             # §9.3: the card shows when the clip is ready or unavailable.
             "clip_state": incident.clip_state.value,
+            # §9.3: the card shows how many took part (a repeat event can
+            # add some). A count only, never who.
+            "participant_count": participants or 0,
             # BE-FR-32: only a new incident rings; a suspicion never does
             # (BE-FR-25).
             "sound": message_type is MessageType.INCIDENT_CREATED,

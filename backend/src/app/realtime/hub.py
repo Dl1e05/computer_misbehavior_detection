@@ -45,6 +45,7 @@ _INCIDENT_FIELDS = (
     "severity",
     "camera_id",
     "clip_state",
+    "participant_count",
     "sound",
 )
 PAYLOAD_FIELDS: dict[MessageType, tuple[str, ...]] = {

@@ -30,6 +30,7 @@ def announced(message_type: str = "incident.created", **changes: Any) -> dict[st
         "severity": "CRITICAL",
         "camera_id": str(uuid.uuid4()),
         "clip_state": "pending",
+        "participant_count": 2,
         "sound": message_type == "incident.created",
         "notifications": {"OPERATOR": "id-1", "HEAD_OF_SECURITY": "id-2"},
     } | changes
@@ -231,9 +232,11 @@ def test_incident_messages_carry_their_clip_state(hub: Hub) -> None:
         "severity",
         "camera_id",
         "clip_state",
+        "participant_count",
         "sound",
     }
     assert envelope["payload"]["clip_state"] == "available"
+    assert envelope["payload"]["participant_count"] == 2
 
 
 def test_every_message_type_has_an_allow_list() -> None:

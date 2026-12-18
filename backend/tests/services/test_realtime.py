@@ -171,11 +171,39 @@ async def test_message_carries_no_content(
         "severity",
         "camera_id",
         "clip_state",
+        "participant_count",
         "sound",
         "notifications",
     }
     assert "secret" not in json.dumps(message)
     assert message["sound"] is False
+    assert message["participant_count"] == 0
+
+
+async def test_message_counts_the_incidents_participants(
+    sessions: Sessions, heard: list[dict[str, Any]]
+) -> None:
+    # §9.3: how many took part, this incident's only.
+    async with sessions() as session:
+        incident = await new_incident(session)
+        other = await new_incident(session)
+        for owner, track in ((incident, 1), (incident, 2), (other, 1)):
+            session.add(
+                Participant(
+                    incident_id=owner.id,
+                    run_id="run-1",
+                    track_id=track,
+                    confidence=0.9,
+                    model_version="fire-1.0",
+                )
+            )
+        # Not flushed yet: the count must still see them.
+        await announce(session, MessageType.INCIDENT_UPDATED, incident)
+        await session.commit()
+    await settle()
+
+    (message,) = about(heard, incident)
+    assert message["participant_count"] == 2
 
 
 async def test_delivery_log_has_one_row_per_role(

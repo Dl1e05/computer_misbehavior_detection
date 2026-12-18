@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.errors import install_error_handlers
+from app.api.internal import router as internal_router
 from app.api.request_id import install_request_id
 from app.api.v1 import main_router
 from app.archive.storage import ClipStorage
@@ -60,6 +61,7 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     install_request_id(app)
     app.include_router(main_router)
+    app.include_router(internal_router)
 
     return app
 

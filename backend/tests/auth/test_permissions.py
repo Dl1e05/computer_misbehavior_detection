@@ -17,6 +17,7 @@ OP, HOS, ADM = Role.OPERATOR, Role.HEAD_OF_SECURITY, Role.ADMINISTRATOR
 # permission: (OP, HOS, ADM), copied from the SRS table row by row.
 MATRIX: dict[Permission, tuple[bool, bool, bool]] = {
     P.CAMERAS_VIEW: (True, True, True),  # row 2
+    P.CAMERAS_LIVE: (True, True, True),  # no row (proposed), §18.3 D6
     P.ZONES_VIEW: (True, True, True),  # row 3
     P.CAMERAS_MANAGE: (False, False, True),  # row 4
     P.ZONES_MANAGE: (False, False, True),  # row 5

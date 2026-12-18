@@ -5,6 +5,7 @@ import shlex
 import pytest
 
 from app.domain.camera import CameraSourceType
+from app.domain.camera_logins import CameraLogin
 from app.domain.media_paths import MANAGED_KEYS, VIDEOS_DIR, needs_change, path_config
 
 RTSP = CameraSourceType.RTSP
@@ -62,3 +63,17 @@ def test_a_key_missing_on_the_server_needs_a_change() -> None:
     desired = path_config(RTSP, "rtsp://h/s")
 
     assert needs_change({"source": "rtsp://h/s"}, desired) is True
+
+
+def test_a_stream_cameras_login_goes_into_its_address() -> None:
+    config = path_config(
+        RTSP, "rtsp://10.0.0.5/s", CameraLogin(user="viewer", password="pw")
+    )
+
+    assert config["source"] == "rtsp://viewer:pw@10.0.0.5/s"
+
+
+def test_a_file_camera_needs_no_login() -> None:
+    plain = path_config(FILE, "a.mp4")
+
+    assert path_config(FILE, "a.mp4", CameraLogin(user="u", password="p")) == plain

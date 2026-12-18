@@ -102,7 +102,7 @@ def test_invalid_source(source_type: CameraSourceType, source_ref: str) -> None:
     assert source_problem(source_type, source_ref) is SourceProblem.INVALID_SOURCE
 
 
-@pytest.mark.parametrize("value", ["CAM_LOBBY_PASSWORD", "C", "CAM_2"])
+@pytest.mark.parametrize("value", ["CAM_LOBBY_PASSWORD", "CAM_2", "CAM_X"])
 def test_secret_ref_names_a_variable(value: str) -> None:
     assert secret_ref_valid(value)
 
@@ -115,7 +115,13 @@ def test_secret_ref_names_a_variable(value: str) -> None:
         pytest.param("2CAM", id="starts with a digit"),
         pytest.param("CAM-LOBBY", id="dash"),
         pytest.param("CAM LOBBY", id="space"),
-        pytest.param("A" * 129, id="too long"),
+        pytest.param("CAM_" + "A" * 125, id="too long"),
+        # Only CAM_ names: never one of the app's own secrets.
+        pytest.param("SESSION_SIGNING_KEY", id="an app secret"),
+        pytest.param("DB_PASSWORD", id="the database password"),
+        pytest.param("CAM_", id="prefix only"),
+        pytest.param("CAMERA_X", id="other prefix"),
+        pytest.param("C", id="too short"),
     ],
 )
 def test_secret_ref_that_is_not_a_name(value: str) -> None:

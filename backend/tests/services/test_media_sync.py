@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import MakeCamera
 
 from app.archive.media import MediaServer, MediaServerError
-from app.db.models import Camera
+from app.db.models import Camera, CameraSecret
 from app.domain.camera import CameraSourceType
 from app.domain.media_paths import path_config
 from app.services.media_sync import sync_camera, sync_cameras
@@ -242,3 +242,160 @@ async def test_an_unknown_camera_needs_nothing(db_session: AsyncSession) -> None
 
     assert (await sync_camera(db_session, media, uuid.uuid4())).changed == 0
     assert media.calls == []
+
+
+# Camera logins from the environment
+
+
+async def add_login(session: AsyncSession, camera: Camera, ref: str) -> None:
+    session.add(CameraSecret(camera_id=camera.id, secret_ref=ref))
+    await session.flush()
+
+
+async def test_a_cameras_login_goes_into_its_path(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    media = FakeMediaServer()
+
+    await sync_cameras(db_session, media, {"CAM_01_LOGIN": "viewer:s3cret"})
+
+    assert media.paths["cam-01"]["source"] == "rtsp://viewer:s3cret@media-server/cam-01"
+
+
+async def test_a_new_password_replaces_the_path(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    media = FakeMediaServer()
+    await sync_cameras(db_session, media, {"CAM_01_LOGIN": "viewer:old"})
+
+    result = await sync_cameras(db_session, media, {"CAM_01_LOGIN": "viewer:new"})
+
+    assert result.replaced == 1
+    assert media.paths["cam-01"]["source"] == "rtsp://viewer:new@media-server/cam-01"
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [{}, {"CAM_01_LOGIN": "no-colon"}],
+    ids=["not set", "malformed"],
+)
+async def test_an_unusable_login_leaves_the_path_as_it_is(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    caplog: pytest.LogCaptureFixture,
+    environ: dict[str, str],
+) -> None:
+    # Replacing a working path with one that has no login would stop it.
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    working = rtsp("rtsp://viewer:old@media-server/cam-01")
+    media = FakeMediaServer({"cam-01": working})
+
+    result = await sync_cameras(db_session, media, environ)
+
+    assert media.calls == []
+    assert media.paths["cam-01"] == working
+    assert result.failed == 1
+    assert "camera cam-01 not synced: its login is unusable" in caplog.text
+    # Neither the variable's name nor anything of its value.
+    assert "CAM_01_LOGIN" not in caplog.text
+    assert "no-colon" not in caplog.text
+
+
+async def test_a_camera_whose_login_is_unusable_gets_no_path(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    media = FakeMediaServer()
+
+    result = await sync_cameras(db_session, media, {})
+
+    assert media.paths == {}
+    assert (result.added, result.failed) == (0, 1)
+
+
+async def test_a_disabled_camera_needs_no_login_to_lose_its_path(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    camera.enabled = False
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    media = FakeMediaServer({"cam-01": rtsp("rtsp://media-server/cam-01")})
+
+    result = await sync_cameras(db_session, media, {})
+
+    assert media.calls == [("delete", "cam-01")]
+    assert result.failed == 0
+
+
+async def test_a_file_camera_ignores_a_login(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    camera.source_type = CameraSourceType.FILE
+    camera.source_ref = "demo/a.mp4"
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    media = FakeMediaServer()
+
+    result = await sync_cameras(db_session, media, {})
+
+    assert result.added == 1
+    assert media.paths["cam-01"]["source"] == "publisher"
+
+
+async def test_one_camera_sync_uses_its_login(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    media = FakeMediaServer()
+
+    await sync_camera(db_session, media, camera.id, {"CAM_01_LOGIN": "v:pw"})
+
+    assert media.paths["cam-01"]["source"] == "rtsp://v:pw@media-server/cam-01"
+
+
+async def test_logins_come_from_the_process_environment(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    monkeypatch.setenv("CAM_01_LOGIN", "env-user:env-pw")
+    media = FakeMediaServer()
+
+    await sync_cameras(db_session, media)
+    one = await sync_camera(db_session, media, camera.id)
+
+    assert (
+        media.paths["cam-01"]["source"] == "rtsp://env-user:env-pw@media-server/cam-01"
+    )
+    assert one.changed == 0
+
+
+async def test_the_password_never_reaches_the_logs(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    second = await make_camera("cam-02")
+    await add_login(db_session, second, "CAM_02_LOGIN")
+    media = FakeMediaServer({"cam-01": rtsp("rtsp://media-server/cam-01")})
+    media.failing.add("cam-02")
+
+    await sync_cameras(
+        db_session, media, {"CAM_01_LOGIN": "u1:pw-one", "CAM_02_LOGIN": "u2:pw-two"}
+    )
+
+    assert "pw-one" not in caplog.text
+    assert "pw-two" not in caplog.text
+    assert "CAM_0" not in caplog.text

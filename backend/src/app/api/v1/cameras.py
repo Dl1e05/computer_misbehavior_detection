@@ -128,8 +128,8 @@ class CameraCreate(BaseModel):
     name: Name
     source_type: CameraSourceType
     source_ref: Source
-    # The NAME of the variable holding the password in the media server's
-    # environment (§14.4); never the password.
+    # The NAME of the variable holding the camera's "login:password" in the
+    # backend's environment (§14.4), CAM_...; never the password.
     secret_ref: SecretRef | None = None
 
 

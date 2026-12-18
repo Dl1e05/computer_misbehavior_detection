@@ -158,3 +158,29 @@ async def test_without_a_media_server_the_change_is_just_saved(
     admin = await headers_for(Role.ADMINISTRATOR)
 
     assert (await client.post(URL, json=NEW, headers=admin)).status_code == 201
+
+
+async def test_a_camera_with_a_login_gets_it_only_in_the_media_server(
+    client: AsyncClient,
+    headers_for: Headers,
+    media: FakeMediaServer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # T-SEC-01: the password is in the media server's path, nowhere else.
+    caplog.set_level(logging.DEBUG)
+    monkeypatch.setenv("CAM_LOBBY_LOGIN", "viewer:Pa55-w0rd")
+    admin = await headers_for(Role.ADMINISTRATOR)
+
+    response = await client.post(
+        URL, json=NEW | {"secret_ref": "CAM_LOBBY_LOGIN"}, headers=admin
+    )
+    listed = await client.get(URL, headers=admin)
+
+    assert response.status_code == 201
+    assert (
+        media.paths["cam-lobby"]["source"] == "rtsp://viewer:Pa55-w0rd@10.0.0.5/stream"
+    )
+    for text in (response.text, listed.text, caplog.text):
+        assert "Pa55-w0rd" not in text
+        assert "CAM_LOBBY_LOGIN" not in text

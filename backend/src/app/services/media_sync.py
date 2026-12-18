@@ -12,11 +12,19 @@ Two ways in:
   first missed, and every path after a media server restart (paths added
   through its API are not kept across one).
 
-Logs name the camera code and what was done, never the source.
+A stream camera with a login (camera_secrets.secret_ref) gets it from the
+backend's environment (domain.camera_logins). If it is missing or
+malformed, the camera's path is left as it is and the sync counts it as
+failed: changing a working camera to one with no login would only stop it.
+
+Logs name the camera code and what was done, never the source, the
+variable's name or the password.
 """
 
 import logging
+import os
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,7 +32,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.archive.media import MediaServer, MediaServerError
-from app.db.models import Camera
+from app.db.models import Camera, CameraSecret
+from app.domain.camera import CameraSourceType
+from app.domain.camera_logins import CameraLogin, LoginProblem, read_login
 from app.domain.media_paths import needs_change, path_config
 
 logger = logging.getLogger(__name__)
@@ -42,20 +52,40 @@ class SyncResult:
         return self.added + self.replaced + self.deleted
 
 
-async def sync_cameras(session: AsyncSession, media: MediaServer) -> SyncResult:
+async def sync_cameras(
+    session: AsyncSession,
+    media: MediaServer,
+    environ: Mapping[str, str] | None = None,
+) -> SyncResult:
     """Brings every camera's path in step. Raises MediaServerError if the
     media server cannot be asked at all; one path failing is counted and
     the rest go on."""
     cameras = (await session.scalars(select(Camera).order_by(Camera.code))).all()
+    refs = {
+        camera_id: ref
+        for camera_id, ref in await session.execute(
+            select(CameraSecret.camera_id, CameraSecret.secret_ref)
+        )
+    }
     current = await media.path_configs()
     result = SyncResult()
     for camera in cameras:
-        await _apply(media, camera, current.get(camera.code), result)
+        await _apply(
+            media,
+            camera,
+            refs.get(camera.id),
+            current.get(camera.code),
+            result,
+            os.environ if environ is None else environ,
+        )
     return result
 
 
 async def sync_camera(
-    session: AsyncSession, media: MediaServer, camera_id: uuid.UUID
+    session: AsyncSession,
+    media: MediaServer,
+    camera_id: uuid.UUID,
+    environ: Mapping[str, str] | None = None,
 ) -> SyncResult:
     """Brings one camera's path in step, as saved now (read again, so the
     latest of two quick changes wins)."""
@@ -67,17 +97,42 @@ async def sync_camera(
     )
     if camera is None:
         return result
-    await _apply(media, camera, await media.path_config(camera.code), result)
+    ref = await session.scalar(
+        select(CameraSecret.secret_ref).where(CameraSecret.camera_id == camera_id)
+    )
+    await _apply(
+        media,
+        camera,
+        ref,
+        await media.path_config(camera.code),
+        result,
+        os.environ if environ is None else environ,
+    )
     return result
 
 
 async def _apply(
     media: MediaServer,
     camera: Camera,
+    secret_ref: str | None,
     current: dict[str, Any] | None,
     result: SyncResult,
+    environ: Mapping[str, str],
 ) -> None:
-    desired = path_config(camera.source_type, camera.source_ref)
+    login: CameraLogin | None = None
+    if camera.enabled and secret_ref and camera.source_type is CameraSourceType.RTSP:
+        found = read_login(secret_ref, environ)
+        if isinstance(found, LoginProblem):
+            result.failed += 1
+            # The problem only: the variable's name is not logged either.
+            logger.warning(
+                "media path of camera %s not synced: its login is unusable (%s)",
+                camera.code,
+                found,
+            )
+            return
+        login = found
+    desired = path_config(camera.source_type, camera.source_ref, login)
     try:
         if not camera.enabled:
             if current is not None:

@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.domain.camera import CameraSourceType
+from app.domain.camera_logins import CameraLogin, with_login
 
 # Where file cameras' videos are, inside the media server's container
 # (compose mounts it). A file camera's source is a path inside it.
@@ -21,17 +22,21 @@ VIDEOS_DIR = "/videos"
 MANAGED_KEYS = ("source", "sourceOnDemand", "runOnInit", "runOnInitRestart")
 
 
-def path_config(source_type: CameraSourceType, source: str) -> dict[str, Any]:
+def path_config(
+    source_type: CameraSourceType, source: str, login: CameraLogin | None = None
+) -> dict[str, Any]:
     """What the media server's path for this camera must hold.
 
     `source` is the camera's source as stored (no login in it; a file's
     path was checked to stay inside VIDEOS_DIR by camera.source_problem).
+    A stream camera's login, if it has one, goes into its address here; a
+    file needs none. The result may so hold a password: never log it.
     """
     if source_type is CameraSourceType.RTSP:
         # Pulled by the media server all the time, not when someone
         # watches: it records the ring buffer the clips are cut from.
         return {
-            "source": source,
+            "source": source if login is None else with_login(source, login),
             "sourceOnDemand": False,
             "runOnInit": "",
             "runOnInitRestart": False,

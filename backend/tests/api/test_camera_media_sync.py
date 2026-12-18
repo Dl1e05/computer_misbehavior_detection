@@ -11,7 +11,11 @@ from tests.api.conftest import Headers
 from tests.services.test_media_sync import FakeMediaServer
 
 from app.api.v1 import cameras as cameras_api
+from app.domain.camera import CameraSourceType
+from app.domain.camera_logins import CameraLogin
 from app.domain.incident import Role
+from app.domain.media_paths import path_config
+from app.services.media_sync import load_camera
 
 URL = "/api/v1/cameras"
 NEW = {
@@ -184,3 +188,89 @@ async def test_a_camera_with_a_login_gets_it_only_in_the_media_server(
     for text in (response.text, listed.text, caplog.text):
         assert "Pa55-w0rd" not in text
         assert "CAM_LOBBY_LOGIN" not in text
+
+
+async def test_the_database_read_has_no_time_limit(
+    client: AsyncClient,
+    headers_for: Headers,
+    media: FakeMediaServer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Only the media server's part is timed: cancelling a query would leave
+    # the request's session in doubt.
+    monkeypatch.setattr(cameras_api, "MEDIA_SYNC_TIMEOUT", 0.05)
+
+    async def slow(*args: Any) -> Any:
+        await asyncio.sleep(0.2)
+        return await load_camera(*args)
+
+    monkeypatch.setattr(cameras_api, "load_camera", slow)
+    admin = await headers_for(Role.ADMINISTRATOR)
+
+    response = await client.post(URL, json=NEW, headers=admin)
+
+    assert response.status_code == 201
+    assert media.calls == [("add", "cam-lobby")]
+
+
+@pytest.mark.parametrize(
+    ("change", "rewritten"),
+    [
+        ({"name": "Lobby 2"}, False),
+        ({"enabled": True}, True),
+        ({"source_type": "rtsp"}, True),
+        ({"source_ref": "rtsp://10.0.0.5/stream"}, True),
+        ({"secret_ref": "CAM_LOBBY_LOGIN"}, True),
+    ],
+)
+async def test_a_login_path_is_rewritten_only_when_the_path_may_differ(
+    client: AsyncClient,
+    headers_for: Headers,
+    media: FakeMediaServer,
+    monkeypatch: pytest.MonkeyPatch,
+    change: dict[str, Any],
+    rewritten: bool,
+) -> None:
+    # A rewrite restarts the camera's stream: not for a new name.
+    monkeypatch.setenv("CAM_LOBBY_LOGIN", "viewer:pw")
+    admin = await headers_for(Role.ADMINISTRATOR)
+    created = (
+        await client.post(
+            URL, json=NEW | {"secret_ref": "CAM_LOBBY_LOGIN"}, headers=admin
+        )
+    ).json()
+
+    response = await client.patch(
+        f"{URL}/{created['id']}",
+        json={"expected_version": created["version"], **change},
+        headers=admin,
+    )
+
+    assert response.status_code == 200
+    assert (media.calls[-1] == ("replace", "cam-lobby")) is rewritten
+    assert len(media.calls) == (2 if rewritten else 1)
+
+
+async def test_a_new_camera_is_not_forced(
+    client: AsyncClient,
+    headers_for: Headers,
+    media: FakeMediaServer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A path left from before (same code, say after a database restore)
+    # matching the camera, login and all, is kept as it is.
+    monkeypatch.setenv("CAM_LOBBY_LOGIN", "viewer:pw")
+    login = CameraLogin(user="viewer", password="pw")
+    media.paths["cam-lobby"] = {
+        "name": "cam-lobby",
+        **path_config(CameraSourceType.RTSP, "rtsp://10.0.0.5/stream", login),
+    }
+    admin = await headers_for(Role.ADMINISTRATOR)
+
+    response = await client.post(
+        URL, json=NEW | {"secret_ref": "CAM_LOBBY_LOGIN"}, headers=admin
+    )
+
+    assert response.status_code == 201
+    assert media.single_reads == 1
+    assert media.calls == []

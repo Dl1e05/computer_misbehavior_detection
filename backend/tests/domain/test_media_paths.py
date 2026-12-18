@@ -1,17 +1,21 @@
 """A camera's path in the media server (domain.media_paths)."""
 
 import shlex
+from pathlib import Path
 
 import pytest
+import yaml
 
 from app.domain.camera import CameraSourceType
 from app.domain.camera_logins import CameraLogin
 from app.domain.media_paths import (
     MANAGED_KEYS,
+    RESERVED_PATHS,
     VIDEOS_DIR,
     has_login,
     needs_change,
     path_config,
+    path_reserved,
 )
 
 RTSP = CameraSourceType.RTSP
@@ -105,3 +109,21 @@ def test_which_paths_hold_a_login() -> None:
     assert has_login(path_config(RTSP, "rtsp://h/s", login)) is True
     assert has_login(path_config(RTSP, "rtsp://h/s")) is False
     assert has_login(path_config(FILE, "a.mp4", login)) is False
+
+
+def test_the_media_servers_own_paths_are_reserved() -> None:
+    # Every static path of both configs, so a camera cannot take one over.
+    root = Path(__file__).resolve().parents[2]
+    for config in ("media/mediamtx.yml", "stand/mediamtx.yml"):
+        paths = yaml.safe_load((root / config).read_text())["paths"]
+        assert set(paths) <= RESERVED_PATHS, config
+
+
+@pytest.mark.parametrize("code", ["all", "all_others", "test-pattern", "Test-Pattern"])
+def test_reserved_codes(code: str) -> None:
+    assert path_reserved(code) is True
+
+
+@pytest.mark.parametrize("code", ["cam-01", "all-1", "test-pattern2", "allothers"])
+def test_ordinary_codes(code: str) -> None:
+    assert path_reserved(code) is False

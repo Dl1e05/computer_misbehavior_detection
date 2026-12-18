@@ -25,6 +25,17 @@ MANAGED_KEYS = ("source", "sourceOnDemand", "runOnInit", "runOnInitRestart")
 # against MediaMTX 1.22): never the real one.
 REDACTED = "<redacted>"
 
+# Path names the media server's own config uses (media/mediamtx.yml,
+# stand/mediamtx.yml; a test keeps this in step) or gives a meaning: a
+# camera named so would overwrite them, or delete them once disabled.
+RESERVED_PATHS = frozenset({"all", "all_others", "test-pattern"})
+
+
+def path_reserved(code: str) -> bool:
+    """Whether a camera may not have this code (any letter case, so no
+    near-copy of a reserved name either)."""
+    return code.lower() in RESERVED_PATHS
+
 
 def path_config(
     source_type: CameraSourceType, source: str, login: CameraLogin | None = None

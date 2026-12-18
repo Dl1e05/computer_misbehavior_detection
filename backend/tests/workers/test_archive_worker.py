@@ -6,6 +6,7 @@ real ones.
 
 import asyncio
 import logging
+import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -735,35 +736,93 @@ async def test_worker_syncs_again_after_the_interval(
         await asyncio.gather(task, return_exceptions=True)
 
 
-@pytest.mark.usefixtures("reachable")
-async def test_logins_are_written_again_on_the_first_sync_only(
-    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # A new stand/cameras.env comes with a restart; not seen by comparing.
+async def run_syncs(
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    results: list[SyncResult | MediaServerError],
+) -> list[bool | set[uuid.UUID]]:
+    """Runs the worker until it made len(results) syncs, answering each
+    with the next result; what it forced each time."""
     monkeypatch.setattr(worker, "TICK", 0.01)
     monkeypatch.setattr(worker, "MEDIA_SYNC_EVERY", 0.05)
-    forced: list[bool] = []
+    forced: list[bool | set[uuid.UUID]] = []
     done = asyncio.Event()
 
-    async def watching(*args: Any, force_logins: bool, **kwargs: Any) -> SyncResult:
-        forced.append(force_logins)
-        if len(forced) == 1:
-            raise MediaServerError("ConnectError")  # the first one fails
-        if len(forced) >= 4:
+    async def watching(
+        *args: Any, force_logins: bool | set[uuid.UUID], **kwargs: Any
+    ) -> SyncResult:
+        forced.append(
+            force_logins if isinstance(force_logins, bool) else set(force_logins)
+        )
+        answer = results[min(len(forced), len(results)) - 1]
+        if len(forced) >= len(results):
             done.set()
-        return SyncResult()
+        if isinstance(answer, MediaServerError):
+            raise answer
+        return answer
 
     monkeypatch.setattr(worker, "sync_cameras", watching)
-    task = asyncio.create_task(worker.run(migrated_db))
+    task = asyncio.create_task(worker.run(settings))
     try:
         async with asyncio.timeout(TIMEOUT):
             await done.wait()
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+    return forced[: len(results)]
 
-    # Forced until one sync got through, then never again.
-    assert forced[:4] == [True, True, False, False]
+
+@pytest.mark.usefixtures("reachable")
+async def test_logins_are_written_again_until_a_sync_gets_through(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A new stand/cameras.env comes with a restart; not seen by comparing.
+    forced = await run_syncs(
+        migrated_db,
+        monkeypatch,
+        [MediaServerError("ConnectError"), SyncResult(), SyncResult(), SyncResult()],
+    )
+
+    # Every camera until one sync got through, then none.
+    assert forced == [True, True, set(), set()]
+
+
+@pytest.mark.usefixtures("reachable")
+async def test_a_camera_left_unfinished_is_forced_until_it_is_written(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # One forced rewrite failing must not lose that camera's new password.
+    one, two = uuid.uuid4(), uuid.uuid4()
+    forced = await run_syncs(
+        migrated_db,
+        monkeypatch,
+        [
+            SyncResult(failed=2, unfinished={one, two}),
+            SyncResult(failed=1, unfinished={two}),
+            # A camera unfinished now but written before is not forced again.
+            SyncResult(failed=1, unfinished={one}),
+            SyncResult(),
+        ],
+    )
+
+    assert forced == [True, {one, two}, {two}, set()]
+
+
+async def test_the_sync_has_a_time_budget(
+    sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budgets: list[float | None] = []
+
+    async def watching(*args: Any, budget: float | None, **kwargs: Any) -> SyncResult:
+        budgets.append(budget)
+        return SyncResult()
+
+    monkeypatch.setattr(worker, "sync_cameras", watching)
+
+    await worker.sync_media_paths(sessions, media_stub())
+
+    assert budgets == [worker.MEDIA_SYNC_BUDGET]
+    assert worker.MEDIA_SYNC_BUDGET < worker.MEDIA_SYNC_EVERY
 
 
 async def test_a_media_server_that_is_down_only_skips_a_sync(
@@ -776,8 +835,8 @@ async def test_a_media_server_that_is_down_only_skips_a_sync(
 
     monkeypatch.setattr(worker, "sync_cameras", down)
 
-    await worker.sync_media_paths(sessions, media_stub())
-
+    # None: it did not run, so nothing counts as written.
+    assert await worker.sync_media_paths(sessions, media_stub()) is None
     assert "camera paths not synced: ConnectError" in caplog.text
 
 
@@ -791,8 +850,7 @@ async def test_a_bug_in_the_sync_does_not_stop_the_worker(
 
     monkeypatch.setattr(worker, "sync_cameras", broken)
 
-    await worker.sync_media_paths(sessions, media_stub())
-
+    assert await worker.sync_media_paths(sessions, media_stub()) is None
     assert "camera path sync failed" in caplog.text
 
 
@@ -849,11 +907,13 @@ async def test_a_sync_with_nothing_to_do_is_quiet(
 ) -> None:
     caplog.set_level(logging.INFO, logger="app.workers.archive")
 
+    answer = SyncResult()
+
     async def nothing(*args: Any, **kwargs: Any) -> SyncResult:
-        return SyncResult()
+        return answer
 
     monkeypatch.setattr(worker, "sync_cameras", nothing)
 
-    await worker.sync_media_paths(sessions, media_stub())
+    assert await worker.sync_media_paths(sessions, media_stub()) is answer
 
     assert "camera paths" not in caplog.text

@@ -25,7 +25,7 @@ import logging
 import signal
 import time
 import uuid
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Set
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -38,7 +38,7 @@ from app.db.session import build_engine, create_session_factory, wait_for_databa
 from app.domain.worker import WorkerName
 from app.services.archive import copy_due_clips
 from app.services.clip_retention import delete_expired_clips
-from app.services.media_sync import sync_cameras
+from app.services.media_sync import SyncResult, sync_cameras
 from app.services.worker_status import REPORT_EVERY, save_worker_status
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,9 @@ RETENTION_BACKLOG_PAUSE = 5.0
 # Seconds between camera path syncs: how long a media server restart, or a
 # change the API could not pass on, leaves a camera unrecorded at most.
 MEDIA_SYNC_EVERY = 60.0
+# The most one camera path sync may take (checked between cameras): the
+# rest waits for the next one rather than the clips.
+MEDIA_SYNC_BUDGET = 30.0
 
 
 async def report_running(
@@ -118,22 +121,25 @@ async def sync_media_paths(
     sessions: async_sessionmaker[AsyncSession],
     media: MediaServer,
     *,
-    force_logins: bool = False,
-) -> bool:
-    """One camera path sync; returns whether it ran. A media server that
-    does not answer, or a bug, is logged: it must not stop the copying. An
-    unreachable database is raised, for the loop's usual wait."""
+    force_logins: bool | Set[uuid.UUID] = False,
+) -> SyncResult | None:
+    """One camera path sync, within MEDIA_SYNC_BUDGET; its result, or None
+    if it did not run. A media server that does not answer, or a bug, is
+    logged: it must not stop the copying. An unreachable database is
+    raised, for the loop's usual wait."""
     try:
         async with sessions() as session:
-            result = await sync_cameras(session, media, force_logins=force_logins)
+            result = await sync_cameras(
+                session, media, force_logins=force_logins, budget=MEDIA_SYNC_BUDGET
+            )
     except MediaServerError as error:
         logger.warning("camera paths not synced: %s", error)
-        return False
+        return None
     except Exception as error:
         if is_database_unavailable(error):
             raise
         logger.exception("camera path sync failed")
-        return False
+        return None
     if result.changed or result.failed:
         logger.info(
             "camera paths: %d added, %d updated, %d removed, %d failed",
@@ -142,7 +148,7 @@ async def sync_media_paths(
             result.deleted,
             result.failed,
         )
-    return True
+    return result
 
 
 async def keep_reporting(
@@ -185,9 +191,10 @@ async def run(settings: Settings) -> None:
         # Monotonic: a clock set back must not stop the sweeps.
         next_retention = time.monotonic()
         next_media_sync = time.monotonic()
-        # Logins may be new since the last run (media_sync): written again
-        # once, on the first sync that gets through.
-        logins_written = False
+        # Logins may be new since the last run (media_sync): every camera is
+        # forced (None) until a sync gets through, then only those it left
+        # unfinished, until each was written once.
+        logins_pending: set[uuid.UUID] | None = None
         delay = TICK
         while True:
             if reporting.done():
@@ -208,10 +215,17 @@ async def run(settings: Settings) -> None:
                         RETENTION_BACKLOG_PAUSE if more else RETENTION_SWEEP_EVERY
                     )
                 if time.monotonic() >= next_media_sync:
-                    ran = await sync_media_paths(
-                        sessions, media, force_logins=not logins_written
+                    synced = await sync_media_paths(
+                        sessions,
+                        media,
+                        force_logins=True if logins_pending is None else logins_pending,
                     )
-                    logins_written = logins_written or ran
+                    if synced is not None:
+                        logins_pending = (
+                            synced.unfinished
+                            if logins_pending is None
+                            else logins_pending & synced.unfinished
+                        )
                     next_media_sync = time.monotonic() + MEDIA_SYNC_EVERY
             except Exception as error:
                 # Errors of single clips are handled inside; anything else is

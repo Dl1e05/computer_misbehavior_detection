@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import Camera, CameraSecret
 from app.domain.audit import AuditObjectType
 from app.domain.camera import CameraSourceType, secret_ref_valid, source_problem
+from app.domain.media_paths import path_reserved
 from app.services.changes import (
     Actor,
     ChangeFailed,
@@ -48,6 +49,10 @@ async def create(session: AsyncSession, new: NewCamera, *, actor: Actor) -> Came
     """Adds the camera, or raises ChangeFailed. The caller commits."""
     _check_source(new.source_type, new.source_ref)
     _check_secret_ref(new.secret_ref)
+    if path_reserved(new.code):
+        raise ChangeFailed(
+            400, "CODE_RESERVED", "This code is a media server path of its own."
+        )
     if await session.scalar(select(Camera.id).where(Camera.code == new.code)):
         raise _code_taken()
     camera = Camera(

@@ -27,7 +27,7 @@ from app.domain.audit import AuditObjectType
 from app.domain.camera import CameraSourceType, CameraStatus
 from app.services import cameras
 from app.services.changes import ChangeFailed
-from app.services.media_sync import sync_camera
+from app.services.media_sync import apply_camera, load_camera
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +188,7 @@ async def create_camera(
         ) from None
     out = camera_out(camera)
     await session.commit()
-    await sync_to_media_server(request, session, camera.id)
+    await sync_to_media_server(request, session, camera.id, force_logins=False)
     return out
 
 
@@ -220,24 +220,40 @@ async def update_camera(
         ) from None
     out = camera_out(camera)
     await session.commit()
-    await sync_to_media_server(request, session, camera.id)
+    await sync_to_media_server(
+        request,
+        session,
+        camera.id,
+        # A login change cannot be seen by comparing (media_sync); a new
+        # name needs no rewrite, which would restart the camera's stream.
+        force_logins=bool(body.model_fields_set & PATH_FIELDS),
+    )
     return out
 
 
+# What a camera's media server path depends on.
+PATH_FIELDS = frozenset({"source_type", "source_ref", "secret_ref", "enabled"})
+
+
 async def sync_to_media_server(
-    request: Request, session: SessionDep, camera_id: uuid.UUID
+    request: Request, session: SessionDep, camera_id: uuid.UUID, *, force_logins: bool
 ) -> None:
     """Gives the saved change to the media server now, if it answers.
 
     After the commit, and never an error: the change is saved, and the
-    archive worker syncs every camera each minute anyway.
+    archive worker syncs every camera each minute anyway. Only the media
+    server's part has a time limit: cancelling a database query would
+    leave the request's session in doubt.
     """
     media: MediaServer | None = getattr(request.app.state, "media_server", None)
     if media is None:
         return
     try:
+        camera = await load_camera(session, camera_id)
+        if camera is None:
+            return
         await asyncio.wait_for(
-            sync_camera(session, media, camera_id), MEDIA_SYNC_TIMEOUT
+            apply_camera(media, camera, force_logins=force_logins), MEDIA_SYNC_TIMEOUT
         )
     except (MediaServerError, TimeoutError) as error:
         logger.warning(

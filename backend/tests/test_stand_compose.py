@@ -1,0 +1,208 @@
+"""The stand's compose file and image keep their promises (SRS §18, §14).
+
+Nothing here starts containers; these read the files. README.md, "Stand",
+has the check of the running stand.
+"""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from app.config import Settings
+
+ROOT = Path(__file__).resolve().parents[1]
+APP_SERVICES = ["api", "events-worker", "timers-worker", "archive-worker"]
+WORKERS = ["events-worker", "timers-worker", "archive-worker"]
+# Logins with more rights than the app's: never in the app's containers.
+OWNER_LOGINS = {"DB_MIGRATION_USER", "DB_MIGRATION_PASSWORD"}
+STORAGE_ADMIN = {"CLIP_STORAGE_ADMIN_USER", "CLIP_STORAGE_ADMIN_PASSWORD"}
+
+
+@pytest.fixture(scope="module")
+def stand() -> dict[str, Any]:
+    loaded: dict[str, Any] = yaml.safe_load((ROOT / "compose.yaml").read_text())
+    return loaded
+
+
+def services(stand: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = stand["services"]
+    return found
+
+
+def environment(stand: dict[str, Any], service: str) -> dict[str, Any]:
+    env: dict[str, Any] = services(stand)[service].get("environment", {})
+    return env
+
+
+@pytest.mark.parametrize("service", APP_SERVICES)
+def test_every_app_setting_reaches_the_app(stand: dict[str, Any], service: str) -> None:
+    # A setting missing here would silently keep its default on the stand.
+    wanted = {name.upper() for name in Settings.model_fields} - OWNER_LOGINS
+    wanted -= STORAGE_ADMIN
+
+    assert wanted <= set(environment(stand, service))
+
+
+@pytest.mark.parametrize("service", APP_SERVICES)
+def test_stronger_logins_never_reach_the_app(
+    stand: dict[str, Any], service: str
+) -> None:
+    config = services(stand)[service]
+
+    assert not (OWNER_LOGINS | STORAGE_ADMIN) & set(environment(stand, service))
+    # The whole .env would bring them.
+    assert "env_file" not in config
+
+
+def test_only_the_migration_job_gets_the_schema_owner(stand: dict[str, Any]) -> None:
+    owners = [
+        name for name in services(stand) if OWNER_LOGINS & set(environment(stand, name))
+    ]
+
+    assert owners == ["migrate"]
+
+
+def test_only_the_storage_services_get_the_storage_admin(
+    stand: dict[str, Any],
+) -> None:
+    # The storage itself and its setup job use the admin login (MINIO_ROOT_*).
+    admins = [
+        name
+        for name, config in services(stand).items()
+        if any(
+            "CLIP_STORAGE_ADMIN" in str(v)
+            for v in config.get("environment", {}).values()
+        )
+    ]
+    named = [
+        name
+        for name in services(stand)
+        if STORAGE_ADMIN & set(environment(stand, name))
+    ]
+
+    assert admins == ["clip-storage", "clip-storage-setup"]
+    assert named == []
+
+
+def test_no_service_reads_the_whole_env_file(stand: dict[str, Any]) -> None:
+    assert [n for n, s in services(stand).items() if "env_file" in s] == []
+
+
+def published(stand: dict[str, Any]) -> dict[str, list[str]]:
+    return {n: s["ports"] for n, s in services(stand).items() if "ports" in s}
+
+
+def test_only_the_proxy_broker_tls_and_webrtc_are_published(
+    stand: dict[str, Any],
+) -> None:
+    ports = published(stand)
+
+    assert set(ports) == {"proxy", "mqtt", "media-server"}
+    # The broker: the TLS listener only, never the plain one.
+    assert [p.split(":")[-1] for p in ports["mqtt"]] == ["8883"]
+    # WebRTC: the same port outside and inside, where the media server
+    # listens (MTX_WEBRTCLOCAL*ADDRESS) and which it tells browsers.
+    webrtc = "${STAND_WEBRTC_PORT:-8189}"
+    assert sorted(ports["media-server"]) == [
+        f"{webrtc}:{webrtc}/tcp",
+        f"{webrtc}:{webrtc}/udp",
+    ]
+    env = environment(stand, "media-server")
+    assert env["MTX_WEBRTCLOCALUDPADDRESS"] == f":{webrtc}"
+    assert env["MTX_WEBRTCLOCALTCPADDRESS"] == f":{webrtc}"
+
+
+def test_the_internal_services_are_on_the_internal_network_only(
+    stand: dict[str, Any],
+) -> None:
+    assert stand["networks"]["backend"]["internal"] is True
+    for name in ["database", "clip-storage", "migrate", *WORKERS]:
+        assert services(stand)[name]["networks"] == ["backend"], name
+
+
+def test_the_api_trusts_client_addresses_only_from_the_edge(
+    stand: dict[str, Any],
+) -> None:
+    edge = stand["networks"]["edge"]["ipam"]["config"][0]["subnet"]
+
+    assert environment(stand, "api")["FORWARDED_ALLOW_IPS"] == edge
+    # The edge holds the proxy, the frontend and the API, nothing else.
+    on_edge = [n for n, s in services(stand).items() if "edge" in s.get("networks", [])]
+    assert sorted(on_edge) == ["api", "frontend", "proxy"]
+
+
+def test_live_view_is_allowed_only_from_the_frontends_network(
+    stand: dict[str, Any],
+) -> None:
+    media = stand["networks"]["media"]["ipam"]["config"][0]["subnet"]
+    env = environment(stand, "media-server")
+    # The third login of stand/mediamtx.yml is the read-only one.
+    users = yaml.safe_load((ROOT / "stand" / "mediamtx.yml").read_text())
+    viewer = users["authInternalUsers"][2]
+
+    assert viewer["permissions"] == [{"action": "read"}]
+    assert env["MTX_AUTHINTERNALUSERS_2_IPS"] == media
+    on_media = [
+        n for n, s in services(stand).items() if "media" in s.get("networks", [])
+    ]
+    assert sorted(on_media) == ["frontend", "media-server"]
+
+
+@pytest.mark.parametrize("service", APP_SERVICES)
+def test_the_app_starts_after_its_dependencies(
+    stand: dict[str, Any], service: str
+) -> None:
+    # SRS §18.2: migrations, broker, media server and storage come first.
+    assert services(stand)[service]["depends_on"] == {
+        "migrate": {"condition": "service_completed_successfully"},
+        "mqtt": {"condition": "service_healthy"},
+        "media-server": {"condition": "service_healthy"},
+        "clip-storage-setup": {"condition": "service_completed_successfully"},
+    }
+
+
+def test_the_frontend_waits_for_a_healthy_api(stand: dict[str, Any]) -> None:
+    assert services(stand)["frontend"]["depends_on"] == {
+        "api": {"condition": "service_healthy"}
+    }
+
+
+def test_plain_http_only_redirects() -> None:
+    # T-SEC-03: the one plain HTTP site only redirects to HTTPS.
+    caddyfile = (ROOT / "stand" / "Caddyfile").read_text()
+    sites = [line for line in caddyfile.splitlines() if line.endswith("{")]
+    http_site = caddyfile.split("http:// {\n", 1)[1].split("\n}", 1)[0]
+    body = [line.strip() for line in http_site.splitlines()]
+
+    assert [s for s in sites if "http://" in s] == ["http:// {"]
+    assert body == [
+        "redir https://{$STAND_HOST}:{$STAND_HTTPS_PORT:443}{uri} permanent"
+    ]
+    assert "Strict-Transport-Security" in caddyfile
+
+
+def test_the_image_hides_query_strings_and_trusts_the_proxy() -> None:
+    dockerfile = (ROOT / "Dockerfile").read_text()
+
+    assert '"--no-access-log"' in dockerfile
+    assert '"--proxy-headers"' in dockerfile
+    assert "\nUSER app\n" in dockerfile
+
+
+def test_secrets_and_the_spec_stay_out_of_the_image() -> None:
+    lines = (ROOT / ".dockerignore").read_text().splitlines()
+    rules = [line for line in lines if line and not line.startswith("#")]
+
+    # Everything is left out, then only what the build needs is let in.
+    assert rules[0] == "*"
+    allowed = {rule[1:].rstrip("/") for rule in rules if rule.startswith("!")}
+    assert allowed == {
+        "pyproject.toml",
+        "README.md",
+        "uv.lock",
+        "src",
+        "alembic.ini",
+        "migrations",
+    }

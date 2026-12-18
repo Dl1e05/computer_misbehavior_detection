@@ -1,12 +1,14 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import Field, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 from app.domain.face import EMBEDDING_DIM
+
+STAND_PREFIX = "stand_"
 
 
 class Settings(BaseSettings):
@@ -18,6 +20,22 @@ class Settings(BaseSettings):
         # Never echo rejected values (e.g. a too-short key) into error messages.
         hide_input_in_errors=True,
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _skip_stand_keys(cls, data: Any) -> Any:
+        # The stand's compose file (compose.yaml) reads its own STAND_* keys
+        # from the same .env; they are not the app's. Any other unknown key
+        # still stops the app (extra="forbid"), so a typo is never ignored;
+        # and a real setting named stand_* would still be read.
+        if isinstance(data, dict):
+            return {
+                key: value
+                for key, value in data.items()
+                if str(key).lower() in cls.model_fields
+                or not str(key).lower().startswith(STAND_PREFIX)
+            }
+        return data
 
     # Timers, in seconds
     timer_suspicion_seconds: PositiveInt = 10
@@ -131,6 +149,21 @@ class Settings(BaseSettings):
     session_ttl_seconds: PositiveInt = 8 * 60 * 60
     login_max_failures: PositiveInt = 5
     login_lock_seconds: PositiveInt = 15 * 60
+
+    # Rate limits, requests a minute (SRS §14.8, proposed values). Kept in
+    # the API process's memory (app.api.rate_limits).
+    # Logins from one address: a shift starting behind one office address
+    # must still get in.
+    rate_limit_login_per_address: PositiveInt = 30
+    # Logins to one name, from anywhere: guessing spread over addresses.
+    # The lock after failed logins (above) still applies.
+    rate_limit_login_per_name: PositiveInt = 10
+    # Identification calls of one user: views and decisions together.
+    rate_limit_identification_per_user: PositiveInt = 60
+    # Refused clip links from one address: each refusal is audited, so a
+    # flood of bad links would flood the audit. Valid playback is not
+    # counted (a player asks many times for one link).
+    rate_limit_clip_refusals_per_address: PositiveInt = 30
 
     # Independent signing secrets (SRS §14.4): long enough for HMAC-SHA256
     # and never the same, so a clip link can't pass as a session token.

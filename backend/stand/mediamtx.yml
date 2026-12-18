@@ -1,0 +1,73 @@
+# The stand's media server (MediaMTX, OQ-18). Like media/mediamtx.yml (dev),
+# plus live video for the browser over WebRTC (SRS §18.3 D6), which the
+# frontend reaches at /media/ through the proxy.
+logLevel: info
+
+authMethod: internal
+authInternalUsers:
+  # Inside the container only: the test stream publishes, the healthcheck
+  # asks the API.
+  - user: any
+    pass:
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: publish
+      - action: api
+  # The backend: copies clips, checks health. compose sets the login from
+  # .env (MTX_AUTHINTERNALUSERS_1_USER / _PASS).
+  - user: set-by-compose
+    pass: set-by-compose
+    ips: []
+    permissions:
+      - action: playback
+      - action: api
+  # Live view, with no login: only from the frontend's network (compose
+  # sets it: MTX_AUTHINTERNALUSERS_2_IPS), so only through the proxy. Who
+  # may watch is not checked here yet (README, "Known gaps"). The address
+  # below matches no one (a documentation range) until compose sets it.
+  - user: any
+    pass:
+    ips: ['192.0.2.1/32']
+    permissions:
+      - action: read
+
+rtsp: yes
+rtmp: no
+hls: no
+srt: no
+moq: no
+
+# The browser asks for a stream over HTTPS (/media/, through the proxy);
+# the video itself then comes straight from here over UDP or TCP on
+# webrtcLocal*Address, published by compose. compose also sets
+# webrtcAdditionalHosts to the stand's address, the one browsers reach.
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+
+api: yes
+apiAddress: :9997
+playback: yes
+playbackAddress: :9996
+
+pathDefaults:
+  record: yes
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+  recordFormat: fmp4
+  recordPartDuration: 1s
+  recordSegmentDuration: 10s
+  recordDeleteAfter: 1h
+
+paths:
+  # Test stream for camera cam-01, to check the stand end to end before
+  # real cameras are registered.
+  cam-01:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re
+      -f lavfi -i testsrc2=size=640x360:rate=15
+      -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+  all_others:

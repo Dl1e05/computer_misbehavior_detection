@@ -20,6 +20,7 @@ from app.api.byte_ranges import Unsatisfiable, byte_range
 from app.api.changes import actor_of, refuse
 from app.api.deps import ClipStorageDep, SessionDep, SettingsDep, require, save_refusal
 from app.api.errors import ApiError, request_id_of, validation_error
+from app.api.rate_limits import RateLimitsDep, check, client_address
 from app.archive.storage import NoSuchObject, StorageError
 from app.auth.permissions import Permission
 from app.db.models import Clip, User
@@ -216,10 +217,17 @@ async def checked_link(
     request: Request,
     session: SessionDep,
     settings: SettingsDep,
+    limits: RateLimitsDep,
     token: Annotated[str | None, Query()] = None,
 ) -> Playable:
     """The content route's check: the link (§13.6). A refusal is audited:
-    401 without a link, 403 for a bad, old or no longer allowed one."""
+    401 without a link, 403 for a bad, old or no longer allowed one.
+
+    Refusals are counted per address (§14.8): past the limit, a refusal
+    is answered 429 and not audited. A good link is never limited, even
+    from an address with many refusals (a shared office address): the
+    link is always read first, and a player asks many times for one.
+    """
     try:
         playable = await clips.check_link(
             session,
@@ -229,6 +237,12 @@ async def checked_link(
             now=datetime.now(UTC),
         )
     except ContentRefused as refused:
+        # Checked and counted together, with no await between them: of
+        # many requests refused at once, only the limit's worth pass.
+        refusals = limits.clip_refusals_per_address
+        address = client_address(request)
+        check(request, "clip content", refusals.wait(address))
+        refusals.hit(address)
         await _save_refused(session, request, clip_id, refused)
         raise ApiError(
             refused.status, refused.code, refused.message, refused.details

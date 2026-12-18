@@ -1,0 +1,287 @@
+# The demo stand (SRS §18): everything but the ML module, which runs on the
+# GPU host and connects to the broker over TLS. Settings come from .env, as
+# for development (.env.example lists them); README.md, "Stand", has the
+# runbook. Development uses compose.dev.yaml instead.
+#
+# Published: the proxy (HTTPS, and HTTP that only redirects), the broker's
+# TLS port for the ML, and the media server's WebRTC port for live video.
+# Nothing else is reachable from outside.
+#
+# Start order (§18.2): database, migrations; broker, media server, clip
+# storage; API and workers once all of those are up; frontend and proxy
+# once the API is.
+
+name: cmd-stand
+
+x-backend: &backend
+  build: .
+  image: cmd-backend:stand
+  networks: [backend]
+  # The app's settings. Hosts and ports are the stand's own: the services
+  # below, on the internal network.
+  environment: &backend-env
+    DB_HOST: database
+    DB_PORT: "5432"
+    DB_NAME: ${DB_NAME:?DB_NAME is required in .env}
+    DB_USER: ${DB_USER:?DB_USER is required in .env}
+    DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required in .env}
+    MQTT_HOST: mqtt
+    MQTT_PORT: "1883"
+    MQTT_USERNAME: ${MQTT_USERNAME:?MQTT_USERNAME is required in .env}
+    MQTT_PASSWORD: ${MQTT_PASSWORD:?MQTT_PASSWORD is required in .env}
+    MEDIA_SERVER_HOST: media-server
+    MEDIA_PLAYBACK_PORT: "9996"
+    MEDIA_API_PORT: "9997"
+    MEDIA_SERVER_USER: ${MEDIA_SERVER_USER:?MEDIA_SERVER_USER is required in .env}
+    MEDIA_SERVER_PASSWORD: ${MEDIA_SERVER_PASSWORD:?MEDIA_SERVER_PASSWORD is required in .env}
+    CLIP_STORAGE_HOST: clip-storage
+    CLIP_STORAGE_PORT: "9000"
+    CLIP_STORAGE_ACCESS_KEY: ${CLIP_STORAGE_ACCESS_KEY:?CLIP_STORAGE_ACCESS_KEY is required in .env}
+    CLIP_STORAGE_SECRET_KEY: ${CLIP_STORAGE_SECRET_KEY:?CLIP_STORAGE_SECRET_KEY is required in .env}
+    SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:?SESSION_SIGNING_KEY is required in .env}
+    CLIP_LINK_SIGNING_KEY: ${CLIP_LINK_SIGNING_KEY:?CLIP_LINK_SIGNING_KEY is required in .env}
+    ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:?ML_SERVICE_TOKEN is required in .env}
+    # The rest, by name only: taken from .env when set there, else left out
+    # and the app's default applies. Not the whole .env (env_file): the
+    # schema owner's and the storage admin's logins must not reach the app.
+    # tests/test_stand_compose.py keeps this list in step with app.config.
+    TIMER_SUSPICION_SECONDS:
+    TIMER_ESCALATION_SECONDS:
+    REPEAT_WINDOW_SECONDS:
+    CLIP_PRE_ROLL_SECONDS:
+    CLIP_POST_ROLL_SECONDS:
+    CLOCK_SKEW_WARN_SECONDS:
+    EVENT_MAX_FUTURE_SECONDS:
+    SIGNED_LINK_TTL_SECONDS:
+    ML_HEARTBEAT_TIMEOUT_SECONDS:
+    IDENT_TOP_K:
+    IDENT_MATCH_THRESHOLD:
+    IDENT_MARGIN:
+    EMBEDDING_DIM:
+    FACE_DB_MODEL_VERSION:
+    FACE_HOLD_SECONDS:
+    EVENT_ACK_MODE:
+    RETENTION_PROCESSED_EVENTS_DAYS:
+    RETENTION_DEAD_LETTERS_DAYS:
+    RETENTION_CLOCK_SKEW_DAYS:
+    RETENTION_NOTIFICATIONS_DAYS:
+    RETENTION_SESSIONS_DAYS:
+    RETENTION_PARTICIPANT_EMBEDDINGS_DAYS:
+    RETENTION_CLIPS_DAYS:
+    MQTT_CLIENT_ID:
+    SESSION_TTL_SECONDS:
+    LOGIN_MAX_FAILURES:
+    LOGIN_LOCK_SECONDS:
+    RATE_LIMIT_LOGIN_PER_ADDRESS:
+    RATE_LIMIT_LOGIN_PER_NAME:
+    RATE_LIMIT_IDENTIFICATION_PER_USER:
+    RATE_LIMIT_CLIP_REFUSALS_PER_ADDRESS:
+  restart: unless-stopped
+
+x-worker: &worker
+  <<: *backend
+  # The image's check asks the API; workers report in /health/ready.
+  healthcheck:
+    disable: true
+  depends_on: &app-depends
+    migrate:
+      condition: service_completed_successfully
+    mqtt:
+      condition: service_healthy
+    media-server:
+      condition: service_healthy
+    clip-storage-setup:
+      condition: service_completed_successfully
+
+services:
+  database:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    networks: [backend]
+    environment:
+      POSTGRES_USER: ${DB_MIGRATION_USER:?DB_MIGRATION_USER is required in .env}
+      POSTGRES_PASSWORD: ${DB_MIGRATION_PASSWORD:?DB_MIGRATION_PASSWORD is required in .env}
+      POSTGRES_DB: ${DB_NAME:?DB_NAME is required in .env}
+      APP_DB_USER: ${DB_USER:?DB_USER is required in .env}
+      APP_DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  # Runs once per start (§18.3 D1), as the schema owner; the app itself
+  # never gets that login.
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *backend-env
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:?DB_MIGRATION_USER is required in .env}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?DB_MIGRATION_PASSWORD is required in .env}
+    healthcheck:
+      disable: true
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: "no"
+
+  mqtt:
+    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    networks: [backend, outside]
+    ports:
+      - "${STAND_MQTT_TLS_PORT:-8883}:8883"
+    volumes:
+      - ./stand/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ./stand/certs/mqtt:/mosquitto/certs:ro
+      - mosquitto_data:/mosquitto/data
+    healthcheck:
+      # The plain listener answers only once the broker is up.
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 1883"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  media-server:
+    image: bluenviron/mediamtx:1.22.1-ffmpeg@sha256:60dfca38d79bdf40b608011396ef4f0ed8435c8d5419d99776dee0d0964d180e
+    networks: [backend, media]
+    ports:
+      # WebRTC video to browsers (stand/mediamtx.yml). The same port inside
+      # and out: the media server tells browsers the port it listens on.
+      - "${STAND_WEBRTC_PORT:-8189}:${STAND_WEBRTC_PORT:-8189}/udp"
+      - "${STAND_WEBRTC_PORT:-8189}:${STAND_WEBRTC_PORT:-8189}/tcp"
+    environment:
+      MTX_AUTHINTERNALUSERS_1_USER: ${MEDIA_SERVER_USER:?MEDIA_SERVER_USER is required in .env}
+      MTX_AUTHINTERNALUSERS_1_PASS: ${MEDIA_SERVER_PASSWORD:?MEDIA_SERVER_PASSWORD is required in .env}
+      MTX_AUTHINTERNALUSERS_2_IPS: ${STAND_MEDIA_SUBNET:-172.29.241.0/28}
+      MTX_WEBRTCADDITIONALHOSTS: ${STAND_HOST:?STAND_HOST is required in .env}
+      MTX_WEBRTCLOCALUDPADDRESS: :${STAND_WEBRTC_PORT:-8189}
+      MTX_WEBRTCLOCALTCPADDRESS: :${STAND_WEBRTC_PORT:-8189}
+    volumes:
+      - ./stand/mediamtx.yml:/mediamtx.yml:ro
+      - media_recordings:/recordings
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/info"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  clip-storage:
+    image: cgr.dev/chainguard/minio:latest@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990
+    command: ["server", "/data"]
+    networks: [backend]
+    environment:
+      MINIO_ROOT_USER: ${CLIP_STORAGE_ADMIN_USER:?CLIP_STORAGE_ADMIN_USER is required in .env}
+      MINIO_ROOT_PASSWORD: ${CLIP_STORAGE_ADMIN_PASSWORD:?CLIP_STORAGE_ADMIN_PASSWORD is required in .env}
+    volumes:
+      - clip_data:/data
+    restart: unless-stopped
+
+  clip-storage-setup:
+    image: cgr.dev/chainguard/minio-client:latest-dev@sha256:7d0068d26ca0ecfe404614b8bdc898cf0e66a936e72019e4353ccce290a3210f
+    entrypoint: ["/bin/sh", "/setup/setup.sh"]
+    networks: [backend]
+    environment:
+      HOME: /tmp
+      MINIO_ROOT_USER: ${CLIP_STORAGE_ADMIN_USER:?CLIP_STORAGE_ADMIN_USER is required in .env}
+      MINIO_ROOT_PASSWORD: ${CLIP_STORAGE_ADMIN_PASSWORD:?CLIP_STORAGE_ADMIN_PASSWORD is required in .env}
+      APP_ACCESS_KEY: ${CLIP_STORAGE_ACCESS_KEY:?CLIP_STORAGE_ACCESS_KEY is required in .env}
+      APP_SECRET_KEY: ${CLIP_STORAGE_SECRET_KEY:?CLIP_STORAGE_SECRET_KEY is required in .env}
+    volumes:
+      - ./minio:/setup:ro
+    depends_on:
+      - clip-storage
+    restart: "no"
+
+  api:
+    <<: *backend
+    networks: [backend, edge]
+    environment:
+      <<: *backend-env
+      # Only the proxy and the frontend (the edge network) may say who the
+      # client is (X-Forwarded-For); rate limits count by that address.
+      FORWARDED_ALLOW_IPS: ${STAND_EDGE_SUBNET:-172.29.240.0/28}
+    depends_on: *app-depends
+
+  events-worker:
+    <<: *worker
+    command: ["python", "-m", "app.workers.events"]
+
+  timers-worker:
+    <<: *worker
+    command: ["python", "-m", "app.workers.timers"]
+
+  archive-worker:
+    <<: *worker
+    command: ["python", "-m", "app.workers.archive"]
+
+  # The FE team's image (../frontend/Dockerfile): the built app, and /api
+  # and /media passed on to the API and the media server.
+  frontend:
+    build:
+      context: ../frontend
+      target: production
+    image: cmd-frontend:stand
+    networks: [edge, media]
+    environment:
+      API_UPSTREAM: http://api:8000
+      MEDIA_UPSTREAM: http://media-server:8889
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    networks: [edge]
+    ports:
+      - "${STAND_HTTP_PORT:-80}:${STAND_HTTP_PORT:-80}"
+      - "${STAND_HTTPS_PORT:-443}:${STAND_HTTPS_PORT:-443}"
+    environment:
+      STAND_HOST: ${STAND_HOST:?STAND_HOST is required in .env}
+      STAND_HTTP_PORT: ${STAND_HTTP_PORT:-80}
+      STAND_HTTPS_PORT: ${STAND_HTTPS_PORT:-443}
+      STAND_TLS: ${STAND_TLS:-internal}
+    volumes:
+      - ./stand/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./stand/certs/https:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    restart: unless-stopped
+
+networks:
+  # The database, broker, storage, media server, API and workers. Internal:
+  # no way out, and nothing published from it.
+  backend:
+    internal: true
+  # Proxy, frontend and API. Fixed, as the API trusts this range for client
+  # addresses: change STAND_EDGE_SUBNET if it clashes with a local network.
+  edge:
+    ipam:
+      config:
+        - subnet: ${STAND_EDGE_SUBNET:-172.29.240.0/28}
+  # Frontend and media server: live view requests come only from here.
+  media:
+    ipam:
+      config:
+        - subnet: ${STAND_MEDIA_SUBNET:-172.29.241.0/28}
+  # The broker's published TLS port.
+  outside:
+
+volumes:
+  postgres_data:
+  mosquitto_data:
+  media_recordings:
+  clip_data:
+  caddy_data:
+  caddy_config:

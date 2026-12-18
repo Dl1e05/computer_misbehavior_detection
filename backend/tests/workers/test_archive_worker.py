@@ -735,6 +735,37 @@ async def test_worker_syncs_again_after_the_interval(
         await asyncio.gather(task, return_exceptions=True)
 
 
+@pytest.mark.usefixtures("reachable")
+async def test_logins_are_written_again_on_the_first_sync_only(
+    migrated_db: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A new stand/cameras.env comes with a restart; not seen by comparing.
+    monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "MEDIA_SYNC_EVERY", 0.05)
+    forced: list[bool] = []
+    done = asyncio.Event()
+
+    async def watching(*args: Any, force_logins: bool, **kwargs: Any) -> SyncResult:
+        forced.append(force_logins)
+        if len(forced) == 1:
+            raise MediaServerError("ConnectError")  # the first one fails
+        if len(forced) >= 4:
+            done.set()
+        return SyncResult()
+
+    monkeypatch.setattr(worker, "sync_cameras", watching)
+    task = asyncio.create_task(worker.run(migrated_db))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            await done.wait()
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    # Forced until one sync got through, then never again.
+    assert forced[:4] == [True, True, False, False]
+
+
 async def test_a_media_server_that_is_down_only_skips_a_sync(
     sessions: Sessions,
     monkeypatch: pytest.MonkeyPatch,

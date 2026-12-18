@@ -11,6 +11,7 @@ of them, so switching a camera between kinds leaves nothing behind.
 
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from app.domain.camera import CameraSourceType
 from app.domain.camera_logins import CameraLogin, with_login
@@ -20,6 +21,9 @@ from app.domain.camera_logins import CameraLogin, with_login
 VIDEOS_DIR = "/videos"
 
 MANAGED_KEYS = ("source", "sourceOnDemand", "runOnInit", "runOnInitRestart")
+# How the media server shows a login when a path is read back (checked
+# against MediaMTX 1.22): never the real one.
+REDACTED = "<redacted>"
 
 
 def path_config(
@@ -57,5 +61,25 @@ def path_config(
 
 
 def needs_change(current: Mapping[str, Any], desired: Mapping[str, Any]) -> bool:
-    """Whether the media server's path differs in a key we manage."""
-    return any(current.get(key) != desired[key] for key in MANAGED_KEYS)
+    """Whether the media server's path differs in a key we manage.
+
+    A login is compared as the media server shows it (hidden), so a camera
+    with one is not replaced on every sync; a new password therefore does
+    not show here (see has_login).
+    """
+    shown = {**desired, "source": _as_shown(desired["source"])}
+    return any(current.get(key) != shown[key] for key in MANAGED_KEYS)
+
+
+def has_login(config: Mapping[str, Any]) -> bool:
+    """Whether the path's address holds a login, which needs_change cannot
+    see a change of."""
+    return "@" in urlsplit(str(config["source"])).netloc
+
+
+def _as_shown(source: str) -> str:
+    parts = urlsplit(source)
+    if "@" not in parts.netloc:
+        return source
+    host = parts.netloc.rsplit("@", 1)[1]
+    return urlunsplit(parts._replace(netloc=f"{REDACTED}:{REDACTED}@{host}"))

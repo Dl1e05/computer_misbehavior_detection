@@ -17,6 +17,12 @@ backend's environment (domain.camera_logins). If it is missing or
 malformed, the camera's path is left as it is and the sync counts it as
 failed: changing a working camera to one with no login would only stop it.
 
+The media server never shows a login back, so a new password cannot be
+seen by comparing. Such paths are written again when a change may have
+come (force_logins): after the API saved a change to the camera, and on
+the archive worker's first sync after it starts (a new stand/cameras.env
+needs a restart of both, as any environment does).
+
 Logs name the camera code and what was done, never the source, the
 variable's name or the password.
 """
@@ -35,7 +41,7 @@ from app.archive.media import MediaServer, MediaServerError
 from app.db.models import Camera, CameraSecret
 from app.domain.camera import CameraSourceType
 from app.domain.camera_logins import CameraLogin, LoginProblem, read_login
-from app.domain.media_paths import needs_change, path_config
+from app.domain.media_paths import has_login, needs_change, path_config
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +62,8 @@ async def sync_cameras(
     session: AsyncSession,
     media: MediaServer,
     environ: Mapping[str, str] | None = None,
+    *,
+    force_logins: bool = False,
 ) -> SyncResult:
     """Brings every camera's path in step. Raises MediaServerError if the
     media server cannot be asked at all; one path failing is counted and
@@ -77,6 +85,7 @@ async def sync_cameras(
             current.get(camera.code),
             result,
             os.environ if environ is None else environ,
+            force_logins=force_logins,
         )
     return result
 
@@ -86,9 +95,12 @@ async def sync_camera(
     media: MediaServer,
     camera_id: uuid.UUID,
     environ: Mapping[str, str] | None = None,
+    *,
+    force_logins: bool = True,
 ) -> SyncResult:
     """Brings one camera's path in step, as saved now (read again, so the
-    latest of two quick changes wins)."""
+    latest of two quick changes wins). After a change: a path with a login
+    is written again by default, as the change may be its password."""
     result = SyncResult()
     camera = await session.scalar(
         select(Camera)
@@ -107,6 +119,7 @@ async def sync_camera(
         await media.path_config(camera.code),
         result,
         os.environ if environ is None else environ,
+        force_logins=force_logins,
     )
     return result
 
@@ -118,6 +131,8 @@ async def _apply(
     current: dict[str, Any] | None,
     result: SyncResult,
     environ: Mapping[str, str],
+    *,
+    force_logins: bool,
 ) -> None:
     login: CameraLogin | None = None
     if camera.enabled and secret_ref and camera.source_type is CameraSourceType.RTSP:
@@ -143,7 +158,7 @@ async def _apply(
             await media.add_path(camera.code, desired)
             result.added += 1
             logger.info("media path of camera %s added", camera.code)
-        elif needs_change(current, desired):
+        elif needs_change(current, desired) or (force_logins and has_login(desired)):
             await media.replace_path(camera.code, desired)
             result.replaced += 1
             logger.info("media path of camera %s updated", camera.code)

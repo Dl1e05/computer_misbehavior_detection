@@ -48,6 +48,8 @@ services:
     volumes:
       - ./media/mediamtx.yml:/mediamtx.yml:ro
       - media_recordings:/recordings
+      # File cameras' videos (source type "file": a path inside this folder).
+      - ./media/videos:/videos:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/info"]
       interval: 5s

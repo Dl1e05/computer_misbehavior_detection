@@ -1,19 +1,25 @@
 # Dev media server (MediaMTX, OQ-18): records every camera path into a short
 # ring buffer, for the archive worker to cut clips from (SRS §13.2, §13.4).
-# The path name is the camera code.
+# The path name is the camera code. The backend adds and removes the
+# cameras' paths itself through the control API (services.media_sync).
+#
+# Its own logins here (internal), so it works before the dev API runs; the
+# stand asks the backend instead (stand/mediamtx.yml, authMethod http).
 logLevel: info
 
 authMethod: internal
 authInternalUsers:
-  # Inside the container only: the test stream below publishes, and the
-  # compose healthcheck asks the API.
+  # Inside the container only: the test stream below publishes, a camera
+  # path pulls it (read), and the compose healthcheck asks the API.
   - user: any
     pass:
     ips: ['127.0.0.1', '::1']
     permissions:
       - action: publish
+      - action: read
       - action: api
-  # The backend: copies clips, checks health. compose sets the login from
+  # The backend: copies clips, checks health, syncs the cameras' paths.
+  # compose sets the login from
   # .env (MTX_AUTHINTERNALUSERS_1_USER / _PASS), so these never apply.
   - user: set-by-compose
     pass: set-by-compose
@@ -45,8 +51,10 @@ pathDefaults:
   recordDeleteAfter: 1h
 
 paths:
-  # Dev test stream for camera cam-01: a test picture with a running clock.
-  cam-01:
+  # Dev test stream: a test picture with a running clock. Not a camera
+  # itself: register one with the source rtsp://localhost:8554/test-pattern
+  # (README), and the backend gives it a path that pulls this.
+  test-pattern:
     runOnInit: >-
       ffmpeg -hide_banner -loglevel warning -re
       -f lavfi -i testsrc2=size=640x360:rate=15
@@ -55,6 +63,5 @@ paths:
       -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
     runOnInitRestart: yes
   # Every other path is recorded too once a stream reaches it. Only
-  # loopback may publish for now: real cameras get a login or a source
-  # when cameras are registered through the control API (later task).
+  # loopback may publish: cameras are pulled by the media server itself.
   all_others:

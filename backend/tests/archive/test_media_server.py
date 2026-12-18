@@ -1,15 +1,20 @@
 """The media server client against the real MediaMTX, configured as in dev
 (media/mediamtx.yml): recording, playback and its login."""
 
+import asyncio
 import io
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+from tests.archive.conftest import TEST_STREAM
+from tests.conftest import MakeCamera
 
 from app.archive.media import MediaServer, MediaServerError, NoRecording, covers
 from app.domain.camera import CameraSourceType
 from app.domain.media_paths import needs_change, path_config
+from app.services.media_sync import sync_camera
 
 WaitForRecording = Callable[[float], Awaitable[datetime]]
 
@@ -28,7 +33,7 @@ async def test_a_recorded_window_is_cut_as_one_mp4(
     start = end - timedelta(seconds=3)
     into = io.BytesIO()
 
-    size = await media.download("cam-01", start, end, into, max_bytes=50_000_000)
+    size = await media.download(TEST_STREAM, start, end, into, max_bytes=50_000_000)
 
     assert size == len(into.getvalue()) > 0
     # An MP4 starts with its ftyp box.
@@ -44,7 +49,7 @@ async def test_a_window_not_over_yet_is_not_covered(
     start = datetime.now(UTC) - timedelta(seconds=1)
     end = start + timedelta(seconds=30)
 
-    spans = await media.recorded("cam-01", start, end)
+    spans = await media.recorded(TEST_STREAM, start, end)
 
     assert spans != []
     assert covers(spans, start, end) is False
@@ -54,9 +59,9 @@ async def test_nothing_recorded_long_ago(media: MediaServer) -> None:
     start = datetime.now(UTC) - timedelta(days=1)
     end = start + timedelta(seconds=10)
 
-    assert await media.recorded("cam-01", start, end) == []
+    assert await media.recorded(TEST_STREAM, start, end) == []
     with pytest.raises(NoRecording):
-        await media.download("cam-01", start, end, io.BytesIO(), max_bytes=1000)
+        await media.download(TEST_STREAM, start, end, io.BytesIO(), max_bytes=1000)
 
 
 async def test_a_camera_that_never_streamed_has_no_recording(
@@ -105,3 +110,23 @@ async def test_adding_a_path_twice_is_an_error(media: MediaServer) -> None:
         await media.delete_path(name)
     # Gone already: still fine.
     await media.delete_path(name)
+
+
+async def test_a_synced_camera_pulling_the_test_stream_is_recorded(
+    db_session: AsyncSession, make_camera: MakeCamera, media: MediaServer
+) -> None:
+    # As the README sets up dev: a camera whose source is the test stream.
+    camera = await make_camera("cam-pull-test")
+    camera.source_ref = f"rtsp://localhost:8554/{TEST_STREAM}"
+    await db_session.flush()
+    try:
+        assert (await sync_camera(db_session, media, camera.id)).added == 1
+        async with asyncio.timeout(30):
+            while True:
+                end = datetime.now(UTC) - timedelta(seconds=1)
+                start = end - timedelta(seconds=2)
+                if covers(await media.recorded(camera.code, start, end), start, end):
+                    break
+                await asyncio.sleep(0.5)
+    finally:
+        await media.delete_path(camera.code)

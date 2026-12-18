@@ -115,22 +115,25 @@ async def sweep_clips(
 
 
 async def sync_media_paths(
-    sessions: async_sessionmaker[AsyncSession], media: MediaServer
-) -> None:
-    """One camera path sync. A media server that does not answer, or a
-    bug, is logged: it must not stop the copying. An unreachable database
-    is raised, for the loop's usual wait."""
+    sessions: async_sessionmaker[AsyncSession],
+    media: MediaServer,
+    *,
+    force_logins: bool = False,
+) -> bool:
+    """One camera path sync; returns whether it ran. A media server that
+    does not answer, or a bug, is logged: it must not stop the copying. An
+    unreachable database is raised, for the loop's usual wait."""
     try:
         async with sessions() as session:
-            result = await sync_cameras(session, media)
+            result = await sync_cameras(session, media, force_logins=force_logins)
     except MediaServerError as error:
         logger.warning("camera paths not synced: %s", error)
-        return
+        return False
     except Exception as error:
         if is_database_unavailable(error):
             raise
         logger.exception("camera path sync failed")
-        return
+        return False
     if result.changed or result.failed:
         logger.info(
             "camera paths: %d added, %d updated, %d removed, %d failed",
@@ -139,6 +142,7 @@ async def sync_media_paths(
             result.deleted,
             result.failed,
         )
+    return True
 
 
 async def keep_reporting(
@@ -181,6 +185,9 @@ async def run(settings: Settings) -> None:
         # Monotonic: a clock set back must not stop the sweeps.
         next_retention = time.monotonic()
         next_media_sync = time.monotonic()
+        # Logins may be new since the last run (media_sync): written again
+        # once, on the first sync that gets through.
+        logins_written = False
         delay = TICK
         while True:
             if reporting.done():
@@ -201,7 +208,10 @@ async def run(settings: Settings) -> None:
                         RETENTION_BACKLOG_PAUSE if more else RETENTION_SWEEP_EVERY
                     )
                 if time.monotonic() >= next_media_sync:
-                    await sync_media_paths(sessions, media)
+                    ran = await sync_media_paths(
+                        sessions, media, force_logins=not logins_written
+                    )
+                    logins_written = logins_written or ran
                     next_media_sync = time.monotonic() + MEDIA_SYNC_EVERY
             except Exception as error:
                 # Errors of single clips are handled inside; anything else is

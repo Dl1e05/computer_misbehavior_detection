@@ -16,8 +16,18 @@ from app.domain.media_paths import path_config
 from app.services.media_sync import sync_camera, sync_cameras
 
 
+def shown(config: dict[str, Any]) -> dict[str, Any]:
+    # As MediaMTX 1.22 reads a path back: a login is never shown.
+    source = str(config.get("source", ""))
+    if "@" in source:
+        scheme, rest = source.split("://", 1)
+        source = f"{scheme}://<redacted>:<redacted>@{rest.rsplit('@', 1)[1]}"
+    return {**config, "source": source} if "source" in config else dict(config)
+
+
 class FakeMediaServer(MediaServer):
-    """The control API's paths, in memory."""
+    """The control API's paths, in memory; `paths` holds what was really
+    written, reading gives what MediaMTX shows."""
 
     def __init__(self, paths: dict[str, dict[str, Any]] | None = None) -> None:
         self.paths: dict[str, dict[str, Any]] = dict(paths or {})
@@ -29,14 +39,14 @@ class FakeMediaServer(MediaServer):
     async def path_configs(self) -> dict[str, dict[str, Any]]:
         if self.down:
             raise MediaServerError("ConnectError")
-        return {name: dict(config) for name, config in self.paths.items()}
+        return {name: shown(config) for name, config in self.paths.items()}
 
     async def path_config(self, name: str) -> dict[str, Any] | None:
         self.single_reads += 1
         if self.down:
             raise MediaServerError("ConnectError")
         config = self.paths.get(name)
-        return None if config is None else dict(config)
+        return None if config is None else shown(config)
 
     async def add_path(self, name: str, config: dict[str, Any]) -> None:
         self._record("add", name)
@@ -272,8 +282,13 @@ async def test_a_new_password_replaces_the_path(
     media = FakeMediaServer()
     await sync_cameras(db_session, media, {"CAM_01_LOGIN": "viewer:old"})
 
-    result = await sync_cameras(db_session, media, {"CAM_01_LOGIN": "viewer:new"})
+    # Not seen by comparing (the login is hidden): written when forced.
+    unforced = await sync_cameras(db_session, media, {"CAM_01_LOGIN": "viewer:new"})
+    result = await sync_cameras(
+        db_session, media, {"CAM_01_LOGIN": "viewer:new"}, force_logins=True
+    )
 
+    assert unforced.changed == 0
     assert result.replaced == 1
     assert media.paths["cam-01"]["source"] == "rtsp://viewer:new@media-server/cam-01"
 
@@ -371,12 +386,10 @@ async def test_logins_come_from_the_process_environment(
     media = FakeMediaServer()
 
     await sync_cameras(db_session, media)
-    one = await sync_camera(db_session, media, camera.id)
 
     assert (
         media.paths["cam-01"]["source"] == "rtsp://env-user:env-pw@media-server/cam-01"
     )
-    assert one.changed == 0
 
 
 async def test_the_password_never_reaches_the_logs(
@@ -399,3 +412,64 @@ async def test_the_password_never_reaches_the_logs(
     assert "pw-one" not in caplog.text
     assert "pw-two" not in caplog.text
     assert "CAM_0" not in caplog.text
+
+
+async def test_a_path_with_a_login_is_not_replaced_on_every_sync(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    # The media server shows the login hidden; that must count as the same.
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    media = FakeMediaServer()
+    environ = {"CAM_01_LOGIN": "viewer:pw"}
+    await sync_cameras(db_session, media, environ)
+
+    again = await sync_cameras(db_session, media, environ)
+
+    assert again.changed == 0
+    assert media.calls == [("add", "cam-01")]
+
+
+async def test_forcing_rewrites_only_paths_with_a_login(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    with_login = await make_camera("cam-01")
+    await add_login(db_session, with_login, "CAM_01_LOGIN")
+    await make_camera("cam-02")
+    media = FakeMediaServer()
+    environ = {"CAM_01_LOGIN": "viewer:pw"}
+    await sync_cameras(db_session, media, environ)
+
+    forced = await sync_cameras(db_session, media, environ, force_logins=True)
+
+    assert forced.replaced == 1
+    assert media.calls[-1] == ("replace", "cam-01")
+
+
+async def test_after_a_change_one_camera_with_a_login_is_written_again(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    # The change may have been its password: sync_camera forces by default.
+    camera = await make_camera("cam-01")
+    await add_login(db_session, camera, "CAM_01_LOGIN")
+    media = FakeMediaServer()
+    await sync_camera(db_session, media, camera.id, {"CAM_01_LOGIN": "v:old"})
+
+    result = await sync_camera(db_session, media, camera.id, {"CAM_01_LOGIN": "v:new"})
+    unforced = await sync_camera(
+        db_session, media, camera.id, {"CAM_01_LOGIN": "v:new"}, force_logins=False
+    )
+
+    assert result.replaced == 1
+    assert unforced.changed == 0
+    assert media.paths["cam-01"]["source"] == "rtsp://v:new@media-server/cam-01"
+
+
+async def test_forcing_leaves_a_camera_without_a_login_alone(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    media = FakeMediaServer()
+    await sync_camera(db_session, media, camera.id)
+
+    assert (await sync_camera(db_session, media, camera.id)).changed == 0

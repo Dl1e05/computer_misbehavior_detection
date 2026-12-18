@@ -6,7 +6,13 @@ import pytest
 
 from app.domain.camera import CameraSourceType
 from app.domain.camera_logins import CameraLogin
-from app.domain.media_paths import MANAGED_KEYS, VIDEOS_DIR, needs_change, path_config
+from app.domain.media_paths import (
+    MANAGED_KEYS,
+    VIDEOS_DIR,
+    has_login,
+    needs_change,
+    path_config,
+)
 
 RTSP = CameraSourceType.RTSP
 FILE = CameraSourceType.FILE
@@ -77,3 +83,25 @@ def test_a_file_camera_needs_no_login() -> None:
     plain = path_config(FILE, "a.mp4")
 
     assert path_config(FILE, "a.mp4", CameraLogin(user="u", password="p")) == plain
+
+
+def test_a_login_is_compared_as_the_media_server_shows_it() -> None:
+    desired = path_config(
+        RTSP, "rtsp://10.0.0.5:554/s", CameraLogin(user="viewer", password="pw")
+    )
+    current = {**desired, "source": "rtsp://<redacted>:<redacted>@10.0.0.5:554/s"}
+
+    assert needs_change(current, desired) is False
+    # Another host still shows.
+    moved = {**current, "source": "rtsp://<redacted>:<redacted>@10.0.0.6:554/s"}
+    assert needs_change(moved, desired) is True
+    # A path that lost its login too.
+    assert needs_change({**desired, "source": "rtsp://10.0.0.5:554/s"}, desired)
+
+
+def test_which_paths_hold_a_login() -> None:
+    login = CameraLogin(user="viewer", password="p@ss")
+
+    assert has_login(path_config(RTSP, "rtsp://h/s", login)) is True
+    assert has_login(path_config(RTSP, "rtsp://h/s")) is False
+    assert has_login(path_config(FILE, "a.mp4", login)) is False

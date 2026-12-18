@@ -1,35 +1,18 @@
 # The stand's media server (MediaMTX, OQ-18). Like media/mediamtx.yml (dev),
 # plus live video for the browser over WebRTC (SRS §18.3 D6), which the
-# frontend reaches at /media/ through the proxy.
+# frontend reaches at /media/ through the proxy. The backend adds and
+# removes the cameras' paths itself (services.media_sync).
 logLevel: info
 
-authMethod: internal
-authInternalUsers:
-  # Inside the container only: the test stream publishes, the healthcheck
-  # asks the API.
-  - user: any
-    pass:
-    ips: ['127.0.0.1', '::1']
-    permissions:
-      - action: publish
-      - action: api
-  # The backend: copies clips, checks health. compose sets the login from
-  # .env (MTX_AUTHINTERNALUSERS_1_USER / _PASS).
-  - user: set-by-compose
-    pass: set-by-compose
-    ips: []
-    permissions:
-      - action: playback
-      - action: api
-  # Live view, with no login: only from the frontend's network (compose
-  # sets it: MTX_AUTHINTERNALUSERS_2_IPS), so only through the proxy. Who
-  # may watch is not checked here yet (README, "Known gaps"). The address
-  # below matches no one (a documentation range) until compose sets it.
-  - user: any
-    pass:
-    ips: ['192.0.2.1/32']
-    permissions:
-      - action: read
+# Every request is asked about at the backend (services.media_access):
+# its own login for clips and the control API; inside this container the
+# test stream and the healthcheck; a browser only with a valid session, for
+# an enabled camera, live over WebRTC. Nothing is left out of the check.
+# While the API is down, new viewers and clip copies are refused; cameras
+# the media server pulls itself keep recording.
+authMethod: http
+authHTTPAddress: http://api:8000/internal/media/auth
+authHTTPExclude: []
 
 rtsp: yes
 rtmp: no
@@ -60,9 +43,10 @@ pathDefaults:
   recordDeleteAfter: 1h
 
 paths:
-  # Test stream for camera cam-01, to check the stand end to end before
-  # real cameras are registered.
-  cam-01:
+  # Test stream, to check the stand end to end before real cameras are
+  # registered: a camera with the source rtsp://localhost:8554/test-pattern
+  # gets a path that pulls this (README).
+  test-pattern:
     runOnInit: >-
       ffmpeg -hide_banner -loglevel warning -re
       -f lavfi -i testsrc2=size=640x360:rate=15

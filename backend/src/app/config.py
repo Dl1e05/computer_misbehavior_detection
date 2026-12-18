@@ -132,6 +132,21 @@ class Settings(BaseSettings):
     login_max_failures: PositiveInt = 5
     login_lock_seconds: PositiveInt = 15 * 60
 
+    # Rate limits, requests a minute (SRS §14.8, proposed values). Kept in
+    # the API process's memory (app.api.rate_limits).
+    # Logins from one address: a shift starting behind one office address
+    # must still get in.
+    rate_limit_login_per_address: PositiveInt = 30
+    # Logins to one name, from anywhere: guessing spread over addresses.
+    # The lock after failed logins (above) still applies.
+    rate_limit_login_per_name: PositiveInt = 10
+    # Identification calls of one user: views and decisions together.
+    rate_limit_identification_per_user: PositiveInt = 60
+    # Refused clip links from one address: each refusal is audited, so a
+    # flood of bad links would flood the audit. Valid playback is not
+    # counted (a player asks many times for one link).
+    rate_limit_clip_refusals_per_address: PositiveInt = 30
+
     # Independent signing secrets (SRS §14.4): long enough for HMAC-SHA256
     # and never the same, so a clip link can't pass as a session token.
     session_signing_key: SecretStr = Field(min_length=32)

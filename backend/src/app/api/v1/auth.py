@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUser, SessionDep, SettingsDep, bearer_token
 from app.api.errors import ApiError, request_id_of
+from app.api.rate_limits import RateLimitsDep, check, client_address
 from app.auth import sessions
 from app.auth.permissions import Permission, permissions_of
 from app.auth.sessions import MAX_LOGIN_LENGTH, LoginFailed, LoginPolicy
@@ -52,8 +53,24 @@ class LoginResponse(BaseModel):
 
 @router.post("/login")
 async def login_endpoint(
-    body: LoginRequest, request: Request, session: SessionDep, settings: SettingsDep
+    body: LoginRequest,
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    limits: RateLimitsDep,
 ) -> LoginResponse:
+    # Every attempt counts, a good one too (§14.8). Checked before the
+    # password: a refused attempt costs no Argon2 work and no audit entry.
+    address = client_address(request)
+    name = body.login.casefold()
+    check(
+        request,
+        "login",
+        limits.login_per_address.wait(address),
+        limits.login_per_name.wait(name),
+    )
+    limits.login_per_address.hit(address)
+    limits.login_per_name.hit(name)
     try:
         new = await sessions.login(
             session,

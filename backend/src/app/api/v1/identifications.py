@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.api.changes import actor_of, refuse
 from app.api.deps import SessionDep, require
+from app.api.rate_limits import IdentificationLimit
 from app.auth.permissions import Permission, has_permission
 from app.db.models import User
 from app.domain.audit import AuditObjectType
@@ -85,6 +86,7 @@ async def participant_identification(
     request: Request,
     session: SessionDep,
     user: ViewCandidate,
+    _limited: IdentificationLimit,
 ) -> IdentificationOut:
     """The current result for one participant (§10 row 12). Each call is
     audited; the state comes with 200 even when the Face DB is down."""
@@ -119,6 +121,7 @@ async def incident_identifications(
     request: Request,
     session: SessionDep,
     user: ViewHistory,
+    _limited: IdentificationLimit,
 ) -> list[IdentificationOut]:
     """Every identification of the incident, decisions included (§10 row
     16): the Head of Security only. Audited."""
@@ -149,6 +152,7 @@ async def confirm_identification(
     request: Request,
     session: SessionDep,
     user: ConfirmIdentification,
+    _limited: IdentificationLimit,
 ) -> IdentificationOut:
     """The Head of Security confirms the candidate (BE-FR-44). Nothing else
     happens because of it (BE-FR-46)."""
@@ -162,6 +166,7 @@ async def reject_candidate(
     request: Request,
     session: SessionDep,
     user: RejectCandidate,
+    _limited: IdentificationLimit,
 ) -> IdentificationOut:
     """The Head of Security dismisses the candidate (proposed). The record
     stays, so the same wrong match can be recognised later."""

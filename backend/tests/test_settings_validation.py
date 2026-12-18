@@ -280,3 +280,23 @@ def test_retention_periods_must_be_positive(field: str) -> None:
     # still redeliver its event.
     with pytest.raises(ValidationError, match=field):
         make_settings(LONG_KEY_A, LONG_KEY_B, **{field: 0})
+
+
+RATE_LIMIT_FIELDS = [
+    "rate_limit_login_per_address",
+    "rate_limit_login_per_name",
+    "rate_limit_identification_per_user",
+    "rate_limit_clip_refusals_per_address",
+]
+
+
+def test_rate_limit_defaults() -> None:
+    settings = make_settings()
+
+    assert [getattr(settings, field) for field in RATE_LIMIT_FIELDS] == [30, 10, 60, 30]
+
+
+@pytest.mark.parametrize("field", RATE_LIMIT_FIELDS)
+def test_rate_limits_must_be_positive(field: str) -> None:
+    with pytest.raises(ValidationError, match=field):
+        make_settings(LONG_KEY_A, LONG_KEY_B, **{field: 0})

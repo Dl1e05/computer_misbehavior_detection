@@ -240,10 +240,66 @@ def env_example_keys() -> set[str]:
 
 def test_env_example_names_only_settings() -> None:
     # An unknown key in .env stops the app (extra="forbid"): a key copied
-    # from the example must never do that.
+    # from the example must never do that. STAND_* keys are the stand
+    # compose file's, which the app skips.
     fields = {name.upper() for name in Settings.model_fields}
+    unknown = env_example_keys() - fields
 
-    assert env_example_keys() - fields == set()
+    assert {key for key in unknown if not key.startswith("STAND_")} == set()
+    assert "STAND_HOST" in unknown
+
+
+def write_env(tmp_path: Path, extra: str) -> Path:
+    # Every required setting, as an .env file, plus the given lines.
+    lines = [
+        "DB_HOST=localhost",
+        "DB_PORT=5432",
+        "DB_USER=app",
+        "DB_NAME=testdb",
+        "DB_PASSWORD=test",
+        "MQTT_HOST=localhost",
+        "MQTT_PORT=1883",
+        "MQTT_USERNAME=test",
+        "MQTT_PASSWORD=test",
+        "MEDIA_SERVER_HOST=localhost",
+        "MEDIA_PLAYBACK_PORT=9996",
+        "MEDIA_API_PORT=9997",
+        "MEDIA_SERVER_USER=test",
+        "MEDIA_SERVER_PASSWORD=test",
+        "CLIP_STORAGE_HOST=localhost",
+        "CLIP_STORAGE_PORT=9000",
+        "CLIP_STORAGE_ACCESS_KEY=test-app",
+        "CLIP_STORAGE_SECRET_KEY=test-app-secret",
+        f"SESSION_SIGNING_KEY={LONG_KEY_A}",
+        f"CLIP_LINK_SIGNING_KEY={LONG_KEY_B}",
+        f"ML_SERVICE_TOKEN={LONG_KEY_C}",
+        extra,
+    ]
+    path = tmp_path / ".env"
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def test_the_stands_keys_in_env_do_not_stop_the_app(tmp_path: Path) -> None:
+    env = write_env(tmp_path, "STAND_HOST=stand.example\nSTAND_HTTPS_PORT=443")
+
+    settings = Settings(_env_file=env)
+
+    assert settings.db_host == "localhost"
+
+
+def test_the_stands_keys_are_skipped_in_any_case() -> None:
+    settings = make_settings(STAND_HOST="stand.example", stand_tls="internal")
+
+    assert not hasattr(settings, "stand_host")
+
+
+def test_an_unknown_key_in_env_still_stops_the_app(tmp_path: Path) -> None:
+    # Only the STAND_ prefix is skipped: a typo of a real key is not.
+    env = write_env(tmp_path, "STAND_HOST=stand.example\nSTANDHOST=x")
+
+    with pytest.raises(ValidationError, match="standhost"):
+        Settings(_env_file=env)
 
 
 def test_env_example_has_every_required_setting() -> None:

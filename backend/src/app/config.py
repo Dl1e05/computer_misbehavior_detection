@@ -1,12 +1,14 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import Field, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 from app.domain.face import EMBEDDING_DIM
+
+STAND_PREFIX = "stand_"
 
 
 class Settings(BaseSettings):
@@ -18,6 +20,20 @@ class Settings(BaseSettings):
         # Never echo rejected values (e.g. a too-short key) into error messages.
         hide_input_in_errors=True,
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _skip_stand_keys(cls, data: Any) -> Any:
+        # The stand's compose file (compose.yaml) reads its own STAND_* keys
+        # from the same .env; they are not the app's. Any other unknown key
+        # still stops the app (extra="forbid"), so a typo is never ignored.
+        if isinstance(data, dict):
+            return {
+                key: value
+                for key, value in data.items()
+                if not str(key).lower().startswith(STAND_PREFIX)
+            }
+        return data
 
     # Timers, in seconds
     timer_suspicion_seconds: PositiveInt = 10

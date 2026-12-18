@@ -1,0 +1,41 @@
+# The stand's only way in from browsers (SRS §18.1, ТЗ §13.2): HTTPS for the
+# app and its realtime socket (wss://). Plain HTTP only redirects (T-SEC-03).
+{
+	http_port {$STAND_HTTP_PORT:80}
+	https_port {$STAND_HTTPS_PORT:443}
+	# The proxy's own admin API is not needed.
+	admin off
+	# A browser sends no server name when it opens an IP address; this one
+	# picks the certificate then.
+	default_sni {$STAND_HOST}
+	# The redirect is below: Caddy's own drops a port other than 443.
+	auto_https disable_redirects
+	# No HTTP/3: it needs a UDP port, and only TCP is published.
+	servers {
+		protocols h1 h2
+	}
+}
+
+# Plain HTTP: a redirect to HTTPS, for every address and path, and nothing
+# else (T-SEC-03).
+http:// {
+	redir https://{$STAND_HOST}:{$STAND_HTTPS_PORT:443}{uri} permanent
+}
+
+{$STAND_HOST}:{$STAND_HTTPS_PORT:443} {
+	# "internal": certificates from Caddy's own CA, kept in the caddy_data
+	# volume (the README shows how to trust its root). Real ones: put them
+	# in stand/certs and set STAND_TLS="/certs/<cert>.pem /certs/<key>.pem".
+	tls {$STAND_TLS:internal}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	# The frontend serves the app and passes /api and /media on. Caddy sets
+	# X-Forwarded-For to the client's address, whatever the client sent.
+	reverse_proxy frontend:8080
+}

@@ -6,6 +6,8 @@ carry a password in), the access settings, and the credentials reference
 the server, not even to the Administrator.
 """
 
+import asyncio
+import logging
 import uuid
 from datetime import datetime
 from typing import Annotated, Any
@@ -18,12 +20,20 @@ from app.api.changes import actor_of, refuse
 from app.api.deps import SessionDep, require
 from app.api.errors import not_found
 from app.api.validators import StorableStr, trimmed
+from app.archive.media import MediaServer, MediaServerError
 from app.auth.permissions import Permission
 from app.db.models import Camera, User
 from app.domain.audit import AuditObjectType
 from app.domain.camera import CameraSourceType, CameraStatus
 from app.services import cameras
 from app.services.changes import ChangeFailed
+from app.services.media_sync import sync_camera
+
+logger = logging.getLogger(__name__)
+
+# The media server gets this long after a camera change; then the archive
+# worker's minute-by-minute sync takes over (services.media_sync).
+MEDIA_SYNC_TIMEOUT = 3.0
 
 router = APIRouter(prefix="/cameras", tags=["cameras"])
 
@@ -178,6 +188,7 @@ async def create_camera(
         ) from None
     out = camera_out(camera)
     await session.commit()
+    await sync_to_media_server(request, session, camera.id)
     return out
 
 
@@ -209,4 +220,31 @@ async def update_camera(
         ) from None
     out = camera_out(camera)
     await session.commit()
+    await sync_to_media_server(request, session, camera.id)
     return out
+
+
+async def sync_to_media_server(
+    request: Request, session: SessionDep, camera_id: uuid.UUID
+) -> None:
+    """Gives the saved change to the media server now, if it answers.
+
+    After the commit, and never an error: the change is saved, and the
+    archive worker syncs every camera each minute anyway.
+    """
+    media: MediaServer | None = getattr(request.app.state, "media_server", None)
+    if media is None:
+        return
+    try:
+        await asyncio.wait_for(
+            sync_camera(session, media, camera_id), MEDIA_SYNC_TIMEOUT
+        )
+    except (MediaServerError, TimeoutError) as error:
+        logger.warning(
+            "camera %s not synced to the media server now (%s); the archive "
+            "worker will",
+            camera_id,
+            type(error).__name__,
+        )
+    except Exception:
+        logger.exception("camera %s: media server sync failed", camera_id)

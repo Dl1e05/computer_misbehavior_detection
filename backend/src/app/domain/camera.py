@@ -38,6 +38,13 @@ _STREAM_SCHEMES = frozenset({"rtsp", "rtsps"})
 # A secret reference is the NAME of a variable in the media server's
 # environment, e.g. CAM_LOBBY_PASSWORD; never the password itself (§14.4).
 SECRET_REF_PATTERN = re.compile(r"[A-Z][A-Z0-9_]{0,127}")
+# A file camera's video: a path inside the media server's videos folder
+# (SRS §14, "restricted to a configured directory", proposed). Plain names
+# only, so no "..", no absolute path, nothing a command could take as more
+# than one argument (media_paths.path_config).
+FILE_PATH_PATTERN = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9._-]{0,127}(?:/[A-Za-z0-9_][A-Za-z0-9._-]{0,127}){0,7}"
+)
 
 
 class SourceProblem(StrEnum):
@@ -65,8 +72,10 @@ def source_problem(
         # Checked first, for any type: a login is refused wherever it is.
         return SourceProblem.CREDENTIALS_IN_SOURCE
     if source_type is CameraSourceType.FILE:
-        # A path on the media server, not an address.
-        return SourceProblem.INVALID_SOURCE if "://" in value else None
+        # A path inside the media server's videos folder, not an address.
+        if FILE_PATH_PATTERN.fullmatch(value) is None:
+            return SourceProblem.INVALID_SOURCE
+        return None
     try:
         parts = urlsplit(value)
         parts.port  # noqa: B018 - read only to check it: "x" or 99999 raises

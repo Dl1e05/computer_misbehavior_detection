@@ -1,0 +1,244 @@
+"""The media server's paths follow the cameras (services.media_sync)."""
+
+import logging
+import uuid
+from typing import Any
+
+import pytest
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+from tests.conftest import MakeCamera
+
+from app.archive.media import MediaServer, MediaServerError
+from app.db.models import Camera
+from app.domain.camera import CameraSourceType
+from app.domain.media_paths import path_config
+from app.services.media_sync import sync_camera, sync_cameras
+
+
+class FakeMediaServer(MediaServer):
+    """The control API's paths, in memory."""
+
+    def __init__(self, paths: dict[str, dict[str, Any]] | None = None) -> None:
+        self.paths: dict[str, dict[str, Any]] = dict(paths or {})
+        self.calls: list[tuple[str, str]] = []
+        self.failing: set[str] = set()
+        self.down = False
+        self.single_reads = 0
+
+    async def path_configs(self) -> dict[str, dict[str, Any]]:
+        if self.down:
+            raise MediaServerError("ConnectError")
+        return {name: dict(config) for name, config in self.paths.items()}
+
+    async def path_config(self, name: str) -> dict[str, Any] | None:
+        self.single_reads += 1
+        if self.down:
+            raise MediaServerError("ConnectError")
+        config = self.paths.get(name)
+        return None if config is None else dict(config)
+
+    async def add_path(self, name: str, config: dict[str, Any]) -> None:
+        self._record("add", name)
+        self.paths[name] = {"name": name, "record": True, **config}
+
+    async def replace_path(self, name: str, config: dict[str, Any]) -> None:
+        self._record("replace", name)
+        self.paths[name] = {"name": name, "record": True, **config}
+
+    async def delete_path(self, name: str) -> None:
+        self._record("delete", name)
+        self.paths.pop(name, None)
+
+    def _record(self, action: str, name: str) -> None:
+        if name in self.failing:
+            raise MediaServerError("media server answered 400")
+        self.calls.append((action, name))
+
+
+def rtsp(source: str) -> dict[str, Any]:
+    return path_config(CameraSourceType.RTSP, source)
+
+
+async def test_an_enabled_camera_without_a_path_gets_one(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    media = FakeMediaServer()
+
+    result = await sync_cameras(db_session, media)
+
+    assert media.calls == [("add", "cam-01")]
+    assert media.paths["cam-01"]["source"] == camera.source_ref
+    assert (result.added, result.changed, result.failed) == (1, 1, 0)
+
+
+async def test_every_camera_is_compared_with_one_list(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    # One request for the list, not one per camera.
+    for number in range(3):
+        await make_camera(f"cam-0{number}")
+    media = FakeMediaServer()
+
+    await sync_cameras(db_session, media)
+
+    assert media.single_reads == 0
+    assert len(media.calls) == 3
+
+
+async def test_a_path_as_wanted_is_left_alone(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    media = FakeMediaServer({"cam-01": rtsp(camera.source_ref)})
+
+    result = await sync_cameras(db_session, media)
+
+    assert media.calls == []
+    assert result.changed == 0
+
+
+async def test_a_changed_source_replaces_the_path(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    await make_camera("cam-01")
+    media = FakeMediaServer({"cam-01": rtsp("rtsp://old-address/cam")})
+
+    result = await sync_cameras(db_session, media)
+
+    assert media.calls == [("replace", "cam-01")]
+    assert media.paths["cam-01"]["source"] == "rtsp://media-server/cam-01"
+    assert result.replaced == 1
+
+
+async def test_a_disabled_camera_loses_its_path(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    camera.enabled = False
+    await make_camera("cam-02")
+    await db_session.flush()
+    media = FakeMediaServer({"cam-01": rtsp(camera.source_ref)})
+
+    result = await sync_cameras(db_session, media)
+
+    assert media.calls == [("delete", "cam-01"), ("add", "cam-02")]
+    assert "cam-01" not in media.paths
+    assert (result.deleted, result.added) == (1, 1)
+
+
+async def test_a_disabled_camera_without_a_path_needs_nothing(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    camera.enabled = False
+    await db_session.flush()
+    media = FakeMediaServer()
+
+    assert (await sync_cameras(db_session, media)).changed == 0
+    assert media.calls == []
+
+
+async def test_paths_that_are_not_cameras_are_never_touched(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    await make_camera("cam-01")
+    static: dict[str, dict[str, Any]] = {
+        "all_others": {"source": "publisher"},
+        "test-pattern": {"x": 1},
+    }
+    media = FakeMediaServer(static)
+
+    await sync_cameras(db_session, media)
+
+    assert media.calls == [("add", "cam-01")]
+    assert {k: media.paths[k] for k in static} == static
+
+
+async def test_one_path_failing_does_not_stop_the_others(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await make_camera("cam-01")
+    await make_camera("cam-02")
+    media = FakeMediaServer()
+    media.failing.add("cam-01")
+
+    result = await sync_cameras(db_session, media)
+
+    assert media.calls == [("add", "cam-02")]
+    assert (result.added, result.failed) == (1, 1)
+    assert "media path of camera cam-01 not synced" in caplog.text
+
+
+async def test_a_media_server_that_cannot_be_asked_is_raised(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    await make_camera("cam-01")
+    media = FakeMediaServer()
+    media.down = True
+
+    with pytest.raises(MediaServerError):
+        await sync_cameras(db_session, media)
+
+
+async def test_the_source_never_reaches_the_logs(
+    db_session: AsyncSession,
+    make_camera: MakeCamera,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.services.media_sync")
+    camera = await make_camera("cam-01")
+    await make_camera("cam-02")
+    media = FakeMediaServer({"cam-01": rtsp("rtsp://old/cam")})
+    media.failing.add("cam-02")
+
+    await sync_cameras(db_session, media)
+
+    assert "media path of camera cam-01 updated" in caplog.text
+    assert camera.source_ref not in caplog.text
+    assert "rtsp://" not in caplog.text
+
+
+async def test_one_camera_is_synced_as_saved_now(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    camera = await make_camera("cam-01")
+    other = await make_camera("cam-02")
+    media = FakeMediaServer()
+
+    result = await sync_camera(db_session, media, camera.id)
+
+    # Only that camera.
+    assert media.calls == [("add", "cam-01")]
+    assert result.added == 1
+    assert other.code not in media.paths
+
+
+async def test_one_camera_is_read_again_before_syncing(
+    db_session: AsyncSession, make_camera: MakeCamera
+) -> None:
+    # The latest saved state counts, not an older copy in the session.
+    camera = await make_camera("cam-01")
+    media = FakeMediaServer({"cam-01": rtsp(camera.source_ref)})
+    await db_session.execute(
+        update(Camera)
+        .where(Camera.id == camera.id)
+        .values(enabled=False)
+        # As another request would: the copy in this session stays old.
+        .execution_options(synchronize_session=False)
+    )
+    assert camera.enabled is True
+
+    await sync_camera(db_session, media, camera.id)
+
+    assert media.calls == [("delete", "cam-01")]
+
+
+async def test_an_unknown_camera_needs_nothing(db_session: AsyncSession) -> None:
+    media = FakeMediaServer()
+
+    assert (await sync_camera(db_session, media, uuid.uuid4())).changed == 0
+    assert media.calls == []

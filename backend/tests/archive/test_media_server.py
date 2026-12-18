@@ -7,7 +7,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.archive.media import MediaServer, NoRecording, covers
+from app.archive.media import MediaServer, MediaServerError, NoRecording, covers
+from app.domain.camera import CameraSourceType
+from app.domain.media_paths import needs_change, path_config
 
 WaitForRecording = Callable[[float], Awaitable[datetime]]
 
@@ -66,3 +68,40 @@ async def test_a_camera_that_never_streamed_has_no_recording(
     assert await media.recorded("cam-never", start, end) == []
     with pytest.raises(NoRecording):
         await media.download("cam-never", start, end, io.BytesIO(), max_bytes=1000)
+
+
+# Camera paths through the control API
+
+
+async def test_a_camera_path_is_added_replaced_and_removed(media: MediaServer) -> None:
+    name = "cam-sync-test"
+    first = path_config(CameraSourceType.RTSP, "rtsp://10.255.255.1/a")
+    second = path_config(CameraSourceType.FILE, "demo/fight.mp4")
+    try:
+        await media.add_path(name, first)
+        added = await media.path_config(name)
+        await media.replace_path(name, second)
+        replaced = await media.path_config(name)
+        listed = await media.path_configs()
+    finally:
+        await media.delete_path(name)
+
+    assert added is not None and not needs_change(added, first)
+    # Recorded like every path (pathDefaults), with nothing of the old one.
+    assert replaced is not None and not needs_change(replaced, second)
+    assert replaced["record"] is True
+    assert name in listed and "all_others" in listed
+    assert await media.path_config(name) is None
+
+
+async def test_adding_a_path_twice_is_an_error(media: MediaServer) -> None:
+    name = "cam-twice-test"
+    config = path_config(CameraSourceType.RTSP, "rtsp://10.255.255.1/a")
+    try:
+        await media.add_path(name, config)
+        with pytest.raises(MediaServerError, match="400"):
+            await media.add_path(name, config)
+    finally:
+        await media.delete_path(name)
+    # Gone already: still fine.
+    await media.delete_path(name)

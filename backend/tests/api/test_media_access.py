@@ -121,22 +121,22 @@ async def test_a_login_is_judged_by_itself_not_by_a_session_token(
 
 
 @pytest.mark.parametrize("ip", ["127.0.0.1", "::1"])
-@pytest.mark.parametrize("action", ["publish", "api"])
-async def test_the_container_itself_may_publish_and_check_health(
+@pytest.mark.parametrize("action", ["publish", "read", "api"])
+async def test_the_container_itself_may_publish_read_and_check_health(
     client: AsyncClient, ip: str, action: str
 ) -> None:
     assert await answer(client, ip=ip, action=action, protocol="rtsp") == 204
 
 
 @pytest.mark.parametrize("ip", ["127.0.0.2", "172.29.241.3", "10.0.0.5", ""])
-@pytest.mark.parametrize("action", ["publish", "api"])
+@pytest.mark.parametrize("action", ["publish", "read", "api"])
 async def test_no_one_else_may_publish_or_use_the_api(
     client: AsyncClient, ip: str, action: str
 ) -> None:
     assert await answer(client, ip=ip, action=action, protocol="rtsp") == 401
 
 
-@pytest.mark.parametrize("action", ["read", "playback", "metrics"])
+@pytest.mark.parametrize("action", ["playback", "metrics", "pprof"])
 async def test_the_container_may_do_nothing_else_without_a_login(
     client: AsyncClient, action: str
 ) -> None:

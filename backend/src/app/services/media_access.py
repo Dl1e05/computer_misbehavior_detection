@@ -9,7 +9,7 @@ Allowed:
 - the backend's own login (MEDIA_SERVER_USER): clips (playback) and the
   control API;
 - inside the media server's container: the test stream publishes, the
-  healthcheck reads the control API;
+  healthcheck reads the control API, a camera path reads the test stream;
 - a browser watching an enabled camera live (WebRTC), with a valid
   session of a user who may (cameras.live).
 
@@ -40,7 +40,7 @@ WEBRTC = "webrtc"
 BACKEND_ACTIONS = frozenset({PLAYBACK, API})
 # Inside the media server's own container.
 LOOPBACK = frozenset({"127.0.0.1", "::1"})
-LOCAL_ACTIONS = frozenset({PUBLISH, API})
+LOCAL_ACTIONS = frozenset({PUBLISH, READ, API})
 
 
 class MediaRefusal(StrEnum):

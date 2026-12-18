@@ -1,8 +1,9 @@
-"""The media server's recordings, as the archive sees them (SRS §13.2, §13.4).
+"""The media server, as the backend uses it (SRS §13.2, §13.4, D-05).
 
 MediaMTX (OQ-18) records every camera path into a ring buffer; the path is
 the camera code. Its playback API lists what is recorded and cuts a time
-window out as one MP4. The control API only says whether it runs.
+window out as one MP4. Its control API says whether it runs, and holds the
+cameras' paths (services.media_sync).
 
 What the playback API does (checked against MediaMTX 1.22):
 - GET /list?path=&start=&end= gives the recorded spans, cut to the window.
@@ -17,7 +18,8 @@ What the playback API does (checked against MediaMTX 1.22):
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import Any, Protocol
+from urllib.parse import quote
 
 import httpx
 
@@ -28,6 +30,8 @@ from app.config import Settings
 TOLERANCE = timedelta(milliseconds=500)
 # An answer slower than this means the media server is not usable now.
 TIMEOUT = httpx.Timeout(10.0, connect=3.0)
+# Path configurations asked for per page of the control API's list.
+PATHS_PER_PAGE = 100
 
 
 class Sink(Protocol):
@@ -168,6 +172,64 @@ class MediaServer:
             return False
         return response.status_code == httpx.codes.OK
 
+    async def path_configs(self) -> dict[str, dict[str, Any]]:
+        """Every path's configuration, by name (the control API's list,
+        page by page). Static paths of mediamtx.yml are in it too."""
+        configs: dict[str, dict[str, Any]] = {}
+        page = 0
+        while True:
+            response = await self._ask(
+                self._api,
+                "/v3/config/paths/list",
+                {"itemsPerPage": str(PATHS_PER_PAGE), "page": str(page)},
+            )
+            _check(response)
+            try:
+                listing = response.json()
+                for item in listing["items"]:
+                    configs[str(item["name"])] = dict(item)
+                pages = int(listing["pageCount"])
+            except (ValueError, KeyError, TypeError) as error:
+                raise MediaServerError(f"unexpected path list: {error}") from None
+            page += 1
+            if page >= pages:
+                return configs
+
+    async def path_config(self, name: str) -> dict[str, Any] | None:
+        """One path's configuration, or None if it has none."""
+        response = await self._call("GET", f"/v3/config/paths/get/{_name(name)}")
+        if response.status_code == httpx.codes.NOT_FOUND:
+            return None
+        _check(response)
+        try:
+            return dict(response.json())
+        except (ValueError, TypeError) as error:
+            raise MediaServerError(f"unexpected path: {error}") from None
+
+    async def add_path(self, name: str, config: dict[str, Any]) -> None:
+        _check(await self._call("POST", f"/v3/config/paths/add/{_name(name)}", config))
+
+    async def replace_path(self, name: str, config: dict[str, Any]) -> None:
+        """Sets the path to exactly `config` (and the path defaults)."""
+        response = await self._call(
+            "POST", f"/v3/config/paths/replace/{_name(name)}", config
+        )
+        _check(response)
+
+    async def delete_path(self, name: str) -> None:
+        """Removes the path; one already gone is fine."""
+        response = await self._call("DELETE", f"/v3/config/paths/delete/{_name(name)}")
+        if response.status_code != httpx.codes.NOT_FOUND:
+            _check(response)
+
+    async def _call(
+        self, method: str, url: str, body: dict[str, Any] | None = None
+    ) -> httpx.Response:
+        try:
+            return await self._api.request(method, url, json=body)
+        except httpx.HTTPError as error:
+            raise MediaServerError(_describe(error)) from None
+
     async def _ask(
         self, client: httpx.AsyncClient, url: str, params: dict[str, str]
     ) -> httpx.Response:
@@ -175,6 +237,11 @@ class MediaServer:
             return await client.get(url, params=params)
         except httpx.HTTPError as error:
             raise MediaServerError(_describe(error)) from None
+
+
+def _name(path: str) -> str:
+    # A camera code has only URL-safe characters; quoted all the same.
+    return quote(path, safe="")
 
 
 def _no_recording(response: httpx.Response) -> bool:

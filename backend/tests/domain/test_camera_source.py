@@ -23,8 +23,9 @@ FILE = CameraSourceType.FILE
         (RTSP, "rtsp://10.0.0.5:554/Streaming/Channels/101?transportmode=unicast"),
         (RTSP, "rtsp://10.0.0.5/cam/realmonitor?channel=1&subtype=0"),
         (RTSP, "rtsp://10.0.0.5:554/h264?profile=1;fps=15"),
-        (FILE, "videos/lobby.mp4"),
-        (FILE, "/data/demo/fight.mp4"),
+        (FILE, "lobby.mp4"),
+        (FILE, "demo/fight_01.mp4"),
+        (FILE, "a/b/c/d/e/f/g/h.mp4"),
     ],
 )
 def test_accepted(source_type: CameraSourceType, source_ref: str) -> None:
@@ -79,6 +80,22 @@ def test_login_inside_the_source_is_refused(
         pytest.param(RTSP, "rtsp://media/\x00", id="U+0000"),
         pytest.param(FILE, "rtsp://media/cam", id="address as a file"),
         pytest.param(FILE, "   ", id="blank"),
+        # Only inside the media server's videos folder (§14, proposed).
+        pytest.param(FILE, "/data/demo/fight.mp4", id="absolute path"),
+        pytest.param(FILE, "../etc/passwd", id="up a folder"),
+        pytest.param(FILE, "demo/../../x.mp4", id="up a folder inside"),
+        pytest.param(FILE, "./x.mp4", id="dot folder"),
+        pytest.param(FILE, ".hidden.mp4", id="hidden file"),
+        pytest.param(FILE, "demo//x.mp4", id="empty folder name"),
+        pytest.param(FILE, "demo/", id="a folder"),
+        # It becomes part of a command: nothing that could split or add to it.
+        pytest.param(FILE, "a.mp4 -f null -", id="space"),
+        pytest.param(FILE, "-i.mp4", id="starts like an option"),
+        pytest.param(FILE, "a.mp4;rm", id="semicolon"),
+        pytest.param(FILE, "$HOME.mp4", id="dollar"),
+        pytest.param(FILE, "a\\b.mp4", id="backslash"),
+        pytest.param(FILE, "a/b/c/d/e/f/g/h/i.mp4", id="too deep"),
+        pytest.param(FILE, "x" * 129, id="name too long"),
     ],
 )
 def test_invalid_source(source_type: CameraSourceType, source_ref: str) -> None:

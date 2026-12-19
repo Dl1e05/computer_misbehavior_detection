@@ -183,6 +183,7 @@ async def test_incidents_without_a_clip_are_not_listed(
     assert ids(body) == [str(clip.id)]
 
 
+@pytest.mark.acceptance("T-ARC-06")
 async def test_filters(client: AsyncClient, headers_for: Headers, add: Add) -> None:
     fall = await add(at=DAY)
     fight = await add(

@@ -49,6 +49,7 @@ async def test_app_can_append_to_audit_and_read_it(db_session: AsyncSession) -> 
         pytest.param("TRUNCATE audit_entries", id="truncate"),
     ],
 )
+@pytest.mark.acceptance("T-AU-02")
 async def test_app_cannot_change_audit(
     db_session: AsyncSession, statement: str
 ) -> None:

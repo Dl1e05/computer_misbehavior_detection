@@ -52,6 +52,14 @@ _INCIDENT_OPEN = "status NOT IN ({})".format(
     ", ".join(f"'{status.value}'" for status in sorted(TERMINAL_STATUSES))
 )
 
+# Statuses of a fight that never became an alarm (T1, T4).
+_NEVER_ALARMED = "({})".format(
+    ", ".join(
+        f"'{status.value}'"
+        for status in (IncidentStatus.NOT_CONFIRMED, IncidentStatus.SUSPECTED)
+    )
+)
+
 
 class Incident(EntityMixin, Base):
     __tablename__ = "incidents"
@@ -80,6 +88,17 @@ class Incident(EntityMixin, Base):
         CheckConstraint(_BBOX_NORMALIZED, name="bbox_normalized"),
         CheckConstraint(
             "confidence >= 0 AND confidence <= 1", name="confidence_in_range"
+        ),
+        # Only an incident that became an alarm has one, never before its
+        # first event. Not the other way round: incidents made before the
+        # column existed may have none (fights; the migration fills others).
+        CheckConstraint(
+            f"alarm_received_at IS NULL OR status NOT IN {_NEVER_ALARMED}",
+            name="alarm_received_only_for_alarms",
+        ),
+        CheckConstraint(
+            "alarm_received_at >= created_received_at",
+            name="alarm_received_after_creation",
         ),
         # One open fight per camera and episode: a suspicion and its
         # confirmation find the same incident, and two copies of one event
@@ -134,6 +153,9 @@ class Incident(EntityMixin, Base):
     # Set by ingest when the message arrives: now() would be the transaction
     # start, which is later and would only duplicate created_at.
     created_received_at: Mapped[datetime]
+    # Time BE received the event that made it an alarm: the detection, or a
+    # fight's confirmation (T3). Alarm latency counts from here (BE-NFR-03).
+    alarm_received_at: Mapped[datetime | None]
 
     # status timestamps
     in_progress_at: Mapped[datetime | None]

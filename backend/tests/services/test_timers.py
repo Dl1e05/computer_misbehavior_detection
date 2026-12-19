@@ -79,6 +79,7 @@ async def make(
 # T4: SUSPECTED -> NOT_CONFIRMED after 10 s (BE-FR-24)
 
 
+@pytest.mark.acceptance("T-INC-02")
 async def test_unconfirmed_suspicion_times_out(
     db_session: AsyncSession,
     camera_id: uuid.UUID,
@@ -144,6 +145,7 @@ async def test_suspicion_timer_of_a_confirmed_fight_is_cancelled(
 # Escalation after 30 s in NEW (BE-FR-26, BE-FR-27)
 
 
+@pytest.mark.acceptance("T-TMR-01")
 async def test_incident_left_in_new_escalates(
     db_session: AsyncSession,
     camera_id: uuid.UUID,
@@ -180,6 +182,7 @@ async def test_incident_left_in_new_escalates(
         IncidentStatus.FALSE_ALARM,
     ],
 )
+@pytest.mark.acceptance("T-TMR-02")
 async def test_incident_taken_into_work_does_not_escalate(
     db_session: AsyncSession,
     camera_id: uuid.UUID,
@@ -200,6 +203,7 @@ async def test_incident_taken_into_work_does_not_escalate(
 # Firing once, late, in order
 
 
+@pytest.mark.acceptance("T-TMR-03")
 async def test_timer_fires_only_once(
     db_session: AsyncSession,
     camera_id: uuid.UUID,
@@ -212,6 +216,7 @@ async def test_timer_fires_only_once(
     assert len(await stored(db_session, Escalation)) == 1
 
 
+@pytest.mark.acceptance("T-RES-01", "T-TMR-03")
 async def test_late_timer_fires_at_once(
     db_session: AsyncSession,
     camera_id: uuid.UUID,

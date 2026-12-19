@@ -149,6 +149,7 @@ async def test_reject_needs_a_reason(db_session: AsyncSession, make: Any) -> Non
     assert rejected.decision_note == "A cat."
 
 
+@pytest.mark.acceptance("T-INC-05")
 async def test_close_needs_measures(db_session: AsyncSession, make: Any) -> None:
     incident = await make(IncidentStatus.CONFIRMED)
 
@@ -193,6 +194,7 @@ async def test_stale_expected_status_is_refused(
     assert failure.current is IncidentStatus.IN_PROGRESS
 
 
+@pytest.mark.acceptance("T-INC-04")
 async def test_move_the_state_machine_forbids_is_refused(
     db_session: AsyncSession, make: Any
 ) -> None:
@@ -205,6 +207,7 @@ async def test_move_the_state_machine_forbids_is_refused(
     assert failure.current is IncidentStatus.NEW
 
 
+@pytest.mark.acceptance("T-AC-04")
 async def test_wrong_role_is_refused_even_here(
     db_session: AsyncSession, make: Any
 ) -> None:

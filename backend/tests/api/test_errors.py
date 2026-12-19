@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
+from sqlalchemy.exc import OperationalError
 
 from app.api.errors import ApiError
 from app.main import create_app
@@ -33,11 +34,21 @@ async def client() -> AsyncIterator[AsyncClient]:
     async def refused() -> None:
         raise ApiError(409, "STATUS_CHANGED", "Status has changed.", {"now": "NEW"})
 
+    async def database_down() -> None:
+        # As SQLAlchemy raises a lost connection; the statement holds input.
+        statement = "UPDATE x SET y = :y"  # the parameters hold the input
+        raise OperationalError(statement, {"y": SECRET}, Exception(SECRET))
+
+    async def connection_refused() -> None:
+        raise ConnectionRefusedError(f"connect to {SECRET}")
+
     async def needs_body(body: Credentials) -> dict[str, str]:
         return {"login": body.login}
 
     app.add_api_route("/test/boom", boom)
     app.add_api_route("/test/refused", refused)
+    app.add_api_route("/test/database-down", database_down, methods=["POST"])
+    app.add_api_route("/test/refused-connection", connection_refused)
     app.add_api_route("/test/body", needs_body, methods=["POST"])
 
     # raise_app_exceptions=False: get the 500 response, not the exception.
@@ -115,6 +126,29 @@ async def test_crash_is_an_internal_error_without_its_detail(
     assert SECRET not in response.text
     # The detail is in the log, with the request id to find it.
     assert SECRET in caplog.text
+    assert error["request_id"] in caplog.text
+
+
+@pytest.mark.acceptance("T-RES-06")
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("POST", "/test/database-down"), ("GET", "/test/refused-connection")],
+)
+async def test_a_dependency_down_is_a_503_not_a_crash(
+    client: AsyncClient, caplog: pytest.LogCaptureFixture, method: str, path: str
+) -> None:
+    # SRS §15 F7: the database down is no bug; the client may try again.
+    with caplog.at_level(logging.WARNING, logger="app.api.errors"):
+        response = await client.request(method, path)
+
+    assert response.status_code == 503
+    error = error_of(response.json())
+    assert error["code"] == "DEPENDENCY_UNAVAILABLE"
+    assert response.headers["X-Request-ID"] == error["request_id"]
+    # Neither the statement nor the address reaches the client or the log.
+    assert SECRET not in response.text
+    assert SECRET not in caplog.text
+    assert "Traceback" not in caplog.text
     assert error["request_id"] in caplog.text
 
 

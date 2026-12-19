@@ -177,6 +177,7 @@ async def test_only_the_administrator_changes_cameras(
     assert (create.status_code, patch.status_code) == (403, 403)
 
 
+@pytest.mark.acceptance("T-SEC-01")
 async def test_login_in_the_source_is_refused_and_never_repeated(
     client: AsyncClient,
     admin: dict[str, str],
@@ -202,6 +203,7 @@ async def test_login_in_the_source_is_refused_and_never_repeated(
     assert CAMERA_PASSWORD not in caplog.text
 
 
+@pytest.mark.acceptance("T-SEC-01")
 async def test_password_as_secret_ref_is_refused_and_never_repeated(
     client: AsyncClient, admin: dict[str, str], caplog: pytest.LogCaptureFixture
 ) -> None:

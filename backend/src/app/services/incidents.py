@@ -104,6 +104,7 @@ async def create_from_detection(
         ),
         occurred_at=event.occurred_at,
         created_received_at=received_at,
+        alarm_received_at=received_at,
     )
     session.add(incident)
     # The database creates the id the rows below need.
@@ -402,6 +403,7 @@ async def _confirm(
     # run yet: the fight is still SUSPECTED, and refusing would lose an alarm.
     _require_transition(IncidentStatus.SUSPECTED, IncidentStatus.NEW, event)
     fight.status = IncidentStatus.NEW
+    fight.alarm_received_at = received_at
     fight.clip_state = ClipState.PENDING
     fight.model_version = event.model_version
     if event.confidence is not None:

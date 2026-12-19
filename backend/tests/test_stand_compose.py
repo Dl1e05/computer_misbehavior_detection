@@ -226,6 +226,7 @@ def test_the_frontend_waits_for_a_healthy_api(stand: dict[str, Any]) -> None:
     }
 
 
+@pytest.mark.acceptance("T-SEC-03")
 def test_plain_http_only_redirects() -> None:
     # T-SEC-03: the one plain HTTP site only redirects to HTTPS.
     caddyfile = (ROOT / "stand" / "Caddyfile").read_text()
@@ -289,3 +290,17 @@ def test_backups_stay_out_of_git_and_the_image() -> None:
     assert "/backups/" in (ROOT / ".gitignore").read_text().splitlines()
     # The image takes only what .dockerignore lets in, never backups.
     assert "backups" not in (ROOT / ".dockerignore").read_text()
+
+
+@pytest.mark.parametrize("service", [*APP_SERVICES, "migrate"])
+def test_the_image_knows_the_commit_it_was_built_from(
+    stand: dict[str, Any], service: str
+) -> None:
+    # The acceptance record's "BE build" (§17.3); unknown, not missing, when
+    # nobody passed it.
+    build = services(stand)[service]["build"]
+    assert build == {"context": ".", "args": {"BE_BUILD": "${BE_BUILD:-unknown}"}}
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    final = dockerfile[dockerfile.rindex("\nFROM ") :]
+    assert "ARG BE_BUILD=unknown" in final
+    assert "ENV BE_BUILD=$BE_BUILD" in final

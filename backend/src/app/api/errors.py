@@ -14,6 +14,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.db.errors import describe, is_database_unavailable
+
 logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -126,9 +128,23 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
 
 async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     request_id = request_id_of(request)
-    # The traceback goes to the log, never to the client.
-    logger.exception("unexpected error, request %s", request_id)
-    response = _response(request, 500, "INTERNAL_ERROR", "Internal server error.")
+    if is_database_unavailable(exc):
+        # Not a bug: the database (or another service the request needs) is
+        # down. The client may try again (SRS §15 F7, §8.11). Class names only
+        # in the log: an SQL error's message holds its parameters.
+        logger.warning(
+            "dependency unavailable (%s), request %s", describe(exc), request_id
+        )
+        response = _response(
+            request,
+            503,
+            "DEPENDENCY_UNAVAILABLE",
+            "A service this request needs is not reachable.",
+        )
+    else:
+        # The traceback goes to the log, never to the client.
+        logger.exception("unexpected error, request %s", request_id)
+        response = _response(request, 500, "INTERNAL_ERROR", "Internal server error.")
     # Starlette answers this one outside the middleware, so the header is set
     # here.
     if request_id is not None:

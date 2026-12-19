@@ -35,7 +35,11 @@ COPY --from=build /app/.venv /app/.venv
 # For the migration job.
 COPY alembic.ini ./
 COPY migrations ./migrations
-ENV PATH=/app/.venv/bin:$PATH \
+# The commit it was built from (compose passes it), for the acceptance
+# record; last, so a new commit rebuilds nothing above.
+ARG BE_BUILD=unknown
+ENV BE_BUILD=$BE_BUILD \
+    PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 USER app

@@ -144,6 +144,7 @@ async def test_zone_intrusion_with_a_zone_is_accepted(
         pytest.param(" \t\r\n ", id="mixed whitespace"),
     ],
 )
+@pytest.mark.acceptance("T-INC-05")
 async def test_closed_incident_needs_measures(
     db_session: AsyncSession, camera_id: uuid.UUID, measures: str | None
 ) -> None:
@@ -506,3 +507,57 @@ async def test_decision_note_is_optional_free_text(
 
     assert without.decision_note is None
     assert with_note.decision_note == "A cat, not a person."
+
+
+# When BE received the event that made it an alarm (BE-NFR-03)
+
+
+@pytest.mark.parametrize(
+    "status", [IncidentStatus.SUSPECTED, IncidentStatus.NOT_CONFIRMED]
+)
+async def test_a_fight_that_never_rang_has_no_alarm_time(
+    db_session: AsyncSession, camera_id: uuid.UUID, status: IncidentStatus
+) -> None:
+    db_session.add(
+        make_fight(
+            camera_id,
+            status=status,
+            alarm_received_at=datetime(2026, 1, 1, 0, 0, 5, tzinfo=UTC),
+        )
+    )
+    with pytest.raises(
+        IntegrityError, match="ck_incidents_alarm_received_only_for_alarms"
+    ):
+        await db_session.flush()
+
+
+async def test_the_alarm_is_never_before_the_first_event(
+    db_session: AsyncSession, camera_id: uuid.UUID
+) -> None:
+    db_session.add(
+        make_incident(
+            camera_id, alarm_received_at=datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC)
+        )
+    )
+    with pytest.raises(
+        IntegrityError, match="ck_incidents_alarm_received_after_creation"
+    ):
+        await db_session.flush()
+
+
+@pytest.mark.parametrize(
+    "status",
+    sorted(
+        set(IncidentStatus) - {IncidentStatus.SUSPECTED, IncidentStatus.NOT_CONFIRMED}
+    ),
+)
+async def test_every_status_after_the_alarm_keeps_its_time(
+    db_session: AsyncSession, camera_id: uuid.UUID, status: IncidentStatus
+) -> None:
+    # Made before the column, an alarm may have none; later ones keep it.
+    changes: dict[str, object] = {"status": status, "measures": "Done"}
+    for alarm_received_at in (None, datetime(2026, 1, 1, 0, 0, 1, tzinfo=UTC)):
+        db_session.add(
+            make_incident(camera_id, alarm_received_at=alarm_received_at, **changes)
+        )
+        await db_session.flush()

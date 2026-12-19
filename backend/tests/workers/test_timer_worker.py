@@ -168,6 +168,7 @@ async def run_until_escalated_and_logged(
         await asyncio.gather(task, return_exceptions=True)
 
 
+@pytest.mark.acceptance("T-RES-01")
 async def test_worker_fires_due_timers(
     migrated_db: Settings,
     sessions: async_sessionmaker[AsyncSession],

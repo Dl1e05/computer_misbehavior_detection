@@ -172,9 +172,15 @@ def test_the_image_is_built_and_looked_at(workflow: dict[str, Any]) -> None:
     assert run[0] == "docker build -t cmd-backend:ci ."
     assert 'test "$(docker run --rm cmd-backend:ci id -u)" = 10001' in run
     imports = next(c for c in run if "python -c" in c)
-    for module in ("app.main", "app.workers.events", "app.workers.timers"):
-        assert module in imports
-    assert "app.workers.archive" in imports
+    imported = set(re.findall(r"app(?:\.\w+)+", imports))
+    # The API, every worker and every ops command: a new one is not forgotten.
+    expected = {"app.main"} | {
+        f"app.{package}.{path.stem}"
+        for package in ("workers", "ops")
+        for path in (BACKEND / "src" / "app" / package).glob("*.py")
+        if path.stem != "__init__"
+    }
+    assert imported == expected
     # Exactly one head, not "a head": two make the migration job fail.
     heads = "docker run --rm cmd-backend:ci alembic heads | grep -c '(head)'"
     assert f'test "$({heads})" = 1' in run

@@ -288,6 +288,7 @@ async def test_face_message_is_saved_and_acknowledged(
     assert await count(sessions, Identification) == 1
 
 
+@pytest.mark.acceptance("T-RES-05")
 async def test_events_published_while_offline_are_delivered(
     settings: Settings,
     sessions: async_sessionmaker[AsyncSession],

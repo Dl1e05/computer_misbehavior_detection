@@ -181,6 +181,22 @@ def test_the_shortest_interval_depends_on_the_fewest_types() -> None:
     assert shortest_every([DrillCamera("a", zone_id=ZONE, zone_version=1)]) == 17
 
 
+def test_a_stand_with_a_longer_repeat_window_needs_a_longer_interval() -> None:
+    # REPEAT_WINDOW_SECONDS=120 on the stand: 125 s over 3 types.
+    longer = timedelta(seconds=120)
+    assert shortest_every(CAMERAS, longer) == 42
+    with pytest.raises(ValueError, match="at least 42 s"):
+        plan(CAMERAS, run_id=RUN, seconds=60, every=25, repeat_window=longer)
+    steps = plan(CAMERAS, run_id=RUN, seconds=600, every=42, repeat_window=longer)
+    last: dict[tuple[str, IncidentType], float] = {}
+    for step in steps:
+        if step.alarm:
+            key = (step.camera.code, step.incident_type)
+            if key in last:
+                assert step.at - last[key] > longer.total_seconds()
+            last[key] = step.at
+
+
 @pytest.mark.parametrize(
     ("cameras", "every", "message"),
     [

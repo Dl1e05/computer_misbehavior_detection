@@ -39,6 +39,7 @@ import secrets
 import ssl
 import sys
 import time
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -47,7 +48,7 @@ from typing import Any
 
 import aiomqtt
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from websockets.asyncio.client import ClientConnection, connect
@@ -58,7 +59,14 @@ from app.db.errors import describe
 from app.db.models import DeadLetter, ProcessedEvent
 from app.db.session import build_engine, create_session_factory
 from app.domain.incident import Role
-from app.ops.drill_plan import DrillCamera, Step, event_id, payload, plan
+from app.ops.drill_plan import (
+    REPEAT_WINDOW,
+    DrillCamera,
+    Step,
+    event_id,
+    payload,
+    plan,
+)
 from app.ops.latency import alarm_report
 from app.services.latency import AlarmLatencies, alarm_latencies, percentile
 
@@ -117,6 +125,7 @@ class Screen:
     # incident_id -> when its alarm arrived (time.monotonic()).
     alarms: dict[str, float] = field(default_factory=dict)
     reconnects: int = 0
+    unreadable: int = 0
     ready: asyncio.Event = field(default_factory=asyncio.Event)
 
     async def run(self) -> None:
@@ -137,15 +146,27 @@ class Screen:
 
     async def _listen(self, socket: ClientConnection) -> None:
         async for raw in socket:
-            message = json.loads(raw)
+            # One message it cannot read is skipped and counted: stopping
+            # would lose every alarm after it without saying why.
+            try:
+                message = json.loads(raw)
+            except ValueError:
+                message = None
+            if not isinstance(message, dict):
+                self.unreadable += 1
+                continue
             kind = message.get("type")
             if kind == "ping":
                 await socket.send(json.dumps({"type": "pong"}))
             elif kind == "ready":
                 self.ready.set()
             elif kind == "incident.created":
-                found = message.get("payload", {})
-                if found.get("camera_id") in self.cameras:
+                found = message.get("payload")
+                if not isinstance(found, dict) or not isinstance(
+                    found.get("incident_id"), str
+                ):
+                    self.unreadable += 1
+                elif found.get("camera_id") in self.cameras:
                     self.alarms.setdefault(found["incident_id"], time.monotonic())
 
 
@@ -196,6 +217,9 @@ class Sent:
     feed_ms: list[float]
     card_ms: list[float]
     failed_reads: int
+    # Realtime messages the screen skipped: not JSON, or an alarm without its
+    # incident.
+    unreadable: int = 0
 
     def problems(self) -> list[str]:
         found = []
@@ -203,6 +227,8 @@ class Sent:
             found.append(f"{self.on_screen} of {self.alarms} alarms reached the screen")
         if self.failed_reads:
             found.append(f"{self.failed_reads} feed or card reads failed")
+        if self.unreadable:
+            found.append(f"{self.unreadable} realtime messages could not be read")
         return found
 
 
@@ -291,6 +317,7 @@ async def send(
     seconds: float,
     every: float,
     run_id: str,
+    repeat_window: timedelta = REPEAT_WINDOW,
     grace: float = GRACE,
 ) -> Sent:
     async with httpx.AsyncClient(
@@ -304,6 +331,7 @@ async def send(
             run_id=run_id,
             seconds=seconds,
             every=every,
+            repeat_window=repeat_window,
         )
         screen = Screen(
             url=f"wss://{stand.host}:{stand.https_port}/api/v1/realtime",
@@ -339,10 +367,12 @@ async def send(
                 await asyncio.sleep(0.5)
                 waited += 0.5
         finally:
-            tasks = [task for task in (listening, reading) if task is not None]
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            stopped = await _stop(listening, reading)
+        if stopped is not None:
+            # Its alarms would all look lost.
+            raise DrillFailed(
+                f"the operator screen stopped listening ({type(stopped).__name__})"
+            )
         return Sent(
             run_id=run_id,
             cameras=[camera.code for _, camera in chosen],
@@ -356,7 +386,25 @@ async def send(
             feed_ms=reader.feed_ms,
             card_ms=reader.card_ms,
             failed_reads=reader.failed,
+            unreadable=screen.unreadable,
         )
+
+
+async def _stop(
+    listening: asyncio.Task[None], reading: asyncio.Task[None] | None
+) -> BaseException | None:
+    """Cancels both; returns what the screen raised, if it stopped by itself
+    (it only stops when cancelled)."""
+    stopped = (
+        listening.exception()
+        if listening.done() and not listening.cancelled()
+        else None
+    )
+    tasks = [task for task in (listening, reading) if task is not None]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    return stopped
 
 
 def _ms(values: Sequence[float]) -> str:
@@ -450,32 +498,31 @@ async def check_run(
     until: datetime,
 ) -> Checked:
     ids = [event_id(run_id, number) for number in range(events)]
-    processed = rejected = 0
+    processed: set[uuid.UUID] = set()
+    rejected: set[str] = set()
     for start in range(0, len(ids), CHUNK):
         part = ids[start : start + CHUNK]
-        processed += (
-            await session.scalar(
-                select(func.count()).where(ProcessedEvent.event_id.in_(part))
+        processed.update(
+            await session.scalars(
+                select(ProcessedEvent.event_id).where(ProcessedEvent.event_id.in_(part))
             )
-            or 0
         )
         # A rejected event keeps its payload only if it could be read; one
-        # that could not is not ours to name, and counts as lost.
-        rejected += (
-            await session.scalar(
-                select(func.count()).where(
-                    DeadLetter.raw_payload["event_id"].astext.in_(
-                        [str(i) for i in part]
-                    )
-                )
+        # that could not is not ours to name, and counts as lost. By event,
+        # not by row: a redelivered rejection (lost PUBACK) adds another row.
+        named = DeadLetter.raw_payload["event_id"].astext
+        rejected.update(
+            await session.scalars(
+                select(named).distinct().where(named.in_([str(i) for i in part]))
             )
-            or 0
         )
+    # So lost is never below 0, and one count never hides another.
+    rejected -= {str(i) for i in processed}
     latencies = await alarm_latencies(session, since=since, until=until)
     return Checked(
         events=events,
-        processed=processed,
-        rejected=rejected,
+        processed=len(processed),
+        rejected=len(rejected),
         alarms=alarms,
         latencies=latencies,
     )
@@ -558,6 +605,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=EVERY,
         help="seconds between a camera's incidents",
     )
+    sending.add_argument(
+        "--repeat-window",
+        type=_positive,
+        default=REPEAT_WINDOW.total_seconds(),
+        help="the stand's REPEAT_WINDOW_SECONDS, if not the default",
+    )
 
     checking = commands.add_parser("check", help="check a run in the database")
     checking.add_argument("--run-id", required=True)
@@ -586,7 +639,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
     except (DBAPIError, OSError) as error:
-        print(f"load drill: the database cannot be used ({describe(error)})")
+        # stderr: the report is often sent to a file.
+        print(
+            f"load drill: the database cannot be used ({describe(error)})",
+            file=sys.stderr,
+        )
         return 2
     print("\n".join(check_report(result)))
     return 1 if result.problems() else 0
@@ -615,13 +672,19 @@ def _send(args: argparse.Namespace) -> int:
                 seconds=args.minutes * 60,
                 every=args.every,
                 run_id=secrets.token_hex(4),
+                repeat_window=timedelta(seconds=args.repeat_window),
             )
         )
     except (ValueError, DrillFailed) as error:  # ValueError: the plan, e.g. too often
-        print(f"load drill: {error}")
+        # stderr: the report is often sent to a file.
+        print(f"load drill: {error}", file=sys.stderr)
         return 2
     except (OSError, httpx.HTTPError, aiomqtt.MqttError, WebSocketException) as error:
-        print(f"load drill: the stand cannot be used ({type(error).__name__}: {error})")
+        # stderr: the report is often sent to a file.
+        print(
+            f"load drill: the stand cannot be used ({type(error).__name__}: {error})",
+            file=sys.stderr,
+        )
         return 2
     print("\n".join(sent_report(result)))
     return 1 if result.problems() else 0

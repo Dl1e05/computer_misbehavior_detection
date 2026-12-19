@@ -16,6 +16,7 @@ import asyncio
 import logging
 import signal
 import time
+import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -77,6 +78,27 @@ class BrokerState:
         )
 
 
+# When each message came from the broker, before it waited behind the ones
+# ahead of it: an event's received_at, and so the alarm latency (BE-NFR-03),
+# counts from here, also when the worker is busy.
+_ARRIVED: weakref.WeakKeyDictionary[aiomqtt.Message, datetime] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+class ArrivalQueue(asyncio.Queue[aiomqtt.Message]):
+    """aiomqtt's queue of incoming messages, noting when each came."""
+
+    def put_nowait(self, item: aiomqtt.Message) -> None:
+        _ARRIVED[item] = datetime.now(UTC)
+        super().put_nowait(item)
+
+
+def arrived_at(message: aiomqtt.Message) -> datetime:
+    """When the message came; now for one that did not come through the queue."""
+    return _ARRIVED.get(message) or datetime.now(UTC)
+
+
 def new_client(settings: Settings) -> aiomqtt.Client:
     client = aiomqtt.Client(
         settings.mqtt_host,
@@ -87,6 +109,7 @@ def new_client(settings: Settings) -> aiomqtt.Client:
         # Persistent session (BE-FR-01): the broker keeps our messages while
         # we are offline and sends unacknowledged ones again on reconnect.
         clean_session=False,
+        queue_type=ArrivalQueue,
     )
     # paho acknowledges a QoS 1 message as soon as it arrives, before we have
     # saved it; a crash would then lose the alarm. aiomqtt 2.5 has no option
@@ -141,7 +164,7 @@ async def _handle(
     on_saved: Callable[[], None],
     broker: BrokerState,
 ) -> None:
-    received_at = datetime.now(UTC)
+    received_at = arrived_at(message)
     topic = str(message.topic)
     if message.topic.matches(HEARTBEAT_TOPICS):
         saved = await heartbeats.handle(topic, message.payload, received_at)

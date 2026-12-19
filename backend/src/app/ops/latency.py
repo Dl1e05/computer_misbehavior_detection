@@ -143,7 +143,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
     except (DBAPIError, OSError) as error:
-        print(f"latency: the database cannot be used ({describe(error)})")
+        # stderr: the report is often sent to a file.
+        print(
+            f"latency: the database cannot be used ({describe(error)})", file=sys.stderr
+        )
         return 2
     print("\n".join(alarm_report(result, role=args.role)))
     return 1 if result.problems() else 0

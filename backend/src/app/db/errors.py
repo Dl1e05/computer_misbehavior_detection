@@ -1,5 +1,7 @@
 """Telling a database outage apart from a bad message (used by both workers)."""
 
+import socket
+
 from sqlalchemy.exc import DBAPIError, OperationalError
 
 # SQLSTATE classes that say nothing about the message: connection exception,
@@ -22,6 +24,34 @@ def is_database_unavailable(error: Exception) -> bool:
         return True
     sqlstate = getattr(error.orig, "sqlstate", None)
     return isinstance(sqlstate, str) and sqlstate[:2] in _UNAVAILABLE_SQLSTATE_CLASSES
+
+
+# For the API: connection exception, insufficient resources, and of operator
+# intervention only the server going away or starting (57P01-57P03), not a
+# cancelled statement (57014), which is the request's own doing.
+_LOST_SQLSTATE_CLASSES = frozenset({"08", "53"})
+_LOST_SQLSTATES = frozenset({"57P01", "57P02", "57P03"})
+
+
+def is_connection_lost(error: Exception) -> bool:
+    """True if a service could not be reached, for the API's 503.
+
+    Narrower than is_database_unavailable: a worker retries anything that may
+    be an outage, but the API must not hide a bug (a missing file, a timed-out
+    statement) behind "try again".
+    """
+    # Refused or reset, a host name that does not resolve, or a connection
+    # that never answers.
+    if isinstance(error, (ConnectionError, socket.gaierror, TimeoutError)):
+        return True
+    if not isinstance(error, DBAPIError):
+        return False
+    if error.connection_invalidated:
+        return True
+    sqlstate = getattr(error.orig, "sqlstate", None)
+    if isinstance(sqlstate, str):
+        return sqlstate[:2] in _LOST_SQLSTATE_CLASSES or sqlstate in _LOST_SQLSTATES
+    return isinstance(error, OperationalError)
 
 
 def describe(error: Exception) -> str:

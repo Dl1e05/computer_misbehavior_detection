@@ -269,7 +269,8 @@ def test_what_be_cannot_know_is_left_to_fill_in() -> None:
     assert "FastAPI " in found["Software versions"]
     assert found["Camera source IDs"] == "none"
     assert found["Actual BE result"] == (
-        "incidents 0; dead letters none; realtime messages 0, 0 delivered to a screen"
+        "incidents 0; dead letters none; realtime messages, one per role sent to: 0, "
+        "0 delivered to a screen of that role"
     )
 
 
@@ -366,9 +367,11 @@ def test_without_a_database_it_exits_2(
     monkeypatch.setattr(command, "get_settings", lambda: broken)
 
     assert command.main(ARGS) == 2
-    out = capsys.readouterr().out
-    assert out.startswith("acceptance record: the database cannot be used (")
-    assert "not-the-password" not in out
+    out, err = capsys.readouterr()
+    # Not into the protocol's file, where it could pass for the protocol.
+    assert out == ""
+    assert err.startswith("acceptance record: the database cannot be used (")
+    assert "not-the-password" not in err
 
 
 async def test_it_reads_the_database_as_the_app(migrated_db: Settings) -> None:

@@ -110,6 +110,7 @@ class Record:
     embedding_models: list[str] = field(default_factory=list)
     node_models: list[str] = field(default_factory=list)
     dead_letters: dict[str, int] = field(default_factory=dict)
+    # Notification rows: one per message and role it was sent to.
     messages: dict[str, int] = field(default_factory=dict)
     messages_delivered: int = 0
     skew_count: int = 0
@@ -302,8 +303,8 @@ def render(
         + (f" ({counts(record.statuses)})" if record.statuses else ""),
         "dead letters "
         + (counts(record.dead_letters) if record.dead_letters else "none"),
-        f"realtime messages {sum(record.messages.values())}, "
-        f"{record.messages_delivered} delivered to a screen"
+        f"realtime messages, one per role sent to: {sum(record.messages.values())}, "
+        f"{record.messages_delivered} delivered to a screen of that role"
         + (f" ({counts(record.messages)})" if record.messages else ""),
     ]
     skew = (
@@ -456,7 +457,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         record = asyncio.run(run(get_settings(), args.since, args.until))
     except (DBAPIError, OSError) as error:
-        print(f"acceptance record: the database cannot be used ({describe(error)})")
+        # stderr: the report is often sent to a file.
+        print(
+            f"acceptance record: the database cannot be used ({describe(error)})",
+            file=sys.stderr,
+        )
         return 2
     build = os.environ.get("BE_BUILD") or "unknown"
     print(

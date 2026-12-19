@@ -448,9 +448,11 @@ def test_a_database_it_cannot_use_exits_2(
     monkeypatch.setattr(command, "get_settings", lambda: broken)
 
     assert command.main(["alarms", "--since", "2026-12-01T10:00Z"]) == 2
-    out = capsys.readouterr().out
-    assert out.startswith("latency: the database cannot be used (")
-    assert "not-the-password" not in out
+    out, err = capsys.readouterr()
+    # Not into the report's file, where it could pass for the report.
+    assert out == ""
+    assert err.startswith("latency: the database cannot be used (")
+    assert "not-the-password" not in err
 
 
 @pytest.fixture

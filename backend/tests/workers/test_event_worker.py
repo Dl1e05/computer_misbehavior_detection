@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import aiomqtt
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import (
@@ -849,3 +850,58 @@ async def test_a_stuck_loop_stops_the_report(
     finally:
         report.cancel()
         await asyncio.gather(report, return_exceptions=True)
+
+
+EVENT_TOPIC = "videoanalytics/v1/cameras/cam-01/events"
+
+
+class TimingHandler:
+    """Takes a while over each message, as under load."""
+
+    def __init__(self) -> None:
+        self.received: list[datetime] = []
+
+    async def handle(self, topic: str, payload: bytes, received_at: datetime) -> Ack:
+        self.received.append(received_at)
+        await asyncio.sleep(0.05)
+        return Ack.ACK
+
+
+async def test_received_at_is_when_the_message_came_not_when_its_turn_came() -> None:
+    # Two events arrive together; the second waits while the first is saved.
+    # The alarm latency (BE-NFR-03) must include that wait.
+    queue = worker.ArrivalQueue()
+    messages = [
+        aiomqtt.Message(EVENT_TOPIC, b"{}", 1, False, mid, None) for mid in (1, 2)
+    ]
+    before = datetime.now(UTC)
+    for message in messages:
+        queue.put_nowait(message)
+    after = datetime.now(UTC)
+    handler = TimingHandler()
+
+    await worker.consume(
+        cast(aiomqtt.Client, FakeClient([queue.get_nowait(), queue.get_nowait()])),
+        cast(EventMessageHandler, handler),
+        cast(HeartbeatMessageHandler, None),
+        lambda: None,
+        worker.BrokerState(),
+    )
+
+    assert all(before <= moment <= after for moment in handler.received)
+    # A message that never went through the queue: now.
+    assert (
+        worker.arrived_at(aiomqtt.Message(EVENT_TOPIC, b"", 1, False, 3, None)) > after
+    )
+
+
+async def test_the_client_notes_when_messages_come() -> None:
+    settings = Settings.model_construct(
+        mqtt_host="localhost",
+        mqtt_port=1883,
+        mqtt_username="be",
+        mqtt_password=SecretStr("p"),
+        mqtt_client_id="be-test",
+    )
+    client = worker.new_client(settings)
+    assert isinstance(client._queue, worker.ArrivalQueue)

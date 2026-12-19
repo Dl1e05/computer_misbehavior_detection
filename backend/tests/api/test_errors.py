@@ -8,9 +8,10 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DBAPIError, OperationalError
 
 from app.api.errors import ApiError
 from app.main import create_app
@@ -23,8 +24,11 @@ class Credentials(BaseModel):
     password: str
 
 
-@pytest.fixture
-async def client() -> AsyncIterator[AsyncClient]:
+class Canceled(Exception):
+    sqlstate = "57014"  # query_canceled: a statement_timeout, not an outage
+
+
+def build_app() -> FastAPI:
     app = create_app()
 
     # Test-only routes, one per kind of error.
@@ -45,14 +49,26 @@ async def client() -> AsyncIterator[AsyncClient]:
     async def needs_body(body: Credentials) -> dict[str, str]:
         return {"login": body.login}
 
+    async def missing_file() -> None:
+        raise FileNotFoundError(f"/clips/{SECRET}")
+
+    async def statement_timeout() -> None:
+        raise DBAPIError("SELECT 1", {}, Canceled(SECRET))
+
     app.add_api_route("/test/boom", boom)
     app.add_api_route("/test/refused", refused)
     app.add_api_route("/test/database-down", database_down, methods=["POST"])
     app.add_api_route("/test/refused-connection", connection_refused)
     app.add_api_route("/test/body", needs_body, methods=["POST"])
+    app.add_api_route("/test/missing-file", missing_file)
+    app.add_api_route("/test/statement-timeout", statement_timeout)
+    return app
 
+
+@pytest.fixture
+async def client() -> AsyncIterator[AsyncClient]:
     # raise_app_exceptions=False: get the 500 response, not the exception.
-    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    transport = ASGITransport(app=build_app(), raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
 
@@ -138,18 +154,39 @@ async def test_a_dependency_down_is_a_503_not_a_crash(
     client: AsyncClient, caplog: pytest.LogCaptureFixture, method: str, path: str
 ) -> None:
     # SRS §15 F7: the database down is no bug; the client may try again.
-    with caplog.at_level(logging.WARNING, logger="app.api.errors"):
-        response = await client.request(method, path)
+    # raise_app_exceptions=True: an error raised on to the server (which logs
+    # its traceback and message) would fail the request here.
+    transport = ASGITransport(app=build_app(), raise_app_exceptions=True)
+    async with AsyncClient(transport=transport, base_url="http://test") as strict:
+        with caplog.at_level(logging.DEBUG):
+            response = await strict.request(method, path)
 
     assert response.status_code == 503
     error = error_of(response.json())
     assert error["code"] == "DEPENDENCY_UNAVAILABLE"
     assert response.headers["X-Request-ID"] == error["request_id"]
-    # Neither the statement nor the address reaches the client or the log.
+    # Neither the statement nor the address reaches the client or any log.
     assert SECRET not in response.text
     assert SECRET not in caplog.text
     assert "Traceback" not in caplog.text
     assert error["request_id"] in caplog.text
+    # The request log (T-RES-06's evidence, `latency api`) has the 503.
+    assert f"{method} {path} 503 " in caplog.text
+
+
+@pytest.mark.parametrize("path", ["/test/missing-file", "/test/statement-timeout"])
+async def test_a_bug_that_looks_like_an_outage_stays_a_500(
+    client: AsyncClient, caplog: pytest.LogCaptureFixture, path: str
+) -> None:
+    # A missing file or a timed-out statement is no service down: retrying
+    # would not help, and the traceback must reach the log.
+    with caplog.at_level(logging.INFO):
+        response = await client.get(path)
+
+    assert response.status_code == 500
+    assert error_of(response.json())["code"] == "INTERNAL_ERROR"
+    assert "Traceback" in caplog.text
+    assert f"GET {path} 500 " in caplog.text
 
 
 @pytest.mark.parametrize("path", ["/test/refused", "/nothing", "/test/boom"])

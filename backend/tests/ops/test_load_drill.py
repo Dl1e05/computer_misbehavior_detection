@@ -75,6 +75,9 @@ async def test_the_screen_counts_our_alarms_and_comes_back(
         if len(seen) == 1:
             await socket.send(json.dumps({"type": "ping"}))
             seen.append(json.loads(await socket.recv()))
+            await socket.send("not json")  # skipped, not the end of it
+            await socket.send(json.dumps(["a", "list"]))
+            await socket.send(json.dumps({"type": "incident.created", "payload": {}}))
             await socket.send(alarm(OURS, "i-1"))
             await socket.send(alarm(OTHER, "i-x"))  # another camera's
             await socket.send(alarm(OURS, "i-1"))  # the same one again
@@ -104,7 +107,27 @@ async def test_the_screen_counts_our_alarms_and_comes_back(
     assert seen[2] == {"type": "auth", "token": "t-1"}
     assert sorted(screen.alarms) == ["i-1", "i-2"]
     assert screen.reconnects == 1
+    assert screen.unreadable == 3
     assert screen.ready.is_set()
+
+
+async def test_a_screen_that_stopped_by_itself_is_reported() -> None:
+    async def crash() -> None:
+        raise KeyError("incident_id")
+
+    async def forever() -> None:
+        await asyncio.Event().wait()
+
+    crashed = asyncio.create_task(crash())
+    reading = asyncio.create_task(forever())
+    await asyncio.sleep(0)
+    assert isinstance(await drill._stop(crashed, reading), KeyError)
+    assert reading.cancelled()
+
+    listening = asyncio.create_task(forever())
+    await asyncio.sleep(0)
+    assert await drill._stop(listening, None) is None
+    assert listening.cancelled()
 
 
 async def test_the_screen_does_not_trust_another_certificate(
@@ -367,6 +390,29 @@ async def test_lost_and_rejected_events_are_found(db_session: AsyncSession) -> N
             raw_payload={"event_id": str(event_id("r1", 1))},
         )
     )
+    # The same rejection again (its PUBACK was lost): still one event.
+    db_session.add(
+        DeadLetter(
+            received_at=T0 + timedelta(seconds=1),
+            topic="videoanalytics/v1/cameras/cam-01/events",
+            failure_code="UNKNOWN_CAMERA",
+            payload_hash="b" * 64,
+            raw_payload={"event_id": str(event_id("r1", 1))},
+        )
+    )
+    # Rejected once, then processed: processed, not both.
+    db_session.add(
+        ProcessedEvent(event_id=event_id("r1", 2), payload_hash="d" * 64, result={})
+    )
+    db_session.add(
+        DeadLetter(
+            received_at=T0,
+            topic="videoanalytics/v1/cameras/cam-01/events",
+            failure_code="UNKNOWN_CAMERA",
+            payload_hash="d" * 64,
+            raw_payload={"event_id": str(event_id("r1", 2))},
+        )
+    )
     # A dead letter that could not be read: not ours to name.
     db_session.add(
         DeadLetter(
@@ -382,13 +428,13 @@ async def test_lost_and_rejected_events_are_found(db_session: AsyncSession) -> N
     result = await drill.check_run(
         db_session,
         run_id="r1",
-        events=4,
+        events=5,
         alarms=1,
         since=T0,
         until=T0 + timedelta(hours=1),
     )
 
-    assert (result.processed, result.rejected, result.lost) == (1, 1, 2)
+    assert (result.processed, result.rejected, result.lost) == (2, 1, 2)
     assert result.problems()[:3] == [
         "2 events lost",
         "1 events rejected",
@@ -479,13 +525,15 @@ def test_the_window_printed_holds_the_whole_run() -> None:
 
 def test_what_the_send_finds_wrong() -> None:
     assert sent().problems() == []
-    lines = drill.sent_report(sent(on_screen=39, reconnects=2, failed_reads=1))
+    lines = drill.sent_report(
+        sent(on_screen=39, reconnects=2, failed_reads=1, unreadable=2)
+    )
     assert lines[2] == (
         "alarms on the operator screen: 39 of 40 (the socket reconnected 2 times)"
     )
     assert lines[5] == (
         "not as expected: 39 of 40 alarms reached the screen; "
-        "1 feed or card reads failed"
+        "1 feed or card reads failed; 2 realtime messages could not be read"
     )
 
 
@@ -560,9 +608,10 @@ def test_the_check_without_a_database_exits_2(
             "--until", "2026-12-01T11:00:00Z"]  # fmt: skip
 
     assert drill.main(args) == 2
-    out = capsys.readouterr().out
-    assert out.startswith("load drill: the database cannot be used (")
-    assert "not-the-password" not in out
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.startswith("load drill: the database cannot be used (")
+    assert "not-the-password" not in err
 
 
 async def test_measure_run_reads_the_database(migrated_db: Settings) -> None:
@@ -605,7 +654,7 @@ def test_send_needs_its_passwords_from_the_environment(
             "--operator", "op"]  # fmt: skip
 
     assert drill.main(args) == 2
-    assert capsys.readouterr().out == f"load drill: {message}\n"
+    assert capsys.readouterr() == ("", f"load drill: {message}\n")
 
 
 def test_send_passes_its_arguments_and_reports(
@@ -625,7 +674,8 @@ def test_send_passes_its_arguments_and_reports(
     args = ["send", "--host", "stand.test", "--https-port", "18443",
             "--mqtt-port", "18883", "--mqtt-ca", "ca.crt", "--https-ca", "root.crt",
             "--mqtt-login", "ml", "--operator", "op", "--camera", "cam-02",
-            "--camera", "cam-01", "--minutes", "2", "--every", "30"]  # fmt: skip
+            "--camera", "cam-01", "--minutes", "2", "--every", "30",
+            "--repeat-window", "90"]  # fmt: skip
 
     assert drill.main(args) == 1
     assert asked["stand"] == drill.Stand(
@@ -641,6 +691,7 @@ def test_send_passes_its_arguments_and_reports(
         120,
         30,
     )
+    assert asked["repeat_window"] == timedelta(seconds=90)
     assert len(asked["run_id"]) == 8
     out = capsys.readouterr().out
     assert "not as expected: 39 of 40 alarms reached the screen" in out
@@ -658,4 +709,6 @@ async def test_a_stand_that_cannot_be_reached_exits_2(
     code = await asyncio.to_thread(drill.main, args)
 
     assert code == 2
-    assert capsys.readouterr().out.startswith("load drill: the stand cannot be used (")
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.startswith("load drill: the stand cannot be used (")

@@ -475,6 +475,20 @@ async def test_a_fight_rings_when_its_confirmation_is_received(
     assert incident.created_received_at == RECEIVED_AT
 
 
+async def test_a_clock_stepped_back_does_not_lose_the_alarm(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # The host clock moved back between the suspicion and its confirmation.
+    await handle(db_session, fight("suspicion"), camera)
+    await handle(
+        db_session, fight("confirmation"), camera, RECEIVED_AT - timedelta(seconds=0.2)
+    )
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.status is IncidentStatus.NEW
+    assert incident.alarm_received_at == incident.created_received_at == RECEIVED_AT
+
+
 async def test_a_confirmation_alone_rings_when_it_is_received(
     db_session: AsyncSession, camera: Camera
 ) -> None:

@@ -30,8 +30,9 @@ from app.domain.incident import IncidentType
 
 SCHEMA_VERSION = "1.0"
 MODEL_VERSION = "load-drill-1.0"
-# BE's repeat window (REPEAT_WINDOW_SECONDS, BE-FR-19) and some room for a
-# late message: the same type on a camera sooner would be a repeat.
+# BE's repeat window by default (REPEAT_WINDOW_SECONDS, BE-FR-19; a stand may
+# set another), and some room for a late message: the same type on a camera
+# sooner would be a repeat.
 REPEAT_WINDOW = timedelta(seconds=60)
 SAFETY = timedelta(seconds=5)
 REPEAT_AFTER = 5.0  # a fall's repeat, seconds after it
@@ -77,24 +78,32 @@ def types_of(camera: DrillCamera) -> list[IncidentType]:
     return types
 
 
-def shortest_every(cameras: list[DrillCamera]) -> float:
+def shortest_every(
+    cameras: list[DrillCamera], repeat_window: timedelta = REPEAT_WINDOW
+) -> float:
     """The shortest interval at which no incident would become a repeat."""
     fewest = min(len(types_of(camera)) for camera in cameras)
-    return math.ceil((REPEAT_WINDOW + SAFETY).total_seconds() / fewest)
+    return math.ceil((repeat_window + SAFETY).total_seconds() / fewest)
 
 
 def plan(
-    cameras: list[DrillCamera], *, run_id: str, seconds: float, every: float
+    cameras: list[DrillCamera],
+    *,
+    run_id: str,
+    seconds: float,
+    every: float,
+    repeat_window: timedelta = REPEAT_WINDOW,
 ) -> list[Step]:
     """Every event of the run, in the order they go out."""
     if not cameras:
         raise ValueError("no cameras")
     if len({camera.code for camera in cameras}) != len(cameras):
         raise ValueError("a camera is named twice")
-    if every < shortest_every(cameras):
+    shortest = shortest_every(cameras, repeat_window)
+    if every < shortest:
         raise ValueError(
             f"every {every:g} s is too often: the same type would come back "
-            f"within the repeat window (at least {shortest_every(cameras):g} s)"
+            f"within the repeat window (at least {shortest:g} s)"
         )
     if every <= REPEAT_AFTER:
         raise ValueError("every must be longer than the repeat delay")

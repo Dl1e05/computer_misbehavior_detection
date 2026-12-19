@@ -59,7 +59,7 @@ def alarm_report(result: AlarmLatencies, *, role: Role) -> list[str]:
     )
     lines = [
         f"alarms received: {result.received}" + (f" ({types})" if types else ""),
-        f"sent to a {role.value} screen: {len(result.seconds)}; "
+        f"sent to {role.value} screens: {len(result.seconds)}; "
         f"not sent (no {role.value} screen connected): {result.not_sent}",
         "receipt to realtime send: "
         f"{_spread(result.seconds, 's', 3)} "

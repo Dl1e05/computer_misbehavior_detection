@@ -275,7 +275,7 @@ def test_the_alarm_report() -> None:
     )
     assert command.alarm_report(result, role=Role.OPERATOR) == [
         "alarms received: 31 (fall 21, fire 10)",
-        "sent to a OPERATOR screen: 30; not sent (no OPERATOR screen connected): 1",
+        "sent to OPERATOR screens: 30; not sent (no OPERATOR screen connected): 1",
         "receipt to realtime send: p50 0.500 s, p95 0.500 s, max 2.000 s "
         "(target: p95 at most 3 s over at least 30 alarms)",
         "target not met: 1 alarms were not sent to a screen",

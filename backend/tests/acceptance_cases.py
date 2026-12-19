@@ -81,6 +81,6 @@ CASES: dict[str, str] = {
 
 # Checked on the demo stand, not by a test in this suite: what checks it.
 ON_THE_STAND: dict[str, str] = {
-    "T-NFR-01": "the load drill on a running stand (task 25 step 3)",
-    "T-NFR-02": "the latency report after the load drill (task 25 steps 2 and 3)",
+    "T-NFR-01": "python -m app.ops.load_drill send, then check, on a running stand",
+    "T-NFR-02": "the load drill's check: alarm latency p50/p95 (app.ops.latency)",
 }

@@ -28,12 +28,42 @@ work=$(mktemp -d "$dir/.new.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 umask 077
 
+# Every extension is written out, none left to the local openssl.cnf:
+# strict clients (Python 3.13's default, so paho on it) refuse a
+# certificate without its key identifiers or key usage.
+cat > "$work/ca.cnf" <<END
+[req]
+prompt = no
+distinguished_name = name
+x509_extensions = ca
+[name]
+CN = Stand MQTT CA
+[ca]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+END
+cat > "$work/server.cnf" <<END
+[req]
+prompt = no
+distinguished_name = name
+[name]
+CN = $host
+END
+cat > "$work/server.ext" <<END
+subjectAltName = $san
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+END
+
 # -quiet: only errors are printed.
 openssl req -quiet -x509 -newkey rsa:3072 -nodes -days 825 -sha256 \
-    -subj "/CN=Stand MQTT CA" -keyout "$work/ca.key" -out "$work/ca.crt"
+    -config "$work/ca.cnf" -keyout "$work/ca.key" -out "$work/ca.crt"
 openssl req -quiet -newkey rsa:3072 -nodes -sha256 \
-    -subj "/CN=$host" -keyout "$work/server.key" -out "$work/server.csr"
-printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\n' "$san" > "$work/server.ext"
+    -config "$work/server.cnf" -keyout "$work/server.key" -out "$work/server.csr"
 openssl x509 -req -in "$work/server.csr" -CA "$work/ca.crt" \
     -CAkey "$work/ca.key" -CAcreateserial -days 825 -sha256 \
     -extfile "$work/server.ext" -out "$work/server.crt" 2>/dev/null

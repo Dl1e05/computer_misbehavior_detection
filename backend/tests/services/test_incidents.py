@@ -451,6 +451,50 @@ async def test_confirmation_makes_the_fight_new(
     ]
 
 
+# Where the alarm latency counts from (BE-NFR-03)
+
+
+async def test_a_detection_rings_when_it_is_received(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    incident = await create(db_session, event(), camera)
+    assert incident.alarm_received_at == RECEIVED_AT
+
+
+async def test_a_fight_rings_when_its_confirmation_is_received(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    await handle(db_session, fight("suspicion"), camera)
+    (suspected,) = await stored(db_session, Incident)
+    assert suspected.alarm_received_at is None  # a suspicion never rings
+
+    await handle(db_session, fight("confirmation"), camera, CONFIRMED_AT)
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.alarm_received_at == CONFIRMED_AT
+    assert incident.created_received_at == RECEIVED_AT
+
+
+async def test_a_confirmation_alone_rings_when_it_is_received(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    await handle(db_session, fight("confirmation"), camera, CONFIRMED_AT)
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.alarm_received_at == incident.created_received_at == CONFIRMED_AT
+
+
+async def test_a_repeat_does_not_move_the_alarm_time(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    await handle(db_session, fight("confirmation"), camera)
+    later = RECEIVED_AT + timedelta(seconds=20)
+    await handle(db_session, fight("confirmation"), camera, later)
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.alarm_received_at == RECEIVED_AT
+
+
 @pytest.mark.acceptance("T-ARC-03", "T-INC-02")
 async def test_a_suspicion_nobody_confirmed_gets_no_clip(
     db_session: AsyncSession, camera: Camera

@@ -314,7 +314,9 @@ async def test_face_of_a_dismissed_incident_is_refused(
 ) -> None:
     payload = event()
     await send_event(db_session, payload)
-    await db_session.execute(update(Incident).values(status=status))
+    # A shortcut: NOT_CONFIRMED is really a fight's, which never rang.
+    rang = {} if status is IncidentStatus.FALSE_ALARM else {"alarm_received_at": None}
+    await db_session.execute(update(Incident).values(status=status, **rang))
 
     outcome = await send_face(db_session, face(payload["event_id"]))
 

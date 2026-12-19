@@ -266,6 +266,13 @@ services:
     <<: *worker
     command: ["python", "-m", "app.workers.archive"]
     env_file: *camera-logins
+    # The media server asks the API about its every request (clip
+    # downloads, camera path syncs): started after it, the first sync after
+    # a start gets through instead of waiting a minute.
+    depends_on:
+      <<: *app-depends
+      api:
+        condition: service_healthy
 
   # The FE team's image (../frontend/Dockerfile): the built app, and /api
   # and /media passed on to the API and the media server.

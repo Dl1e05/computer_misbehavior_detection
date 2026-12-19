@@ -207,13 +207,17 @@ def test_file_cameras_videos_are_read_only(stand: dict[str, Any]) -> None:
 def test_the_app_starts_after_its_dependencies(
     stand: dict[str, Any], service: str
 ) -> None:
-    # SRS §18.2: migrations, broker, media server and storage come first.
-    assert services(stand)[service]["depends_on"] == {
+    # SRS §18.2: migrations, broker, media server and storage come first;
+    # the archive worker also after the API, which the media server asks.
+    expected = {
         "migrate": {"condition": "service_completed_successfully"},
         "mqtt": {"condition": "service_healthy"},
         "media-server": {"condition": "service_healthy"},
         "clip-storage-setup": {"condition": "service_completed_successfully"},
     }
+    if service == "archive-worker":
+        expected["api"] = {"condition": "service_healthy"}
+    assert services(stand)[service]["depends_on"] == expected
 
 
 def test_the_frontend_waits_for_a_healthy_api(stand: dict[str, Any]) -> None:

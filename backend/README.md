@@ -103,7 +103,7 @@ API часть проекта computermisbehaviordetection.
    ```bash
    docker compose up -d --build --wait
    ```
-   Порядок (§18.2): база → `migrate` (миграции, один раз за запуск, логином владельца схемы) → брокер, медиасервер, хранилище → API и воркеры → frontend → прокси. `migrate` и `clip-storage-setup` после запуска завершаются с кодом 0 — это нормально.
+   Порядок (§18.2): база → `migrate` (миграции, один раз за запуск, логином владельца схемы) → брокер, медиасервер, хранилище → API, обработчик событий и таймеры → архив (после API: медиасервер спрашивает его о каждом запросе) и `db-backup` → frontend → прокси. `migrate` и `clip-storage-setup` после запуска завершаются с кодом 0 — это нормально.
 6. Первый администратор (пароль спросит без отображения):
    ```bash
    docker compose exec api python -m app.dev.create_user --login admin --role ADMINISTRATOR

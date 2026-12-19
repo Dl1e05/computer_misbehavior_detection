@@ -3,6 +3,7 @@
 import asyncio
 import json
 import uuid
+from asyncio import FIRST_COMPLETED
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -419,21 +420,43 @@ async def test_worker_reports_at_most_every_few_seconds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Not on every 1 s tick: one small write per REPORT_EVERY is enough.
+    # Counted in ticks, not seconds: a busy machine (the full suite, CI)
+    # may take any time for them; REPORT_EVERY cannot pass meanwhile.
     monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "REPORT_EVERY", 3600.0)
     written = 0
+    ticks = 0
+    dozens = asyncio.Event()
+    real_fire = fire_due_timers
 
     async def counting(*args: Any, **kwargs: Any) -> None:
         nonlocal written
         written += 1
         await save_worker_status(*args, **kwargs)
 
+    async def ticking(*args: Any, **kwargs: Any) -> int:
+        nonlocal ticks
+        ticks += 1
+        if ticks == 30:
+            dozens.set()
+        return await real_fire(*args, **kwargs)
+
     monkeypatch.setattr("app.workers.timers.save_worker_status", counting)
+    monkeypatch.setattr("app.workers.timers.fire_due_timers", ticking)
     task = asyncio.create_task(worker.run(migrated_db))
+    waiting = asyncio.create_task(dozens.wait())
     try:
-        await asyncio.sleep(0.5)  # dozens of ticks
+        # The worker too: if it stops first, its own error is the failure,
+        # not a timeout 30 s later.
+        await asyncio.wait({task, waiting}, timeout=30, return_when=FIRST_COMPLETED)
+        if task.done():
+            task.result()
+            raise AssertionError("the worker stopped")
+        assert dozens.is_set(), "no 30 ticks in 30 s"
     finally:
+        waiting.cancel()
         task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
+        await asyncio.gather(task, waiting, return_exceptions=True)
 
     assert written == 1
     assert await reports(sessions) != []

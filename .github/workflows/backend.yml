@@ -1,0 +1,101 @@
+name: Backend
+
+# Lint, types and the full test suite (task 24). Only when the backend or
+# this file changes: a frontend-only change does not wait for it.
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+      # Its guard tests are in backend/tests/test_ci_workflow.py.
+      - ".github/workflows/secret-scan.yml"
+  push:
+    branches: [dev, main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+      # Its guard tests are in backend/tests/test_ci_workflow.py.
+      - ".github/workflows/secret-scan.yml"
+
+# A new push to a pull request stops its run still going. On dev and main
+# each commit is its own group, so every one is checked (in one group,
+# GitHub would cancel a run still waiting when the next one comes).
+concurrency:
+  group: backend-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+env:
+  # The versions the lock file and the code are made with.
+  UV_VERSION: "0.9.26"
+
+jobs:
+  checks:
+    name: Lint and types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Third-party actions by commit: a moved tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # --locked: a pyproject.toml changed without its lock file fails here.
+      - run: uv sync --locked
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync mypy
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      # The real thing: PostgreSQL, MinIO, Mosquitto and the media server in
+      # containers (testcontainers, on the runner's Docker).
+      - run: uv run --no-sync pytest -q --durations=10
+
+  image:
+    name: Image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Built as the stand builds it; not pushed anywhere.
+      - run: docker build -t cmd-backend:ci .
+      # Runs as its own user, not root.
+      - run: test "$(docker run --rm cmd-backend:ci id -u)" = 10001
+      # The API, every worker and the ops commands start from it.
+      - run: >-
+          docker run --rm cmd-backend:ci python -c
+          "import app.main, app.workers.events, app.workers.timers,
+          app.workers.archive, app.ops.restore_check, app.ops.check_clips"
+      # The migration job's migrations are in it.
+      # Exactly one head: with two, "alembic upgrade head" fails at the start.
+      - run: test "$(docker run --rm cmd-backend:ci alembic heads | grep -c '(head)')" = 1
+      # Nothing it should not hold: no source tree, no tests, no settings.
+      - run: >-
+          docker run --rm cmd-backend:ci sh -c
+          'test ! -e /app/src && test ! -e /app/tests && test ! -e /app/.env'

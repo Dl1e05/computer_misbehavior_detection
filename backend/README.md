@@ -243,3 +243,32 @@ pre-commit install
 ```bash
 uv run pytest
 ```
+
+### CI (GitHub Actions)
+
+`.github/workflows/backend.yml` — при PR и push в `dev`/`main`, если изменились `backend/` или файлы CI (их проверяют тесты бэкенда; изменения только во frontend его не запускают):
+
+| Задача | Что делает | Локально то же |
+|---|---|---|
+| Lint and types | `uv sync --locked` (pyproject.toml без обновлённого `uv.lock` — ошибка), `ruff check`, `ruff format --check`, `mypy` | `uv run ruff check . && uv run ruff format --check . && uv run mypy` |
+| Tests | весь набор, включая тесты в контейнерах (PostgreSQL, MinIO, Mosquitto, медиасервер) и `docker compose config` для обоих compose-файлов | `uv run pytest` |
+| Image | собирает образ бэкенда (никуда не публикуется): запуск не от root, импорт API, воркеров и ops-команд, миграции на месте и голова у них одна, нет `src`, `tests`, `.env` | `docker build -t cmd-backend:ci .` |
+
+`.github/workflows/secret-scan.yml` — поиск секретов во всём репозитории (ниже).
+
+- Действия закреплены по коммиту, образ gitleaks — по digest, версия uv — в `UV_VERSION`; права у задач — только чтение. Обновление версии — новый SHA с номером версии в комментарии; `tests/test_ci_workflow.py` не даст оставить тег.
+- Новый push в PR останавливает его прошлый запуск; в `dev` и `main` проверяется каждый коммит (у каждого свой запуск, ни один не отменяется).
+- Обязательные проверки (Settings → Branches → правило для `dev` → Require status checks) включает владелец репозитория. **Gitleaks** запускается у каждого PR — его можно делать обязательным сразу. **Lint and types**, **Tests** и **Image** запускаются только при изменениях в `backend/`: обязательные, они оставили бы PR только с изменениями во frontend ждать без конца.
+
+### Поиск секретов (BE-NFR-09)
+
+В CI (`.github/workflows/secret-scan.yml`) при каждом PR и push в `dev`/`main` gitleaks проверяет всю историю ветки, не только последний коммит: секрет, удалённый следующим коммитом, всё равно найдётся. Найденное печатается без самого секрета (`REDACTED`). То же локально, из корня репозитория:
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo:ro" \
+  ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+  git /repo --log-opts=HEAD --redact --verbose --no-banner
+```
+
+- Настоящий секрет: удалить из кода мало — он остаётся в истории. Его нужно **отозвать и заменить** (новый пароль или ключ), только потом убрать из кода.
+- Ложное срабатывание (например, явно тестовое значение): строку `Fingerprint` из вывода добавить в `.gitleaksignore` в корне репозитория, одной строкой с комментарием, почему это не секрет.

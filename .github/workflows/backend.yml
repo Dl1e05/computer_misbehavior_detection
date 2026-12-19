@@ -92,7 +92,8 @@ jobs:
           docker run --rm cmd-backend:ci python -c
           "import app.main, app.workers.events, app.workers.timers,
           app.workers.archive, app.ops.restore_check, app.ops.check_clips,
-          app.ops.latency, app.ops.drill_plan, app.ops.load_drill"
+          app.ops.latency, app.ops.drill_plan, app.ops.load_drill,
+          app.ops.acceptance_record"
       # The migration job's migrations are in it.
       # Exactly one head: with two, "alembic upgrade head" fails at the start.
       - run: test "$(docker run --rm cmd-backend:ci alembic heads | grep -c '(head)')" = 1

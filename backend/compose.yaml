@@ -14,7 +14,12 @@
 name: cmd-stand
 
 x-backend: &backend
-  build: .
+  build:
+    context: .
+    # The commit it is built from, for the acceptance record (§17.3):
+    # BE_BUILD=$(git describe --always --dirty) docker compose up -d --build
+    args:
+      BE_BUILD: ${BE_BUILD:-unknown}
   image: cmd-backend:stand
   networks: [backend]
   # The app's settings. Hosts and ports are the stand's own: the services

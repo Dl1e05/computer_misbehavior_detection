@@ -169,3 +169,15 @@ def test_the_image_runs_the_dockerfiles_own_user(workflow: dict[str, Any]) -> No
     dockerfile = (BACKEND / "Dockerfile").read_text()
     assert "useradd --system --uid 10001" in dockerfile
     assert "USER app" in dockerfile
+
+
+def test_the_readme_names_the_checks_as_github_shows_them(
+    workflow: dict[str, Any], scan: dict[str, Any]
+) -> None:
+    # Required checks are picked by these names in the branch settings.
+    readme = (BACKEND / "README.md").read_text()
+    names = [job["name"] for job in workflow["jobs"].values()]
+    names += [job["name"] for job in scan["jobs"].values()]
+    assert names == ["Lint and types", "Tests", "Image", "Gitleaks"]
+    for name in names:
+        assert f"**{name}**" in readme

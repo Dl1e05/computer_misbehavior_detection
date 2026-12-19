@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from vision.analytics.tracker import CameraTracker
+from vision.analytics.zones import zones_of
 from vision.events.builder import ModelVersions, event_from_detection, new_run_id, participant_from
 from vision.events.schema import is_agreed
 from vision.events.outbox import Outbox
@@ -28,7 +29,7 @@ from vision.face.participants import FACE_EVENTS, ParticipantCollector
 from vision.inference.detector import PERSON, BatchDetector
 from vision.inference.fire import FireDetector
 from vision.inference.pose import PoseEstimator, attach_poses
-from vision.rules import RuleContext, build_rules, required_inputs
+from vision.rules import RULES, RuleContext, build_rules, required_inputs
 from vision.runtime.status import NodeStatus
 from vision.sources.video_source import Frame, VideoSource
 
@@ -281,6 +282,20 @@ class Pipeline:
                     if col:
                         col.on_event(d, str(e.event_id))               # сам проверит, подтверждающее ли
         return FrameOut(f, tracks, poses, events, cam_rules, objects or [])
+
+    def set_zones(self, zones: dict) -> None:
+        """Новые зоны из BE без пересборки: зона с прежней версией состояние не теряет."""
+        for cid, cam_rules in self.rules.items():
+            for r in cam_rules:
+                if r.uses_zones and "zones" not in self._rule_cfg(cid, r):   # список зон не задан в конфиге явно
+                    r.set_zones(zones_of(zones, cid))
+
+    def _rule_cfg(self, cid: str, rule) -> dict:
+        cam = next(c for c in self.cams if c["id"] == cid)
+        for name, params in (cam.get("rules") or {}).items():
+            if RULES[name] is type(rule):
+                return params or {}
+        return {}
 
     def _emit_event(self, rule, d):
         try:

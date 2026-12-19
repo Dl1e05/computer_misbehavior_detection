@@ -1,4 +1,4 @@
-"""Узел ML в составе системы: камеры из BE -> видео с MediaMTX -> огонь, драка, падение -> MQTT -> BE -> фронт.
+"""Узел ML в составе системы: камеры из BE -> видео с MediaMTX -> огонь, драка, падение, вход в зону -> MQTT -> BE -> фронт.
 
     python scripts/run_node.py                 # всё из app.yaml (backend, mqtt) и ml/.env
     docker compose --profile ml up -d          # то же в контейнере (корневой compose.yaml, нужна NVIDIA)
@@ -37,6 +37,7 @@ import yaml  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from vision.events.schema import is_agreed  # noqa: E402
 from vision.runtime.node import Node  # noqa: E402
 from vision.sources.registry import BackendRegistry, RegistryError  # noqa: E402
 
@@ -76,6 +77,25 @@ def log_event(e) -> None:
     logging.warning("EVENT %s", e.to_bytes().decode("utf-8"))
 
 
+def backend_rules(cams_cfg: dict, next_rules: bool) -> dict:
+    """Правила камер BE: согласованные типы и, если включено, будущие (они не уходят в MQTT)."""
+    rules = dict(cams_cfg.get("backend_rules") or {})
+    if next_rules:
+        rules.update(cams_cfg.get("backend_rules_next") or {})
+    return rules
+
+
+def event_logger(next_log: Path):
+    """Все события — в лог; типы, которых BE ещё не принимает, — ещё и в свой журнал."""
+    def on_event(e) -> None:
+        log_event(e)
+        if not is_agreed(e.incident_type):
+            next_log.parent.mkdir(parents=True, exist_ok=True)
+            with next_log.open("ab") as f:
+                f.write(e.to_bytes() + b"\n")
+    return on_event
+
+
 def log_participant(p, reason: str | None = None) -> None:
     msg = json.loads(p.to_bytes())
     if msg.get("embedding"):
@@ -99,7 +119,8 @@ def main() -> None:
     mqtt = app.setdefault("mqtt", {})
     mqtt["host"] = os.getenv("MQTT_HOST") or mqtt.get("host", "localhost")
     mqtt["port"] = int(os.getenv("MQTT_PORT") or mqtt.get("port", 1883))
-    rules = load_yaml("cameras.yaml").get("backend_rules") or {}
+    next_rules = os.getenv("ML_NEXT_RULES", "").strip().lower() in ("1", "true", "yes") or bool(be.get("next_rules"))
+    rules = backend_rules(load_yaml("cameras.yaml"), next_rules)
     if not rules:
         p.error("нет backend_rules в configs/cameras.yaml")
 
@@ -111,7 +132,7 @@ def main() -> None:
 
     node = Node(app, ROOT, registry, rules, media_url=media_url, process_fps=be.get("process_fps", 8),
                 poll_s=float(be.get("poll_s", 30)), faces=not args.no_faces, mqtt=not args.no_mqtt,
-                on_event=log_event, on_participant=log_participant)
+                on_event=event_logger(ROOT / be.get("next_log", "data/next_events.jsonl")), on_participant=log_participant)
     stop = threading.Event()
     try:
         node.run(stop)

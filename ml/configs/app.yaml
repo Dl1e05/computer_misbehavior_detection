@@ -43,6 +43,9 @@ face:                      # шаг 7: только участники ПОДТ�
   after_s: 2               # сколько секунд дособирать кропы после события
   max_crops: 16            # больше — равномерно прореживаем (скорость)
   min_quality: 0.4         # ниже — no_usable_face
+  same_person_sim: 0.35    # в кроп попадают соседи: лица с таким сходством — один человек
+  mixed_ratio: 0.7         # второй человек почти так же «свой» -> no_usable_face, чтобы не искать не того
+  average_top: 5           # вектор — среднее стольких лучших кадров
   quality:                 # стартовые пороги — настраивать (Фаза 3.5)
     min_det_score: 0.6
     min_side_px: 48
@@ -57,6 +60,8 @@ backend:                   # узел в составе системы: scripts/
   poll_s: 30                              # опрос GET /ml/cameras-zones, как договорено с BE
   media_url: rtsp://127.0.0.1:8554        # поток камеры = <media_url>/<camera_id>; env MEDIA_RTSP_URL (в контейнере — rtsp://mediamtx:8554)
   process_fps: 8
+  next_rules: false                       # считать и типы, которых BE ещё не принимает (backend_rules_next): только в журнал
+  next_log: data/next_events.jsonl        # куда их писать; env ML_NEXT_RULES=1 — включить без правки файла
 
 mqtt:                      # контракт ML -> BE; брокер в разработке — локальный Mosquitto 2
   enabled: true            # false или --no-mqtt — только лог
@@ -82,7 +87,7 @@ versions:                  # model_version события = ml + модели, �
     zone_intrusion: zone-0.1.0
     fall: fall-rule-0.1.0
     fight: fight-m2m3-1.0.0  # M2 -> M3, test 02.12 — weights/fight/1.0.0/MODEL_CARD.md (эвристика была fight-heur-0.1.0)
-    fire: fire-mofn-0.1.0
+    fire: fire-mofn-0.2.0    # очаги по отдельности и напоминание (19.12)
     smoke: smoke-mofn-0.1.0
     line_crossing: line-0.1.0
     loitering: loiter-0.1.0

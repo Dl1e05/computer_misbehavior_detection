@@ -5,6 +5,7 @@
 Опрос GET /api/v1/ml/cameras-zones раз в backend.poll_s (30 с, как договорено с BE):
 - включили / выключили / добавили камеру -> конвейер собирается заново (модели — те же,
   уже загруженные; run_id новый, BE это понимает);
+- поменяли только зоны -> правила получают новые зоны на ходу, без перезапуска видео;
 - BE недоступен -> работаем со старым списком камер и пробуем снова.
 """
 from __future__ import annotations
@@ -95,7 +96,7 @@ class Node:
                 continue
             cams = cameras_from(snap, self.rules, self.media_url, self.process_fps)
             log.info("камеры из BE: %s; правила %s", ", ".join(snap.cameras), sorted(self.rules))
-            pipeline = Pipeline(self.app, cams, {}, self.root, faces=self.faces, mqtt=self.mqtt,
+            pipeline = Pipeline(self.app, cams, dict(snap.zones), self.root, faces=self.faces, mqtt=self.mqtt,
                                 on_event=self.on_event, on_participant=self.on_participant, shared=shared)
             log.info("статус узла:\n%s", pipeline.status.describe())
             bus = FrameBus(pipeline.sources).start()
@@ -104,7 +105,11 @@ class Node:
                 while not stop.is_set():
                     pipeline.process(bus.next_batch(timeout=1.0))
                     new = poller.take()
-                    if new is not None:
+                    if new is not None and new.cameras == snap.cameras:
+                        pipeline.set_zones(new.zones)
+                        log.info("зоны из BE обновлены: %d", len(new.zones))
+                        snap = new
+                    elif new is not None:
                         log.info("камеры в BE изменились: %s -> %s — пересобираю конвейер",
                                  ", ".join(snap.cameras) or "нет", ", ".join(new.cameras) or "нет")
                         snap = new

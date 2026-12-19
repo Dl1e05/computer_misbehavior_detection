@@ -83,5 +83,12 @@ class Rule:
         """Вызывается на каждый кадр. Возвращает найденные события (обычно пусто)."""
         raise NotImplementedError
 
+    def set_zones(self, zones: list) -> None:
+        """Новые зоны камеры на ходу (из BE). Изменились — состояние правила начинается заново."""
+        new = {z.zone_id: z for z in zones if z.active and z.camera_id == self.camera_id}
+        if new != self.zones:
+            self.zones = new
+            self.reset()
+
     def reset(self) -> None:
         """Камера переподключилась: старые track_id недействительны, состояние сбросить."""

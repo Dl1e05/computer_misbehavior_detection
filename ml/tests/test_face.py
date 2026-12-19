@@ -38,7 +38,8 @@ class FakeFace:
 
 
 class FakeApp:
-    """Заглушка FaceAnalysis: лицо 80×100 в левом верхнем углу кропа, если кроп достаточно большой."""
+    """Заглушка FaceAnalysis: лицо 80×100 в левом верхнем углу кропа, если кроп достаточно большой.
+    Человек всегда один и тот же, вектор от кропа к кропу чуть дрожит."""
 
     def __init__(self, score=0.9, min_h=100):
         self.score, self.min_h, self.calls = score, min_h, 0
@@ -47,8 +48,29 @@ class FakeApp:
         self.calls += 1
         if img.shape[0] < self.min_h:
             return []
-        v = np.random.default_rng(int(img.sum()) % 1000).normal(size=512).astype(np.float32)
-        return [FakeFace((10, 0, 90, 100), self.score, normed_embedding=v / np.linalg.norm(v))]
+        noise = np.random.default_rng(int(img.sum()) % 1000).normal(size=512)
+        return [FakeFace((10, 0, 90, 100), self.score, normed_embedding=unit(person_vec(0) + 0.3 * noise))]
+
+
+def unit(v):
+    return (v / np.linalg.norm(v)).astype(np.float32)
+
+
+def person_vec(i):
+    return np.random.default_rng(10_000 + i).normal(size=512)
+
+
+class ScriptApp:
+    """На каждый кроп — заданный список (человек, x левого края лица, det_score)."""
+
+    def __init__(self, script):
+        self.script, self.i = script, 0
+
+    def get(self, img):
+        faces = self.script[self.i]
+        self.i += 1
+        return [FakeFace((x, 0, x + 80, 100), score, kps=tuple((x + a, b) for a, b in FakeFace.kps),
+                         normed_embedding=unit(person_vec(who))) for who, x, score in faces]
 
 
 def tracks(*items):
@@ -137,6 +159,52 @@ def test_max_crops_limits_work():
     app = FakeApp()
     FaceService(app, max_crops=4).best_face([textured(200, 150, i) for i in range(30)])
     assert app.calls == 4
+
+
+CROPS = [textured(200, 300, i) for i in range(6)]          # середина кропа — x = 150
+OWN, SIDE = 110, 215                                       # лицо участника в середине, сосед у края
+
+
+def test_neighbour_with_better_face_is_not_taken():
+    """В драке лицо соседа бывает резче и крупнее — участником всё равно остаётся человек в середине рамки."""
+    app = ScriptApp([[(1, OWN, 0.65), (2, SIDE, 0.99)]] * 3 + [[(1, OWN, 0.65)]] * 3)
+    r = FaceService(app).best_face(CROPS)
+    assert r.usable
+    assert float(r.embedding @ unit(person_vec(1))) > 0.99
+    assert abs(float(r.embedding @ unit(person_vec(2)))) < 0.3
+
+
+def test_id_switch_takes_the_longer_person():
+    app = ScriptApp([[(1, OWN, 0.8)]] * 5 + [[(2, OWN, 0.99)]])
+    r = FaceService(app).best_face(CROPS)
+    assert float(r.embedding @ unit(person_vec(1))) > 0.99 and r.used == 5
+
+
+def test_two_equal_people_give_no_face_instead_of_a_guess():
+    app = ScriptApp([[(1, OWN, 0.9)], [(2, OWN, 0.9)]] * 3)
+    r = FaceService(app).best_face(CROPS)
+    assert r.quality == NO_USABLE_FACE and r.reason == "mixed_faces" and r.embedding is None
+
+
+def test_vector_is_mean_of_best_frames():
+    app = FakeApp()
+    single = FaceService(app, average_top=1).best_face(CROPS).embedding
+    mean = FaceService(app, average_top=5).best_face(CROPS).embedding
+    true = unit(person_vec(0))
+    assert np.linalg.norm(mean) == pytest.approx(1.0, abs=1e-5)
+    assert float(mean @ true) > float(single @ true)       # шум кадров усредняется
+
+
+def test_lying_person_crop_is_whole_bbox_and_turned_face_is_found():
+    img = textured()
+    assert upper_crop(img, (100, 200, 400, 300), upper_frac=0.5, pad=0.0).shape == (100, 300, 3)
+
+    class OnlyUpright(FakeApp):                            # лежащее лицо видно только в повёрнутом кропе
+        def get(self, im):
+            return super().get(im) if im.shape[0] > im.shape[1] else []
+
+    assert FaceService(OnlyUpright()).best_face([textured(150, 300)]).usable
+    assert not FaceService(OnlyUpright()).best_face([textured(150, 160)]).usable   # не лежит — не вертим
 
 
 # ---------- приватность: лица только после подтверждения ----------

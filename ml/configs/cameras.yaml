@@ -123,15 +123,20 @@ cameras:
 
 # Правила для камер из BE (scripts/run_node.py, корневой compose): одни на все камеры, включённые в интерфейсе.
 # Только типы, которые BE принимает (schema 1.0) и которые прошли проверку:
-# огонь (M1 1.0.0), драка (M2 -> M3 1.0.0), падение (правило 1.0).
-# smoke — пока нет в BE (нужна миграция enum incident_type), поэтому здесь его нет.
+# огонь (M1 1.0.0), драка (M2 -> M3 1.0.0), падение (правило 1.0), вход в зону.
 backend_rules:
+  zone_intrusion:                 # зоны — из BE (рисует администратор); нет зон у камеры — правило молчит
+    min_inside_s: 0.5
+    min_outside_s: 1.0
+    spawn_inside_counts: true
   fire:
     window_runs: 5
     min_hits: 4
     clear_s: 10
     classes: [fire]
     min_conf: 0.25
+    per_place: true               # второй пожар в другом месте кадра — новое событие (FIRE_NEXT.md, 19.12)
+    repeat_s: 300                 # всё ещё горит — напоминать раз в 5 минут (0 — не напоминать)
   fight: *fight_m2m3
   fall:                           # пороги — как у cam-fall (reports/eval/FALL_TUNING.md)
     fall_window_s: 1.5
@@ -144,3 +149,28 @@ backend_rules:
     kpt_conf: 0.5
     bbox_fallback: true
     pose_memory_s: 2.0
+
+# На будущее: типы schema 1.1, которых BE пока не принимает. Включить — app.yaml: backend.next_rules: true
+# (или ML_NEXT_RULES=1). Узел считает их рядом с основными, но в MQTT НЕ шлёт (mqtt.send_proposed: false),
+# а пишет в data/next_events.jsonl — так набирается статистика ложных до того, как BE их примет.
+# BE добавил тип — перенести строку в backend_rules и тип в EVENT_TYPES (src/vision/events/schema.py).
+backend_rules_next:
+  smoke:
+    window_runs: 5
+    min_hits: 4
+    clear_s: 10
+    min_conf: 0.25
+  camera_tampering:
+    hold_s: 3
+  lying_motionless:
+    lie_s: 30
+  running:
+    speed: 1.6
+    min_s: 1.0
+  abandoned_object:
+    abandon_s: 60
+    attend_s: 5
+    near_k: 1.0
+  object_taken:
+    confirm_s: 2
+    same_look: 0.35

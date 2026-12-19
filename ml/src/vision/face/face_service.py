@@ -1,4 +1,4 @@
-"""FaceService: из набора кропов одного человека — лучшее лицо и его embedding.
+"""FaceService: из набора кропов одного трека — лицо этого человека (не соседа) и его embedding.
 
 Сам по себе сервис ничего не решает о приватности: вызывать его можно ТОЛЬКО из
 ParticipantCollector (после подтверждённого события) и из scripts/enroll_faces.py.
@@ -29,6 +29,7 @@ class FaceResult:
     reason: str | None = None               # почему нет лица: no_crops / no_face / too_small / ...
     checked: int = 0                        # сколько кропов просмотрели
     rejected: dict[str, int] = field(default_factory=dict)
+    used: int = 0                           # из скольких кадров усреднён вектор
 
     @property
     def usable(self) -> bool:
@@ -45,15 +46,59 @@ def face_jpeg(image: np.ndarray, bbox, margin: float = 0.3, quality: int = 90) -
     return buf.tobytes() if ok else b""
 
 
+@dataclass
+class _Seen:
+    face: object
+    quality: float
+    image: np.ndarray
+    emb: np.ndarray
+    weight: float                           # насколько лицо близко к середине кропа, 0.05..1
+
+
+def _centrality(face, image: np.ndarray) -> float:
+    x1, _, x2, _ = [float(v) for v in face.bbox]
+    half = image.shape[1] / 2
+    return max(0.05, 1.0 - abs((x1 + x2) / 2 - half) / half)
+
+
+def _own_group(seen: list[_Seen], same_sim: float, mixed_ratio: float) -> tuple[list[_Seen], bool]:
+    """(лица участника, неоднозначно ли). Группы — связные компоненты по сходству >= same_sim."""
+    vecs = np.stack([s.emb for s in seen])
+    linked = vecs @ vecs.T >= same_sim
+    group = [-1] * len(seen)
+    n = 0
+    for i in range(len(seen)):
+        if group[i] >= 0:
+            continue
+        stack, group[i] = [i], n
+        while stack:
+            for j in np.flatnonzero(linked[stack.pop()]):
+                if group[j] < 0:
+                    group[j] = n
+                    stack.append(int(j))
+        n += 1
+    weights = np.zeros(n)
+    for s, g in zip(seen, group):
+        weights[g] += s.weight
+    order = np.argsort(-weights)
+    own = [s for s, g in zip(seen, group) if g == order[0]]
+    mixed = n > 1 and weights[order[1]] >= mixed_ratio * weights[order[0]]
+    return own, mixed
+
+
 class FaceService:
     def __init__(self, app, model_version: str = "insightface-buffalo_l-1.0",
-                 quality: QualityParams | None = None, min_quality: float = 0.0, max_crops: int = 16):
+                 quality: QualityParams | None = None, min_quality: float = 0.0, max_crops: int = 16,
+                 same_person_sim: float = 0.35, mixed_ratio: float = 0.7, average_top: int = 5):
         """app — объект с методом get(image) -> [face] (InsightFace FaceAnalysis или заглушка)."""
         self.app = app
         self.model_version = model_version
         self.qp = quality or QualityParams()
         self.min_quality = min_quality
         self.max_crops = max_crops
+        self.same_person_sim = same_person_sim   # лица кропов с таким сходством — один человек
+        self.mixed_ratio = mixed_ratio           # второй человек почти так же «свой» -> mixed_faces
+        self.average_top = average_top           # из скольких лучших кадров усредняем вектор
         self.calls = 0                      # сколько раз запускали поиск лиц (для теста приватности)
 
     @classmethod
@@ -69,10 +114,19 @@ class FaceService:
         app.prepare(ctx_id=-1 if device == "cpu" else int(device), det_size=(det, det))
         qp = QualityParams(**{k: v for k, v in (cfg.get("quality") or {}).items()})
         return cls(app, cfg.get("model_version", "insightface-buffalo_l-1.0"), qp,
-                   float(cfg.get("min_quality", 0.0)), int(cfg.get("max_crops", 16)))
+                   float(cfg.get("min_quality", 0.0)), int(cfg.get("max_crops", 16)),
+                   float(cfg.get("same_person_sim", 0.35)), float(cfg.get("mixed_ratio", 0.7)),
+                   int(cfg.get("average_top", 5)))
 
     def best_face(self, images: Iterable[np.ndarray]) -> FaceResult:
-        """Ищет лица во всех кропах, берёт одно лучшее по качеству и считает только его вектор."""
+        """Лицо ОДНОГО участника из кропов его трека.
+
+        В кроп попадают и соседи (драка, толпа), поэтому «самое качественное лицо» может быть чужим.
+        Порядок: все пригодные лица -> группы «один человек» по сходству векторов -> группа, которая
+        чаще и ближе к середине кропа (рамка построена вокруг участника). Две группы почти наравне —
+        mixed_faces: лучше без лица, чем искать в Базе не того человека.
+        Вектор — среднее лучших кадров группы (устойчивее одного кадра), снимок — лучший кадр.
+        """
         images = [im for im in images if im is not None and im.size]
         if not images:
             return FaceResult(NO_USABLE_FACE, reason="no_crops")
@@ -80,27 +134,48 @@ class FaceService:
             idx = np.linspace(0, len(images) - 1, self.max_crops).round().astype(int)
             images = [images[i] for i in idx]
         self.calls += 1
-        best, best_q, best_img = None, -1.0, None
+        seen: list[_Seen] = []
         rejected: dict[str, int] = {}
         for im in images:
-            faces = self.app.get(im)
+            im, faces = self._detect(im)
             if not faces:
                 rejected["no_face"] = rejected.get("no_face", 0) + 1
             for f in faces:
                 q, why = face_quality(f, im, self.qp)
+                emb = getattr(f, "normed_embedding", None)
+                if why is None and q < self.min_quality:
+                    why = "low_quality"
+                if why is None and emb is None:              # распознавание не отработало
+                    why = "no_embedding"
                 if why:
                     rejected[why] = rejected.get(why, 0) + 1
                     continue
-                if q > best_q:
-                    best, best_q, best_img = f, q, im
-        if best is None or best_q < self.min_quality:
-            reason = "low_quality" if best is not None else (max(rejected, key=rejected.get) if rejected else "no_face")
+                seen.append(_Seen(f, q, im, np.asarray(emb, dtype=np.float32).reshape(-1), _centrality(f, im)))
+        if not seen:
+            reason = max(rejected, key=rejected.get) if rejected else "no_face"
             return FaceResult(NO_USABLE_FACE, reason=reason, checked=len(images), rejected=rejected)
-        emb = getattr(best, "normed_embedding", None)
-        if emb is None:                                      # распознавание не отработало
-            return FaceResult(NO_USABLE_FACE, reason="no_embedding", checked=len(images), rejected=rejected)
-        emb = np.asarray(emb, dtype=np.float32).reshape(-1)
-        return FaceResult(best_q, emb, face_jpeg(best_img, best.bbox), checked=len(images), rejected=rejected)
+        own, mixed = _own_group(seen, self.same_person_sim, self.mixed_ratio)
+        if mixed:
+            rejected["mixed_faces"] = len(seen)
+            return FaceResult(NO_USABLE_FACE, reason="mixed_faces", checked=len(images), rejected=rejected)
+        own.sort(key=lambda s: s.quality, reverse=True)
+        top = own[:self.average_top]
+        emb = np.sum([s.emb * s.quality for s in top], axis=0)
+        emb = (emb / np.linalg.norm(emb)).astype(np.float32)
+        best = own[0]
+        return FaceResult(best.quality, emb, face_jpeg(best.image, best.face.bbox), checked=len(images),
+                          rejected=rejected, used=len(top))
+
+    def _detect(self, im: np.ndarray):
+        """Лица в кропе. Кроп шире, чем выше, — человек лежит: если лица нет, ищем и в повёрнутом на 90°."""
+        faces = self.app.get(im)
+        if not faces and im.shape[1] > 1.3 * im.shape[0]:
+            for code in (cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE):
+                turned = cv2.rotate(im, code)
+                faces = self.app.get(turned)
+                if faces:
+                    return turned, faces
+        return im, faces
 
     def enroll(self, image: np.ndarray, pick: str = "single") -> FaceResult:
         """Лицо с фото (не из потока камеры): для Базы лиц и офлайн-калибровки порога.

@@ -25,12 +25,15 @@ class Crop:
 
 
 def upper_crop(image: np.ndarray, bbox, upper_frac: float = 0.5, pad: float = 0.1) -> np.ndarray | None:
-    """Верх рамки человека (там голова) с небольшим запасом по бокам."""
+    """Верх рамки человека (там голова) с небольшим запасом по бокам. Рамка шире, чем выше, —
+    человек лежит, голова может быть с любого края: берём рамку целиком."""
     h, w = image.shape[:2]
     x1, y1, x2, y2 = bbox
     bw, bh = x2 - x1, y2 - y1
     if bw <= 1 or bh <= 1:
         return None
+    if bw > 1.3 * bh:
+        upper_frac = 1.0
     cx1 = int(max(0, x1 - pad * bw))
     cx2 = int(min(w, x2 + pad * bw))
     cy1 = int(max(0, y1 - pad * bh * upper_frac))

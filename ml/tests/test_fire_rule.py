@@ -79,6 +79,28 @@ def test_short_gap_does_not_repeat_event():
     assert len(run(script, clear_s=10)) == 1
 
 
+def test_second_fire_in_frame_is_reported_per_place():
+    both = [[FIRE]] * 10 + [[FIRE, ELSEWHERE]] * 10
+    assert len(run(both)) == 1                              # по умолчанию — как измерено в 1.0.0
+    ev = run(both, per_place=True)
+    assert [e.bbox for e in ev] == [(0.4, 0.4, 0.5, 0.52), (0.05, 0.05, 0.12, 0.15)]
+
+
+def test_moving_growing_flame_stays_one_focus():
+    grow = [[(400 - 4 * i, 400, 500 + 6 * i, 520, 0.8, 1)] for i in range(60)]
+    assert len(run(grow, per_place=True)) == 1
+
+
+def test_long_fire_reminds_every_repeat_s():
+    burning = [[FIRE]] * (HZ * 100)
+    assert len(run(burning, per_place=True, repeat_s=30)) == 4     # старт + напоминания ~30, 60, 90 с
+    assert len(run(burning, repeat_s=30)) == 4
+
+
+def test_no_reminder_after_fire_is_gone():
+    assert len(run([[FIRE]] * 10 + [[]] * (HZ * 60), per_place=True, repeat_s=30)) == 1
+
+
 def test_frames_without_model_run_are_ignored():
     # модель гоняется каждый 3-й кадр: пропуски между прогонами не считаются «нет огня»
     assert len(run([[FIRE]] * 5, every_frame=3)) == 1

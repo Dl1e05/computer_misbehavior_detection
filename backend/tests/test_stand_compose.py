@@ -59,12 +59,22 @@ def test_stronger_logins_never_reach_the_app(
     assert config.get("env_file", CAMERA_LOGINS) == CAMERA_LOGINS
 
 
-def test_only_the_migration_job_gets_the_schema_owner(stand: dict[str, Any]) -> None:
+def test_only_the_migration_job_and_the_backup_get_the_schema_owner(
+    stand: dict[str, Any],
+) -> None:
+    # By name or passed on under another (the database creates it, the
+    # backup reads every table with it).
     owners = [
-        name for name in services(stand) if OWNER_LOGINS & set(environment(stand, name))
+        name
+        for name, service in services(stand).items()
+        if any(
+            login in f"{key}={value}"
+            for key, value in service.get("environment", {}).items()
+            for login in OWNER_LOGINS
+        )
     ]
 
-    assert owners == ["migrate"]
+    assert sorted(owners) == ["database", "db-backup", "migrate"]
 
 
 def test_only_the_storage_services_get_the_storage_admin(
@@ -138,7 +148,7 @@ def test_the_internal_services_are_on_the_internal_network_only(
     stand: dict[str, Any],
 ) -> None:
     assert stand["networks"]["backend"]["internal"] is True
-    for name in ["database", "clip-storage", "migrate", *WORKERS]:
+    for name in ["database", "clip-storage", "migrate", "db-backup", *WORKERS]:
         assert services(stand)[name]["networks"] == ["backend"], name
 
 
@@ -249,3 +259,26 @@ def test_secrets_and_the_spec_stay_out_of_the_image() -> None:
         "alembic.ini",
         "migrations",
     }
+
+
+def test_the_backup_runs_the_databases_own_image(stand: dict[str, Any]) -> None:
+    # pg_dump must match the server's version.
+    backup = services(stand)["db-backup"]
+
+    assert backup["image"] == services(stand)["database"]["image"]
+    assert backup["command"] == ["loop"]
+    assert "./stand/backup.sh:/usr/local/bin/backup.sh:ro" in backup["volumes"]
+    assert "./backups:/backups" in backup["volumes"]
+    assert backup["depends_on"] == {
+        "migrate": {"condition": "service_completed_successfully"}
+    }
+
+
+def test_the_backup_does_not_run_as_root(stand: dict[str, Any]) -> None:
+    assert services(stand)["db-backup"]["user"] == "${STAND_BACKUP_OWNER:-1000:1000}"
+
+
+def test_backups_stay_out_of_git_and_the_image() -> None:
+    assert "/backups/" in (ROOT / ".gitignore").read_text().splitlines()
+    # The image takes only what .dockerignore lets in, never backups.
+    assert "backups" not in (ROOT / ".dockerignore").read_text()

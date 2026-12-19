@@ -189,3 +189,25 @@ async def test_setup_is_safe_to_run_again(
 
     assert await storage.size_of("kept.mp4") == len(data)
     assert await storage.reachable() is True
+
+
+async def test_the_bucket_is_listed_with_sizes(storage: ClipStorage) -> None:
+    await storage.put(
+        "incidents/list/a.mp4", io.BytesIO(b"12345"), 5, content_type="video/mp4"
+    )
+    await storage.put(
+        "incidents/list/deep/b.mp4", io.BytesIO(b"1"), 1, content_type="video/mp4"
+    )
+
+    listed = await storage.list_sizes()
+
+    # Every level, not only the top one.
+    assert listed["incidents/list/a.mp4"] == 5
+    assert listed["incidents/list/deep/b.mp4"] == 1
+
+
+async def test_listing_with_a_wrong_login_is_a_storage_error(
+    storage_with_secret: Callable[[str], ClipStorage],
+) -> None:
+    with pytest.raises(StorageError, match="clip storage failed"):
+        await storage_with_secret("wrong-secret").list_sizes()

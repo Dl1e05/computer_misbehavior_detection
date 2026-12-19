@@ -128,6 +128,19 @@ class ClipStorage:
 
         return await self._run(stat)
 
+    async def list_sizes(self) -> dict[str, int]:
+        """Every object in the bucket, key to size (the clip check, §18.5).
+        One listing, paged by the client."""
+
+        def listing() -> dict[str, int]:
+            return {
+                item.object_name: item.size
+                for item in self._client.list_objects(BUCKET, recursive=True)
+                if item.object_name is not None and item.size is not None
+            }
+
+        return await self._run(listing)
+
     async def open(
         self, key: str, *, offset: int = 0, length: int | None = None
     ) -> ObjectStream:

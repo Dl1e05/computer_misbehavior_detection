@@ -116,3 +116,37 @@ def test_the_certificates_say_what_they_are_for(tmp_path: Path) -> None:
         "IP Address:127.0.0.1",
     ):
         assert line in server
+
+
+def test_a_failed_step_shows_why_and_keeps_the_old_files(tmp_path: Path) -> None:
+    certs = make(tmp_path, "127.0.0.1")
+    before = {name: (certs / name).read_bytes() for name in ("ca.crt", "server.crt")}
+    # An openssl that fails at the server certificate's signing.
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    real = shutil.which("openssl")
+    assert real
+    (fake / "openssl").write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = x509 ]; then echo "x509: signing failed" >&2; exit 1; fi\n'
+        f'exec {real} "$@"\n'
+    )
+    (fake / "openssl").chmod(0o755)
+    sh = shutil.which("sh")
+    assert sh
+
+    done = subprocess.run(  # noqa: S603 - our own script, fixed arguments
+        [sh, str(tmp_path / "stand" / "mqtt-certs.sh"), "127.0.0.1"],
+        capture_output=True,
+        text=True,
+        env={"PATH": f"{fake}:/usr/bin:/bin"},
+    )
+
+    assert done.returncode == 1
+    assert done.stderr == "x509: signing failed\n"  # and no progress noise
+    assert {name: (certs / name).read_bytes() for name in before} == before
+    assert sorted(path.name for path in certs.iterdir()) == [
+        "ca.crt",
+        "server.crt",
+        "server.key",
+    ]

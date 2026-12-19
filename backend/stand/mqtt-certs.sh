@@ -59,14 +59,21 @@ subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid:always
 END
 
-# -quiet: only errors are printed.
-openssl req -quiet -x509 -newkey rsa:3072 -nodes -days 825 -sha256 \
+# openssl's progress shown only if a step fails. Not -quiet: OpenSSL before
+# 3.2 (Ubuntu 22.04, 24.04) does not know it.
+quietly() {
+    if ! "$@" 2>"$work/openssl.log"; then
+        cat "$work/openssl.log" >&2
+        exit 1
+    fi
+}
+quietly openssl req -x509 -newkey rsa:3072 -nodes -days 825 -sha256 \
     -config "$work/ca.cnf" -keyout "$work/ca.key" -out "$work/ca.crt"
-openssl req -quiet -newkey rsa:3072 -nodes -sha256 \
+quietly openssl req -newkey rsa:3072 -nodes -sha256 \
     -config "$work/server.cnf" -keyout "$work/server.key" -out "$work/server.csr"
-openssl x509 -req -in "$work/server.csr" -CA "$work/ca.crt" \
+quietly openssl x509 -req -in "$work/server.csr" -CA "$work/ca.crt" \
     -CAkey "$work/ca.key" -CAcreateserial -days 825 -sha256 \
-    -extfile "$work/server.ext" -out "$work/server.crt" 2>/dev/null
+    -extfile "$work/server.ext" -out "$work/server.crt"
 chmod 644 "$work/ca.crt" "$work/server.crt"
 
 # The old key may belong to the broker (uid 1883) after the chown below:

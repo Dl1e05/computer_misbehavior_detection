@@ -10,7 +10,7 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import aiomqtt
@@ -878,6 +878,8 @@ async def test_received_at_is_when_the_message_came_not_when_its_turn_came() -> 
     for message in messages:
         queue.put_nowait(message)
     after = datetime.now(UTC)
+    # Their turn comes clearly later than they came.
+    await asyncio.sleep(0.02)
     handler = TimingHandler()
 
     await worker.consume(
@@ -890,9 +892,8 @@ async def test_received_at_is_when_the_message_came_not_when_its_turn_came() -> 
 
     assert all(before <= moment <= after for moment in handler.received)
     # A message that never went through the queue: now.
-    assert (
-        worker.arrived_at(aiomqtt.Message(EVENT_TOPIC, b"", 1, False, 3, None)) > after
-    )
+    late = worker.arrived_at(aiomqtt.Message(EVENT_TOPIC, b"", 1, False, 3, None))
+    assert late >= after + timedelta(seconds=0.02)
 
 
 async def test_the_client_notes_when_messages_come() -> None:

@@ -43,11 +43,13 @@ def certificate(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     folder = tmp_path_factory.mktemp("tls")
     cert, key = folder / "cert.pem", folder / "key.pem"
     subprocess.run(  # noqa: S603 - fixed arguments, openssl from PATH
-        [openssl, "req", "-quiet", "-x509", "-newkey", "rsa:2048", "-nodes",
+        # Not -quiet: OpenSSL before 3.2 (the CI runner's) refuses it.
+        [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
          "-days", "1", "-subj", "/CN=localhost",
          "-addext", "subjectAltName=DNS:localhost",
          "-keyout", str(key), "-out", str(cert)],
         check=True,
+        capture_output=True,
     )  # fmt: skip
     return cert, key
 

@@ -110,7 +110,7 @@ def test_the_whole_suite_runs(workflow: dict[str, Any]) -> None:
 def test_uv_is_pinned_and_cached_by_the_lock_file(workflow: dict[str, Any]) -> None:
     # One uv everywhere; the cache is rebuilt when the lock file changes.
     assert re.fullmatch(r"\d+\.\d+\.\d+", workflow["env"]["UV_VERSION"])
-    for name in workflow["jobs"]:
+    for name in ("checks", "tests"):
         [setup] = [
             s
             for s in steps(workflow, name)
@@ -151,3 +151,21 @@ def test_the_readme_runs_the_same_scan(scan: dict[str, Any]) -> None:
     readme = (BACKEND / "README.md").read_text()
     assert scan["env"]["GITLEAKS_IMAGE"] in readme
     assert "git /repo --log-opts=HEAD --redact --verbose --no-banner" in readme
+
+
+def test_the_image_is_built_and_looked_at(workflow: dict[str, Any]) -> None:
+    run = commands(workflow, "image")
+    assert run[0] == "docker build -t cmd-backend:ci ."
+    assert 'test "$(docker run --rm cmd-backend:ci id -u)" = 10001' in run
+    imports = next(c for c in run if "python -c" in c)
+    for module in ("app.main", "app.workers.events", "app.workers.timers"):
+        assert module in imports
+    assert "app.workers.archive" in imports
+    assert "docker run --rm cmd-backend:ci alembic heads | grep -q '(head)'" in run
+    assert "test ! -e /app/.env" in run[-1]
+
+
+def test_the_image_runs_the_dockerfiles_own_user(workflow: dict[str, Any]) -> None:
+    dockerfile = (BACKEND / "Dockerfile").read_text()
+    assert "useradd --system --uid 10001" in dockerfile
+    assert "USER app" in dockerfile

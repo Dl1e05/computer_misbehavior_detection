@@ -69,3 +69,27 @@ jobs:
       # The real thing: PostgreSQL, MinIO, Mosquitto and the media server in
       # containers (testcontainers, on the runner's Docker).
       - run: uv run --no-sync pytest -q --durations=10
+
+  image:
+    name: Image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Built as the stand builds it; not pushed anywhere.
+      - run: docker build -t cmd-backend:ci .
+      # Runs as its own user, not root.
+      - run: test "$(docker run --rm cmd-backend:ci id -u)" = 10001
+      # The API, every worker and the ops commands start from it.
+      - run: >-
+          docker run --rm cmd-backend:ci python -c
+          "import app.main, app.workers.events, app.workers.timers,
+          app.workers.archive, app.ops.restore_check, app.ops.check_clips"
+      # The migration job's migrations are in it.
+      - run: docker run --rm cmd-backend:ci alembic heads | grep -q '(head)'
+      # Nothing it should not hold: no source tree, no tests, no settings.
+      - run: >-
+          docker run --rm cmd-backend:ci sh -c
+          'test ! -e /app/src && test ! -e /app/tests && test ! -e /app/.env'

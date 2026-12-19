@@ -419,18 +419,33 @@ async def test_worker_reports_at_most_every_few_seconds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Not on every 1 s tick: one small write per REPORT_EVERY is enough.
+    # Counted in ticks, not seconds: a busy machine (the full suite, CI)
+    # may take any time for them; REPORT_EVERY cannot pass meanwhile.
     monkeypatch.setattr(worker, "TICK", 0.01)
+    monkeypatch.setattr(worker, "REPORT_EVERY", 3600.0)
     written = 0
+    ticks = 0
+    dozens = asyncio.Event()
+    real_fire = fire_due_timers
 
     async def counting(*args: Any, **kwargs: Any) -> None:
         nonlocal written
         written += 1
         await save_worker_status(*args, **kwargs)
 
+    async def ticking(*args: Any, **kwargs: Any) -> int:
+        nonlocal ticks
+        ticks += 1
+        if ticks == 30:
+            dozens.set()
+        return await real_fire(*args, **kwargs)
+
     monkeypatch.setattr("app.workers.timers.save_worker_status", counting)
+    monkeypatch.setattr("app.workers.timers.fire_due_timers", ticking)
     task = asyncio.create_task(worker.run(migrated_db))
     try:
-        await asyncio.sleep(0.5)  # dozens of ticks
+        async with asyncio.timeout(30):
+            await dozens.wait()
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)

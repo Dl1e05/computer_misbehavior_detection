@@ -8,16 +8,21 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
+      # Its guard tests are in backend/tests/test_ci_workflow.py.
+      - ".github/workflows/secret-scan.yml"
   push:
     branches: [dev, main]
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
+      # Its guard tests are in backend/tests/test_ci_workflow.py.
+      - ".github/workflows/secret-scan.yml"
 
-# A new push to a pull request stops its run still going; runs on dev and
-# main always finish.
+# A new push to a pull request stops its run still going. On dev and main
+# each commit is its own group, so every one is checked (in one group,
+# GitHub would cancel a run still waiting when the next one comes).
 concurrency:
-  group: backend-${{ github.ref }}
+  group: backend-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -88,7 +93,8 @@ jobs:
           "import app.main, app.workers.events, app.workers.timers,
           app.workers.archive, app.ops.restore_check, app.ops.check_clips"
       # The migration job's migrations are in it.
-      - run: docker run --rm cmd-backend:ci alembic heads | grep -q '(head)'
+      # Exactly one head: with two, "alembic upgrade head" fails at the start.
+      - run: test "$(docker run --rm cmd-backend:ci alembic heads | grep -c '(head)')" = 1
       # Nothing it should not hold: no source tree, no tests, no settings.
       - run: >-
           docker run --rm cmd-backend:ci sh -c

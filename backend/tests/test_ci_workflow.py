@@ -58,7 +58,12 @@ def test_it_runs_for_backend_changes_into_dev_and_main(
     for event in ("pull_request", "push"):
         trigger = triggers(workflow)[event]
         assert trigger["branches"] == ["dev", "main"]
-        assert trigger["paths"] == ["backend/**", ".github/workflows/backend.yml"]
+        # The secret scan's file too: its guard tests are here.
+        assert trigger["paths"] == [
+            "backend/**",
+            ".github/workflows/backend.yml",
+            ".github/workflows/secret-scan.yml",
+        ]
 
 
 def test_it_may_only_read_the_repository(each: dict[str, Any]) -> None:
@@ -87,6 +92,15 @@ def test_the_checkout_keeps_no_token(each: dict[str, Any]) -> None:
 def test_a_new_push_stops_only_a_pull_requests_old_run(each: dict[str, Any]) -> None:
     assert each["concurrency"]["cancel-in-progress"] == (
         "${{ github.event_name == 'pull_request' }}"
+    )
+
+
+def test_every_commit_on_dev_and_main_gets_its_own_run(each: dict[str, Any]) -> None:
+    # One group per pull request, one per pushed commit: in a shared group
+    # GitHub cancels a run still waiting when the next one comes.
+    group = each["concurrency"]["group"]
+    assert group.endswith(
+        "-${{ github.event_name == 'pull_request' && github.ref || github.sha }}"
     )
 
 
@@ -161,7 +175,9 @@ def test_the_image_is_built_and_looked_at(workflow: dict[str, Any]) -> None:
     for module in ("app.main", "app.workers.events", "app.workers.timers"):
         assert module in imports
     assert "app.workers.archive" in imports
-    assert "docker run --rm cmd-backend:ci alembic heads | grep -q '(head)'" in run
+    # Exactly one head, not "a head": two make the migration job fail.
+    heads = "docker run --rm cmd-backend:ci alembic heads | grep -c '(head)'"
+    assert f'test "$({heads})" = 1' in run
     assert "test ! -e /app/.env" in run[-1]
 
 

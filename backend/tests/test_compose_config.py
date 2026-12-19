@@ -12,11 +12,13 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
 FILES = ["compose.yaml", "compose.dev.yaml"]
+# Names with digits too (CAM1_URL), as compose takes them.
+REQUIRED = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?")
 
 
 def required(name: str) -> list[str]:
     """The variables the file refuses to run without (${X:?...})."""
-    return sorted(set(re.findall(r"\$\{([A-Z_]+):\?", (BACKEND / name).read_text())))
+    return sorted(set(REQUIRED.findall((BACKEND / name).read_text())))
 
 
 def dummy(key: str) -> str:
@@ -79,3 +81,8 @@ def test_a_missing_value_is_refused_by_name(name: str, tmp_path: Path) -> None:
 
     assert result.returncode != 0
     assert f"{left_out} is required in .env" in result.stderr
+
+
+def test_required_names_with_digits_are_found() -> None:
+    text = "${CAM1_URL:?x} ${MQTT_TLS_V2_CA:?y} ${OPTIONAL:-z} ${DB_NAME:?w}"
+    assert sorted(REQUIRED.findall(text)) == ["CAM1_URL", "DB_NAME", "MQTT_TLS_V2_CA"]

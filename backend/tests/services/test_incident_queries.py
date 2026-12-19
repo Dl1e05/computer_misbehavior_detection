@@ -86,6 +86,7 @@ async def test_newest_means_received_last_not_happened_last(
     assert await ids(db_session) == [late.id, on_time.id]
 
 
+@pytest.mark.acceptance("T-ARC-06")
 async def test_time_filter_uses_when_it_happened(
     db_session: AsyncSession, make: Make
 ) -> None:
@@ -129,6 +130,7 @@ async def test_suspicions_are_in_the_feed(db_session: AsyncSession, make: Make) 
 # Filters
 
 
+@pytest.mark.acceptance("T-ARC-06")
 async def test_filter_by_status(db_session: AsyncSession, make: Make) -> None:
     new = await make(IncidentType.FALL, 1)
     await make(IncidentType.FALL, 2, status=IncidentStatus.IN_PROGRESS)
@@ -138,6 +140,7 @@ async def test_filter_by_status(db_session: AsyncSession, make: Make) -> None:
     assert await ids(db_session, FeedFilters(statuses=statuses)) == [closed.id, new.id]
 
 
+@pytest.mark.acceptance("T-ARC-06")
 async def test_filter_by_type(db_session: AsyncSession, make: Make) -> None:
     fall = await make(IncidentType.FALL, 1)
     await make(IncidentType.FIRE, 2)
@@ -146,6 +149,7 @@ async def test_filter_by_type(db_session: AsyncSession, make: Make) -> None:
     assert await ids(db_session, FeedFilters(incident_types=types)) == [fall.id]
 
 
+@pytest.mark.acceptance("T-ARC-06")
 async def test_filter_by_camera(
     db_session: AsyncSession, make: Make, make_camera: MakeCamera
 ) -> None:

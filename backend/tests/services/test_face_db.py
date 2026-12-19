@@ -249,6 +249,7 @@ async def test_consent_cannot_serve_two_persons(
         pytest.param({"scope": ["marketing"]}, id="other-scope"),
     ],
 )
+@pytest.mark.acceptance("T-CFG-02")
 async def test_person_needs_a_consent_that_allows_search(
     db_session: AsyncSession, actor: Actor, make_unusable: dict[str, Any]
 ) -> None:

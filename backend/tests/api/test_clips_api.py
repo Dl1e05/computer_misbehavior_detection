@@ -562,6 +562,7 @@ async def refused_content(
     return entry
 
 
+@pytest.mark.acceptance("T-ARC-04")
 async def test_anonymous_without_a_link(
     api: AsyncClient, live_sessions: Sessions, make_clip: MakeClip
 ) -> None:
@@ -584,6 +585,7 @@ async def test_anonymous_without_a_link(
         pytest.param(lambda t: "", id="empty"),
     ],
 )
+@pytest.mark.acceptance("T-ARC-04")
 async def test_a_tampered_link(
     api: AsyncClient,
     live_sessions: Sessions,
@@ -625,6 +627,7 @@ async def test_a_link_made_with_another_key(
     )
 
 
+@pytest.mark.acceptance("T-ARC-04")
 async def test_an_expired_link(
     api: AsyncClient,
     live_sessions: Sessions,
@@ -663,6 +666,7 @@ async def test_a_link_for_another_clip(
     assert (entry.object_id, entry.actor_id) == (str(other.id), who.id)
 
 
+@pytest.mark.acceptance("T-ARC-04")
 async def test_a_link_for_another_incident(
     api: AsyncClient,
     live_sessions: Sessions,

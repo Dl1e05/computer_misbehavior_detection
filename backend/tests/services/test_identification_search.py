@@ -211,6 +211,7 @@ def no_query(monkeypatch: pytest.MonkeyPatch) -> None:
 # Results
 
 
+@pytest.mark.acceptance("T-ID-02")
 async def test_one_close_person_is_presented_as_a_candidate(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],
@@ -256,6 +257,56 @@ async def test_one_close_person_is_presented_as_a_candidate(
     ]
 
 
+# Every table a search could touch, but its own row and the audit.
+UNTOUCHED = (
+    "incidents",
+    "participants",
+    "timers",
+    "escalations",
+    "clips",
+    "persons",
+    "consents",
+    "face_embeddings",
+    "users",
+    "cameras",
+)
+
+
+async def snapshot(session: AsyncSession) -> dict[str, list[str]]:
+    rows = {}
+    for table in UNTOUCHED:
+        found = await session.scalars(
+            text(f"SELECT t::text FROM {table} t ORDER BY 1")  # noqa: S608 - fixed names
+        )
+        rows[table] = list(found)
+    return rows
+
+
+@pytest.mark.acceptance("T-ID-06")
+async def test_a_clear_match_does_nothing_by_itself(
+    db_session: AsyncSession,
+    factory: async_sessionmaker[AsyncSession],
+    make_due: MakeDue,
+    make_person: MakePerson,
+) -> None:
+    # BE-FR-46: a candidate is shown to a person, who decides. No status,
+    # escalation, call or person change follows from the match itself.
+    await make_person(at(0.99))
+    due = await make_due()
+    before = await snapshot(db_session)
+
+    assert await search(factory) == 1
+
+    assert await snapshot(db_session) == before
+    found = await reloaded(db_session, due)
+    assert found.status is IdentificationStatus.CANDIDATE_PRESENTED
+    assert found.decided_by is None
+    # The only message: the identification's new state, no name, no score.
+    notes = (await db_session.scalars(select(Notification))).all()
+    assert {note.payload_ref for note in notes} == {"identification.updated"}
+
+
+@pytest.mark.acceptance("T-ID-02")
 async def test_nobody_close_is_no_match(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],
@@ -288,6 +339,7 @@ async def test_an_empty_face_db_is_no_match(
     assert (await reloaded(db_session, due)).status is IdentificationStatus.NO_MATCH
 
 
+@pytest.mark.acceptance("T-ID-07")
 async def test_two_close_persons_name_nobody(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],
@@ -385,6 +437,7 @@ async def test_top_k_limits_the_persons_compared(
         pytest.param("UPDATE consents SET scope = '{training}'", id="other-scope"),
     ],
 )
+@pytest.mark.acceptance("T-ID-04")
 async def test_persons_without_a_valid_consent_are_not_compared(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],
@@ -445,6 +498,7 @@ async def test_vectors_of_another_model_are_not_compared(
 # Preconditions: no query at all (§11.1)
 
 
+@pytest.mark.acceptance("T-ID-09")
 async def test_no_usable_face(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],
@@ -466,6 +520,7 @@ async def test_no_usable_face(
     assert (entry.result, entry.reason) == (AuditResult.SUCCESS, "no_usable_face")
 
 
+@pytest.mark.acceptance("T-ID-08")
 async def test_another_face_model_is_never_compared(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],
@@ -488,6 +543,7 @@ async def test_another_face_model_is_never_compared(
 @pytest.mark.parametrize(
     "status", [IncidentStatus.FALSE_ALARM, IncidentStatus.NOT_CONFIRMED]
 )
+@pytest.mark.acceptance("T-ID-01")
 async def test_a_dismissed_incident_is_not_searched(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],
@@ -876,6 +932,7 @@ async def test_a_search_that_reached_the_face_db_says_so(
     assert face_db.available is True
 
 
+@pytest.mark.acceptance("T-ID-10")
 async def test_a_failed_search_says_the_face_db_is_unavailable(
     factory: async_sessionmaker[AsyncSession],
     make_due: MakeDue,

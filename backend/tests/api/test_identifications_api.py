@@ -219,6 +219,7 @@ async def test_presented_candidate_is_shown_and_the_view_audited(
     assert entry.access_context["status"] == "candidate_presented"
 
 
+@pytest.mark.acceptance("T-AU-01")
 async def test_every_read_is_audited(
     db_session: AsyncSession, client: AsyncClient, headers_for: Headers
 ) -> None:
@@ -301,6 +302,7 @@ async def consent_of_someone_else(session: AsyncSession, setup: Setup) -> None:
 
 
 @pytest.mark.parametrize("change", [search_turned_off, consent_of_someone_else])
+@pytest.mark.acceptance("T-ID-04")
 async def test_a_candidate_who_may_not_be_searched_is_withdrawn(
     db_session: AsyncSession,
     client: AsyncClient,
@@ -406,6 +408,7 @@ async def test_unknown_ids_are_not_found(
 # Refused reads: audited as DENIED (BE-FR-71, BE-FR-72)
 
 
+@pytest.mark.acceptance("T-AC-01")
 async def test_administrator_gets_403_and_it_is_audited(
     live_sessions: Sessions, live_client: AsyncClient, live_headers_for: Headers
 ) -> None:
@@ -434,6 +437,7 @@ async def test_administrator_gets_403_and_it_is_audited(
         IncidentStatus.FALSE_ALARM,
     ],
 )
+@pytest.mark.acceptance("T-ID-01")
 async def test_an_incident_that_may_not_be_searched_is_refused(
     live_sessions: Sessions,
     live_client: AsyncClient,
@@ -457,6 +461,7 @@ async def test_an_incident_that_may_not_be_searched_is_refused(
     )
 
 
+@pytest.mark.acceptance("T-ID-03")
 async def test_a_participant_of_another_incident_is_refused(
     live_sessions: Sessions, live_client: AsyncClient, live_headers_for: Headers
 ) -> None:
@@ -495,6 +500,7 @@ async def notifications(session: AsyncSession) -> list[tuple[str, str]]:
         ("reject", IdentificationStatus.REJECTED),
     ],
 )
+@pytest.mark.acceptance("T-ID-05")
 async def test_head_of_security_decides(
     db_session: AsyncSession,
     client: AsyncClient,
@@ -549,6 +555,7 @@ async def test_body_must_name_only_the_candidate(
 
 @pytest.mark.parametrize("verb", ["confirm", "reject"])
 @pytest.mark.parametrize("role", [Role.OPERATOR, Role.ADMINISTRATOR])
+@pytest.mark.acceptance("T-AC-02")
 async def test_only_the_head_of_security_decides(
     live_sessions: Sessions,
     live_client: AsyncClient,

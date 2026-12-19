@@ -192,6 +192,7 @@ def test_identification_placeholders() -> None:
         ("ident_margin", 1.1),
     ],
 )
+@pytest.mark.acceptance("T-CFG-01")
 def test_identification_settings_are_checked(field: str, value: float) -> None:
     with pytest.raises(ValidationError, match=field):
         overrides: dict[str, Any] = {field: value}
@@ -304,6 +305,7 @@ def test_a_real_setting_named_stand_is_still_read(tmp_path: Path) -> None:
     assert WithStandSetting(_env_file=env).stand_mode == "on"
 
 
+@pytest.mark.acceptance("T-CFG-01")
 def test_an_unknown_key_in_env_still_stops_the_app(tmp_path: Path) -> None:
     # Only the STAND_ prefix is skipped: a typo of a real key is not.
     env = write_env(tmp_path, "STAND_HOST=stand.example\nSTANDHOST=x")

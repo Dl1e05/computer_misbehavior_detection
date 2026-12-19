@@ -40,6 +40,13 @@ REQUIRED_TEST_ENV = {
 }
 
 
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    # "pytest -k T-INC-04" runs the tests of one acceptance case.
+    for item in items:
+        for marker in item.iter_markers("acceptance"):
+            item.extra_keyword_matches.update(str(arg) for arg in marker.args)
+
+
 @pytest.fixture(autouse=True)
 def _test_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Provide deterministic settings without loading a local .env file.

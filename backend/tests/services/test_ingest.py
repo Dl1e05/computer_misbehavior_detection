@@ -171,6 +171,7 @@ async def test_suspicion_and_confirmation_share_an_incident(
 
 
 @pytest.mark.usefixtures("camera_id")
+@pytest.mark.acceptance("T-EV-05")
 async def test_late_suspicion_is_a_dead_letter(
     db_session: AsyncSession, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -223,6 +224,7 @@ async def test_nothing_is_saved_if_the_caller_rolls_back(
         pytest.param("2026-10-25T09:14:07Z", "-3.000s", id="ML ahead"),
     ],
 )
+@pytest.mark.acceptance("T-TIME-01")
 async def test_large_skew_is_logged_but_accepted(
     db_session: AsyncSession,
     camera_id: uuid.UUID,
@@ -294,6 +296,7 @@ async def test_a_record_kept_longer_than_its_event_does_not_block_it(
 
 
 @pytest.mark.usefixtures("camera_id")
+@pytest.mark.acceptance("T-RES-06")
 async def test_a_rolled_back_event_leaves_no_record(db_session: AsyncSession) -> None:
     # Saved with the event or not at all; the broker sends it again.
     await db_session.commit()  # keeps the camera
@@ -321,6 +324,7 @@ async def test_a_rejected_skewed_event_leaves_no_record(
 
 
 @pytest.mark.usefixtures("camera_id")
+@pytest.mark.acceptance("T-EV-02", "T-RES-03")
 async def test_redelivery_returns_stored_result(db_session: AsyncSession) -> None:
     raw = encode(event())
     first = await ingest(db_session, raw)
@@ -369,6 +373,7 @@ async def test_repeat_is_accepted_into_the_open_incident(
 
 
 @pytest.mark.usefixtures("camera_id")
+@pytest.mark.acceptance("T-RES-03")
 async def test_redelivered_repeat_is_attached_once(db_session: AsyncSession) -> None:
     await ingest(db_session, encode(event()))
     raw = encode(event(event_id=REPEAT_ID))
@@ -384,6 +389,7 @@ async def test_redelivered_repeat_is_attached_once(db_session: AsyncSession) -> 
 
 
 @pytest.mark.usefixtures("camera_id")
+@pytest.mark.acceptance("T-EV-06")
 async def test_same_event_id_with_other_payload_is_a_conflict(
     db_session: AsyncSession,
 ) -> None:
@@ -436,6 +442,7 @@ async def test_rejected_event_creates_no_incident(
 
 
 @pytest.mark.usefixtures("camera_id")
+@pytest.mark.acceptance("T-EV-01")
 async def test_malformed_message_is_kept_as_hash_only(
     db_session: AsyncSession,
 ) -> None:
@@ -486,6 +493,7 @@ async def test_srs_invalid_fixture_reports_first_failure(
     assert "embedding" not in dead_letter.raw_payload["participants"][0]
 
 
+@pytest.mark.acceptance("T-EV-04")
 async def test_unregistered_camera_is_rejected(db_session: AsyncSession) -> None:
     outcome = await ingest(db_session, encode(event(camera_id="cam-09")))
 
@@ -611,6 +619,7 @@ async def test_zone_is_checked_on_any_incident_type(
     ("event_type", "incident_type"),
     [("suspicion", "fight"), ("confirmation", "fight"), ("detection", "fall")],
 )
+@pytest.mark.acceptance("T-EV-03")
 async def test_embedding_in_any_event_is_a_privacy_violation(
     db_session: AsyncSession, event_type: str, incident_type: str
 ) -> None:

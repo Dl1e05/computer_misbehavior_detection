@@ -10,11 +10,12 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import aiomqtt
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import (
@@ -288,6 +289,7 @@ async def test_face_message_is_saved_and_acknowledged(
     assert await count(sessions, Identification) == 1
 
 
+@pytest.mark.acceptance("T-RES-05")
 async def test_events_published_while_offline_are_delivered(
     settings: Settings,
     sessions: async_sessionmaker[AsyncSession],
@@ -848,3 +850,59 @@ async def test_a_stuck_loop_stops_the_report(
     finally:
         report.cancel()
         await asyncio.gather(report, return_exceptions=True)
+
+
+EVENT_TOPIC = "videoanalytics/v1/cameras/cam-01/events"
+
+
+class TimingHandler:
+    """Takes a while over each message, as under load."""
+
+    def __init__(self) -> None:
+        self.received: list[datetime] = []
+
+    async def handle(self, topic: str, payload: bytes, received_at: datetime) -> Ack:
+        self.received.append(received_at)
+        await asyncio.sleep(0.05)
+        return Ack.ACK
+
+
+async def test_received_at_is_when_the_message_came_not_when_its_turn_came() -> None:
+    # Two events arrive together; the second waits while the first is saved.
+    # The alarm latency (BE-NFR-03) must include that wait.
+    queue = worker.ArrivalQueue()
+    messages = [
+        aiomqtt.Message(EVENT_TOPIC, b"{}", 1, False, mid, None) for mid in (1, 2)
+    ]
+    before = datetime.now(UTC)
+    for message in messages:
+        queue.put_nowait(message)
+    after = datetime.now(UTC)
+    # Their turn comes clearly later than they came.
+    await asyncio.sleep(0.02)
+    handler = TimingHandler()
+
+    await worker.consume(
+        cast(aiomqtt.Client, FakeClient([queue.get_nowait(), queue.get_nowait()])),
+        cast(EventMessageHandler, handler),
+        cast(HeartbeatMessageHandler, None),
+        lambda: None,
+        worker.BrokerState(),
+    )
+
+    assert all(before <= moment <= after for moment in handler.received)
+    # A message that never went through the queue: now.
+    late = worker.arrived_at(aiomqtt.Message(EVENT_TOPIC, b"", 1, False, 3, None))
+    assert late >= after + timedelta(seconds=0.02)
+
+
+async def test_the_client_notes_when_messages_come() -> None:
+    settings = Settings.model_construct(
+        mqtt_host="localhost",
+        mqtt_port=1883,
+        mqtt_username="be",
+        mqtt_password=SecretStr("p"),
+        mqtt_client_id="be-test",
+    )
+    client = worker.new_client(settings)
+    assert isinstance(client._queue, worker.ArrivalQueue)

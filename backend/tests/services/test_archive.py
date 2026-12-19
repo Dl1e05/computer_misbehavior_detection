@@ -408,6 +408,7 @@ async def test_a_retry_runs_when_due(
 @pytest.mark.parametrize(
     "media", [FakeMedia("none"), FakeMedia(download_error=NoRecording("gone"))]
 )
+@pytest.mark.acceptance("T-ARC-02")
 async def test_no_recording_at_the_time_out_is_unavailable(
     db_session: AsyncSession,
     factory: async_sessionmaker[AsyncSession],

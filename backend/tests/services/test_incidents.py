@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from sqlalchemy import event as sa_event
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, get_settings
 from app.db.models import AuditEntry, Camera, Clip, Incident, Participant, Timer, Zone
@@ -29,6 +29,7 @@ from app.services.incidents import (
     handle_confirmation,
     handle_suspicion,
 )
+from app.services.timers import fire_due_timers
 
 RECEIVED_AT = datetime(2026, 10, 25, 9, 14, 4, tzinfo=UTC)
 LIMITS = EventLimits(received_at=RECEIVED_AT, max_future=timedelta(seconds=60))
@@ -112,6 +113,7 @@ async def stored[M](session: AsyncSession, model: type[M]) -> Sequence[M]:
         (IncidentType.FIRE, Severity.CRITICAL),
     ],
 )
+@pytest.mark.acceptance("T-INC-01")
 async def test_detection_creates_a_new_incident(
     db_session: AsyncSession,
     camera: Camera,
@@ -260,6 +262,7 @@ ML_AHEAD_AT_LIMIT = RECEIVED_AT + timedelta(seconds=2)
         pytest.param(datetime(1970, 1, 1, tzinfo=UTC), RECEIVED_AT, id="ML clock lost"),
     ],
 )
+@pytest.mark.acceptance("T-ARC-01")
 async def test_clip_window(
     db_session: AsyncSession, camera: Camera, occurred_at: datetime, trigger: datetime
 ) -> None:
@@ -276,6 +279,7 @@ async def test_clip_window(
 # Audit
 
 
+@pytest.mark.acceptance("T-INC-01")
 async def test_creation_is_audited_once(
     db_session: AsyncSession, camera: Camera
 ) -> None:
@@ -413,6 +417,7 @@ async def test_suspicion_creates_a_suspected_fight(
     assert await history(db_session) == [("incident.created", None, "SUSPECTED")]
 
 
+@pytest.mark.acceptance("T-INC-03")
 async def test_confirmation_makes_the_fight_new(
     db_session: AsyncSession, camera: Camera
 ) -> None:
@@ -446,6 +451,87 @@ async def test_confirmation_makes_the_fight_new(
     ]
 
 
+# Where the alarm latency counts from (BE-NFR-03)
+
+
+async def test_a_detection_rings_when_it_is_received(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    incident = await create(db_session, event(), camera)
+    assert incident.alarm_received_at == RECEIVED_AT
+
+
+async def test_a_fight_rings_when_its_confirmation_is_received(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    await handle(db_session, fight("suspicion"), camera)
+    (suspected,) = await stored(db_session, Incident)
+    assert suspected.alarm_received_at is None  # a suspicion never rings
+
+    await handle(db_session, fight("confirmation"), camera, CONFIRMED_AT)
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.alarm_received_at == CONFIRMED_AT
+    assert incident.created_received_at == RECEIVED_AT
+
+
+async def test_a_clock_stepped_back_does_not_lose_the_alarm(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # The host clock moved back between the suspicion and its confirmation.
+    await handle(db_session, fight("suspicion"), camera)
+    await handle(
+        db_session, fight("confirmation"), camera, RECEIVED_AT - timedelta(seconds=0.2)
+    )
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.status is IncidentStatus.NEW
+    assert incident.alarm_received_at == incident.created_received_at == RECEIVED_AT
+
+
+async def test_a_confirmation_alone_rings_when_it_is_received(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    await handle(db_session, fight("confirmation"), camera, CONFIRMED_AT)
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.alarm_received_at == incident.created_received_at == CONFIRMED_AT
+
+
+async def test_a_repeat_does_not_move_the_alarm_time(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    await handle(db_session, fight("confirmation"), camera)
+    later = RECEIVED_AT + timedelta(seconds=20)
+    await handle(db_session, fight("confirmation"), camera, later)
+
+    (incident,) = await stored(db_session, Incident)
+    assert incident.alarm_received_at == RECEIVED_AT
+
+
+@pytest.mark.acceptance("T-ARC-03", "T-INC-02")
+async def test_a_suspicion_nobody_confirmed_gets_no_clip(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # §12.4 item 1: only a confirmed incident has a clip, so a fight nobody
+    # confirms leaves no recording of the people in it.
+    await handle(db_session, fight("suspicion"), camera)
+    sessions = async_sessionmaker(
+        bind=await db_session.connection(),
+        join_transaction_mode="create_savepoint",
+        expire_on_commit=False,
+    )
+
+    fired = await fire_due_timers(sessions, RECEIVED_AT + timedelta(seconds=11))
+
+    assert fired == 1
+    (incident,) = await stored(db_session, Incident)
+    assert incident.status is IncidentStatus.NOT_CONFIRMED
+    assert incident.clip_state is ClipState.NOT_REQUIRED
+    assert await stored(db_session, Clip) == []
+
+
+@pytest.mark.acceptance("T-INC-07")
 async def test_confirmation_without_suspicion_records_both_steps(
     db_session: AsyncSession, camera: Camera
 ) -> None:
@@ -540,6 +626,7 @@ async def test_repeated_confirmation_is_attached(
     assert attached.access_context["event_id"] == OTHER_EVENT_ID
 
 
+@pytest.mark.acceptance("T-EV-05")
 async def test_suspicion_after_confirmation_is_an_invalid_transition(
     db_session: AsyncSession, camera: Camera
 ) -> None:
@@ -703,6 +790,7 @@ async def detect(
     )
 
 
+@pytest.mark.acceptance("T-DED-01")
 async def test_repeat_within_the_window_is_attached(
     db_session: AsyncSession, camera: Camera
 ) -> None:
@@ -779,6 +867,7 @@ async def test_fire_repeat_has_no_people(
     [timedelta(seconds=60), timedelta(seconds=70)],
     ids=["at-the-window", "after-the-window"],
 )
+@pytest.mark.acceptance("T-DED-02")
 async def test_after_the_window_is_a_new_incident(
     db_session: AsyncSession, camera: Camera, after: timedelta
 ) -> None:
@@ -801,6 +890,7 @@ async def test_window_is_fixed_from_creation(
     assert third.id != first.id
 
 
+@pytest.mark.acceptance("T-TIME-01")
 async def test_window_counts_from_receipt_not_the_ml_clock(
     db_session: AsyncSession, camera: Camera
 ) -> None:

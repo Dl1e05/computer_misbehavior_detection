@@ -40,6 +40,7 @@ async def test_not_logged_in_is_401(client: AsyncClient) -> None:
     assert response.status_code == 401
 
 
+@pytest.mark.acceptance("T-SEC-01")
 async def test_camera_shows_its_state_and_nothing_secret(
     client: AsyncClient,
     headers_for: Headers,

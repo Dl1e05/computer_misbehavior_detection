@@ -245,6 +245,7 @@ async def test_bad_query_is_400(
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+@pytest.mark.acceptance("T-AU-02")
 async def test_the_audit_cannot_be_changed(
     client: AsyncClient, headers_for: Headers, method: str
 ) -> None:

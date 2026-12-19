@@ -6,11 +6,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.db.models import Camera, Incident, Notification, Timer
+from app.config import Settings
+from app.db.models import Camera, Clip, Incident, Notification, Timer
 from app.domain.incident import (
+    ClipRecordState,
+    ClipState,
     IncidentStatus,
     IncidentType,
     Role,
@@ -102,11 +105,13 @@ async def handle(session: AsyncSession, camera: Camera, ml_event: MlEvent) -> In
 # From ML events
 
 
+@pytest.mark.acceptance("T-INC-01")
 async def test_detection_is_an_alarm(db_session: AsyncSession, camera: Camera) -> None:
     await handle(db_session, camera, event())
     assert await sent(db_session) == [("incident.created", BOTH)]
 
 
+@pytest.mark.acceptance("T-INC-03")
 async def test_suspicion_then_confirmation(
     db_session: AsyncSession, camera: Camera
 ) -> None:
@@ -122,6 +127,7 @@ async def test_suspicion_then_confirmation(
     ]
 
 
+@pytest.mark.acceptance("T-INC-07")
 async def test_confirmation_without_suspicion_is_only_an_alarm(
     db_session: AsyncSession, camera: Camera
 ) -> None:
@@ -136,6 +142,48 @@ async def test_confirmation_without_suspicion_is_only_an_alarm(
     ]
 
 
+@pytest.mark.acceptance("T-ARC-05")
+async def test_the_alarm_goes_out_while_the_clip_is_still_pending(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    # §12.3: the alarm is written with the incident; the clip is only asked
+    # for, and the archive worker copies it later (no media server here).
+    incident = await handle(db_session, camera, fight("confirmation"))
+
+    assert await sent(db_session) == [("incident.created", BOTH)]
+    clip = await db_session.scalar(select(Clip).where(Clip.incident_id == incident.id))
+    assert clip is not None
+    assert (clip.state, clip.location) == (ClipRecordState.PENDING, None)
+    assert incident.clip_state is ClipState.PENDING
+
+
+@pytest.mark.acceptance("T-ID-10", "T-RES-02")
+async def test_the_alarm_does_not_need_the_face_db(
+    db_session: AsyncSession, camera: Camera, migrated_db: Settings
+) -> None:
+    # The Face DB tables locked by another connection: unusable, as if down.
+    # A confirmed fight (searchable) still makes its alarm, since searches
+    # run later in the timers worker; touching them would hit the timeout.
+    owner = create_async_engine(migrated_db.migration_database_url)
+    try:
+        async with owner.connect() as other:
+            await other.begin()
+            await other.execute(
+                text(
+                    "LOCK TABLE persons, consents, face_embeddings "
+                    "IN ACCESS EXCLUSIVE MODE"
+                )
+            )
+            await db_session.execute(text("SET LOCAL lock_timeout = '2s'"))
+
+            await handle(db_session, camera, fight("confirmation"))
+
+            assert await sent(db_session) == [("incident.created", BOTH)]
+            await other.rollback()
+    finally:
+        await owner.dispose()
+
+
 # From timers
 
 
@@ -148,6 +196,7 @@ async def sessions(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]
     )
 
 
+@pytest.mark.acceptance("T-INC-02")
 async def test_unconfirmed_suspicion_is_resolved(
     db_session: AsyncSession,
     camera: Camera,
@@ -163,6 +212,7 @@ async def test_unconfirmed_suspicion_is_resolved(
     ]
 
 
+@pytest.mark.acceptance("T-TMR-01")
 async def test_escalation_goes_to_the_head_of_security_only(
     db_session: AsyncSession,
     camera: Camera,

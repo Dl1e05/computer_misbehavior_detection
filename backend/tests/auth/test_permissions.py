@@ -76,6 +76,7 @@ IDENTIFICATION = {
 }
 
 
+@pytest.mark.acceptance("T-AC-01")
 def test_administrator_never_sees_identification_data() -> None:
     # BE-FR-71, T-AC-01.
     assert not ROLE_PERMISSIONS[ADM] & IDENTIFICATION

@@ -19,8 +19,11 @@ logger = logging.getLogger(__name__)
 
 def build_engine(settings: Settings) -> AsyncEngine:
     # pre_ping checks a pooled connection before use, so the app recovers
-    # after the database container is recreated.
-    return create_async_engine(settings.database_url, pool_pre_ping=True)
+    # after the database container is recreated. hide_parameters: an SQL
+    # error's message, wherever it is logged, never holds the input.
+    return create_async_engine(
+        settings.database_url, pool_pre_ping=True, hide_parameters=True
+    )
 
 
 class UnsafeDatabaseRoleError(RuntimeError):

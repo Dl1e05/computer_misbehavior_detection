@@ -12,7 +12,10 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.db.errors import describe, is_connection_lost
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +127,26 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     return response
 
 
+async def _dependency_error(request: Request, exc: Exception) -> JSONResponse:
+    # Runs inside the middleware, like the other handlers: the request log
+    # gets the 503, and nothing is raised on to the server, which would log
+    # the traceback and the SQL error's message with its parameters.
+    if not is_connection_lost(exc):
+        raise exc  # a bug: the 500 below, with its traceback
+    # Not a bug: the database (or another service the request needs) is
+    # down. The client may try again (SRS §15 F7, §8.11). Class names only
+    # in the log.
+    logger.warning(
+        "dependency unavailable (%s), request %s", describe(exc), request_id_of(request)
+    )
+    return _response(
+        request,
+        503,
+        "DEPENDENCY_UNAVAILABLE",
+        "A service this request needs is not reachable.",
+    )
+
+
 async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     request_id = request_id_of(request)
     # The traceback goes to the log, never to the client.
@@ -140,4 +163,6 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)
+    app.add_exception_handler(DBAPIError, _dependency_error)
+    app.add_exception_handler(OSError, _dependency_error)
     app.add_exception_handler(Exception, _unexpected_error)

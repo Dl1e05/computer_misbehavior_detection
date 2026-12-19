@@ -75,4 +75,8 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = ["--import-mode=importlib"]
+# --strict-markers: a misspelt marker fails instead of being ignored.
+addopts = ["--import-mode=importlib", "--strict-markers"]
+markers = [
+    "acceptance(case_id): covers an acceptance case of SRS §17.2 (tests/acceptance_cases.py)",
+]

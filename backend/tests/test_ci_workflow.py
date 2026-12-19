@@ -1,5 +1,5 @@
-"""The backend's CI workflow (task 24) runs what the README promises, and
-runs nothing that could change under it."""
+"""The CI workflows (task 24), the backend's and the secret scan, run what
+the README promises, and run nothing that could change under them."""
 
 import re
 from pathlib import Path
@@ -9,15 +9,30 @@ import pytest
 import yaml
 
 BACKEND = Path(__file__).resolve().parents[1]
-WORKFLOW = BACKEND.parent / ".github" / "workflows" / "backend.yml"
+WORKFLOWS = BACKEND.parent / ".github" / "workflows"
 PINNED = re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
+IMAGE_PINNED = re.compile(r"^[\w./-]+@sha256:[0-9a-f]{64}$")
+
+
+def load(name: str) -> dict[str, Any]:
+    loaded = yaml.safe_load((WORKFLOWS / name).read_text())
+    assert isinstance(loaded, dict)
+    return loaded
 
 
 @pytest.fixture(scope="module")
 def workflow() -> dict[str, Any]:
-    loaded = yaml.safe_load(WORKFLOW.read_text())
-    assert isinstance(loaded, dict)
-    return loaded
+    return load("backend.yml")
+
+
+@pytest.fixture(scope="module")
+def scan() -> dict[str, Any]:
+    return load("secret-scan.yml")
+
+
+@pytest.fixture(params=["backend.yml", "secret-scan.yml"])
+def each(request: pytest.FixtureRequest) -> dict[str, Any]:
+    return load(request.param)
 
 
 def steps(workflow: dict[str, Any], job: str) -> list[dict[str, Any]]:
@@ -46,27 +61,33 @@ def test_it_runs_for_backend_changes_into_dev_and_main(
         assert trigger["paths"] == ["backend/**", ".github/workflows/backend.yml"]
 
 
-def test_it_may_only_read_the_repository(workflow: dict[str, Any]) -> None:
-    assert workflow["permissions"] == {"contents": "read"}
-    for job in workflow["jobs"].values():
+def test_it_may_only_read_the_repository(each: dict[str, Any]) -> None:
+    assert each["permissions"] == {"contents": "read"}
+    for job in each["jobs"].values():
         assert "permissions" not in job
 
 
-def test_every_action_is_pinned_to_a_commit(workflow: dict[str, Any]) -> None:
-    for name in workflow["jobs"]:
-        for step in steps(workflow, name):
+def test_every_action_is_pinned_to_a_commit(each: dict[str, Any]) -> None:
+    for name in each["jobs"]:
+        for step in steps(each, name):
             if "uses" in step:
                 assert PINNED.match(step["uses"]), step["uses"]
 
 
-def test_the_checkout_keeps_no_token(workflow: dict[str, Any]) -> None:
-    for name in workflow["jobs"]:
+def test_the_checkout_keeps_no_token(each: dict[str, Any]) -> None:
+    for name in each["jobs"]:
         checkouts = [
             s
-            for s in steps(workflow, name)
+            for s in steps(each, name)
             if s.get("uses", "").startswith("actions/checkout@")
         ]
         assert [s["with"]["persist-credentials"] for s in checkouts] == [False]
+
+
+def test_a_new_push_stops_only_a_pull_requests_old_run(each: dict[str, Any]) -> None:
+    assert each["concurrency"]["cancel-in-progress"] == (
+        "${{ github.event_name == 'pull_request' }}"
+    )
 
 
 def test_lint_and_types_run_as_locally(workflow: dict[str, Any]) -> None:
@@ -97,3 +118,36 @@ def test_uv_is_pinned_and_cached_by_the_lock_file(workflow: dict[str, Any]) -> N
         ]
         assert setup["with"]["version"] == "${{ env.UV_VERSION }}"
         assert setup["with"]["cache-dependency-glob"] == "backend/uv.lock"
+
+
+def test_the_secret_scan_covers_every_change_into_dev_and_main(
+    scan: dict[str, Any],
+) -> None:
+    # The whole repository: no paths filter, unlike the backend's checks.
+    for event in ("pull_request", "push"):
+        assert triggers(scan)[event] == {"branches": ["dev", "main"]}
+
+
+def test_the_secret_scan_reads_the_whole_history(scan: dict[str, Any]) -> None:
+    # A secret removed again is still in the history.
+    [checkout] = [s for s in steps(scan, "gitleaks") if "uses" in s]
+    assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_the_secret_scan_runs_a_pinned_gitleaks_and_never_prints_a_secret(
+    scan: dict[str, Any],
+) -> None:
+    assert IMAGE_PINNED.match(scan["env"]["GITLEAKS_IMAGE"].split(" #")[0])
+    [command] = commands(scan, "gitleaks")
+    assert command == (
+        'docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" '
+        "git /repo --log-opts=HEAD --redact --verbose --no-banner"
+    )
+    # Its exit code is the step's: any finding fails it.
+    assert "--exit-code" not in command
+
+
+def test_the_readme_runs_the_same_scan(scan: dict[str, Any]) -> None:
+    readme = (BACKEND / "README.md").read_text()
+    assert scan["env"]["GITLEAKS_IMAGE"] in readme
+    assert "git /repo --log-opts=HEAD --redact --verbose --no-banner" in readme

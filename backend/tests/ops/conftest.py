@@ -72,8 +72,9 @@ class StandDb:
         return str(output.decode()).strip()
 
 
-def start_db() -> PostgresContainer:
-    container = PostgresContainer(image=DB_IMAGE)
+def start_db(owner: str = "test") -> PostgresContainer:
+    """A stand-like instance; owner is its schema owner's login name."""
+    container = PostgresContainer(image=DB_IMAGE, username=owner)
     container.start()
     code, output = container.get_wrapped_container().exec_run(
         ["sh", "-c", INIT_SCRIPT.read_text()],
@@ -122,10 +123,17 @@ class Run:
 
 
 def start_backup(
-    db: StandDb, into: Path, *args: str, env: dict[str, str] | None = None
+    db: StandDb,
+    into: Path,
+    *args: str,
+    env: dict[str, str] | None = None,
+    init: bool = False,
+    path: Path | None = None,
 ) -> DockerContainer:
     """stand/backup.sh in the stand's database image, as compose runs it:
-    the owner's login in PG*, `into` as /backups, the host user's IDs."""
+    the owner's login in PG*, `into` as /backups, the host user's IDs.
+    init: under docker's init, as the service; path: a folder of commands
+    found first (/fake)."""
     network, address = db.network
     container = (
         DockerContainer(DB_IMAGE)
@@ -136,8 +144,14 @@ def start_backup(
             entrypoint=["sh", "/usr/local/bin/backup.sh"],
             user=f"{os.getuid()}:{os.getgid()}",
             network=network,
+            init=init,
         )
     )
+    if path is not None:
+        container.with_volume_mapping(path, "/fake", "ro")
+        container.with_env(
+            "PATH", "/fake:/usr/lib/postgresql/17/bin:/usr/local/bin:/usr/bin:/bin"
+        )
     login = {
         "PGHOST": address,
         "PGUSER": db.container.username,

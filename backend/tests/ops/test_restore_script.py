@@ -108,7 +108,7 @@ def stand_docker(tmp_path: Path) -> Path:
         'case "$*" in\n'
         '"compose ps"*) printf "%s" "$FAKE_RUNNING" ;;\n'
         '*"exec -T database sh -c psql"*) echo "$FAKE_TABLES" ;;\n'
-        "*pg_restore*) exit 0 ;;\n"
+        '*"sh /tmp/cmd-restore/restore-db.sh"*) exit "${FAKE_RESTORE:-0}" ;;\n'
         '"compose run"*) echo "restore check: 17 ok, 0 failed" ;;\n'
         "esac\n"
     )
@@ -117,7 +117,7 @@ def stand_docker(tmp_path: Path) -> Path:
 
 
 def play(
-    stand_docker: Path, pair: Path, running: str, tables: str
+    stand_docker: Path, pair: Path, running: str, tables: str, restore: str = "0"
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     log = stand_docker / "calls.log"
     result = subprocess.run(  # noqa: S603 - our own script, test arguments
@@ -130,6 +130,7 @@ def play(
             "FAKE_LOG": str(log),
             "FAKE_RUNNING": running,
             "FAKE_TABLES": tables,
+            "FAKE_RESTORE": restore,
         },
         timeout=30,
         check=False,
@@ -155,7 +156,7 @@ def test_a_database_with_tables_is_not_restored_over(
 
     assert result.returncode == 1
     assert "the database is not empty (25 tables)" in result.stderr
-    assert not [c for c in calls if "pg_restore" in c]
+    assert not [c for c in calls if "restore-db.sh" in c]
 
 
 def test_a_clean_database_is_restored_then_checked(
@@ -165,8 +166,29 @@ def test_a_clean_database_is_restored_then_checked(
 
     assert result.returncode == 0, result.stderr
     assert calls[1] == "compose up -d --wait database"
-    assert "pg_restore" in calls[3]
-    assert calls[4] == (
-        "compose run --rm --no-deps -T migrate python -m app.ops.restore_check"
-    )
+    assert calls[3:] == [
+        'compose exec -T database sh -c rm -rf "$1" && mkdir -m 700 "$1" '
+        "sh /tmp/cmd-restore",
+        f"compose cp {pair} database:/tmp/cmd-restore/backup.dump",
+        "compose cp stand/restore-db.sh database:/tmp/cmd-restore/restore-db.sh",
+        "compose exec -T database sh /tmp/cmd-restore/restore-db.sh "
+        "/tmp/cmd-restore/backup.dump",
+        "compose run --rm --no-deps -T migrate python -m app.ops.restore_check",
+        "compose exec -T database rm -rf /tmp/cmd-restore",
+    ]
     assert "start the stand: docker compose up -d --wait" in result.stdout
+
+
+def test_a_failed_restore_is_not_checked_and_its_copy_removed(
+    stand_docker: Path, pair: Path
+) -> None:
+    # The dump holds personal data: it does not stay in the container.
+    result, calls = play(stand_docker, pair, "", "0", restore="1")
+
+    assert result.returncode == 1
+    assert not [c for c in calls if "restore_check" in c]
+    assert calls[-1] == "compose exec -T database rm -rf /tmp/cmd-restore"
+
+
+def test_the_restore_steps_are_executable() -> None:
+    assert os.access(BACKEND / "stand" / "restore-db.sh", os.X_OK)

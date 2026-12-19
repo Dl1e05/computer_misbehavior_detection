@@ -140,6 +140,9 @@ services:
     networks: [backend]
     entrypoint: ["sh", "/usr/local/bin/backup.sh"]
     command: ["loop"]
+    # An init passes "stop" on to the whole group (TINI_KILL_PROCESS_GROUP):
+    # the loop ends at once, a backup halfway removes its files.
+    init: true
     # The host user who owns ./backups (README), not root: the files stay
     # theirs, and readable to them only.
     user: ${STAND_BACKUP_OWNER:-1000:1000}
@@ -150,14 +153,17 @@ services:
       PGDATABASE: ${DB_NAME:?DB_NAME is required in .env}
       BACKUP_EVERY: ${STAND_BACKUP_EVERY:-86400}
       BACKUP_KEEP: ${STAND_BACKUP_KEEP:-7}
+      TINI_KILL_PROCESS_GROUP: "1"
     volumes:
       - ./stand/backup.sh:/usr/local/bin/backup.sh:ro
       - ./backups:/backups
     healthcheck:
-      # Healthy while the newest backup is younger than two periods, so a
-      # folder it cannot write, or backups that keep failing, show (and
+      # Healthy while the newest backup is younger than two periods, or one
+      # is being written (its files changed in the last 2 minutes: a first
+      # dump of a large database may take longer than the start period).
+      # A folder it cannot write, or backups that keep failing, show (and
       # fail "up --wait" at the start).
-      test: ["CMD-SHELL", "find /backups -maxdepth 1 -name 'cmd-*.dump' -mmin -$$((BACKUP_EVERY / 30)) | grep -q ."]
+      test: ["CMD-SHELL", "find /backups -maxdepth 1 \\( -name 'cmd-*.dump' -mmin -$$((BACKUP_EVERY / 30)) -o -name '.cmd-*.partial.*' -mmin -2 \\) | grep -q ."]
       interval: 30s
       timeout: 10s
       retries: 3

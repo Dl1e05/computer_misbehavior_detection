@@ -11,13 +11,17 @@ the recorded checksum (sha256, read in full). Found:
   being saved this very moment.
 
 With apply, a missing or damaged clip is marked unavailable, "reported as
-unavailable with reason, not silently removed": the record and its
-location stay; a clip.unavailable audit entry gives the reason
-(CLIP_OBJECT_MISSING or CLIP_OBJECT_DAMAGED), the incident's clip_state
-becomes unavailable and is announced. Each is looked at again under its
-row lock first: still available, same location, the file still wrong. A
-clip past its retention period is left to the retention sweep, which may
-have deleted the file and not yet the record (clip_retention, file first).
+unavailable with reason, not silently removed": the record stays, as an
+unavailable clip always is, without a file (a damaged one is deleted, file
+first as the retention sweep does: the sweep only takes available clips,
+and a retry saves a new file, so a kept one would stay for good); a
+clip.unavailable audit entry gives the reason (CLIP_OBJECT_MISSING or
+CLIP_OBJECT_DAMAGED), the incident's clip_state becomes unavailable and is
+announced. Each file is looked at again first, then the clip under its row
+lock: still available, same location, the file still there or still not
+(the full read stays outside the lock). A clip past its retention period
+is left to the retention sweep, which may have deleted the file and not
+yet the record (clip_retention, file first).
 
 Results name clips by ID only, never by storage key (§13.6).
 """
@@ -162,6 +166,10 @@ async def _mark(
     storage: ClipStorage,
     seen: _Available,
 ) -> bool:
+    # Read again in full before the lock: a file back meanwhile is no problem.
+    problem = await _problem(storage, seen, await storage.size_of(seen.location))
+    if problem is None:
+        return False
     async with session_factory() as session:
         clip = await session.scalar(
             select(Clip).where(Clip.id == seen.clip_id).with_for_update()
@@ -173,10 +181,18 @@ async def _mark(
         ):
             # Changed meanwhile (deleted by retention, say): not ours.
             return False
-        problem = await _problem(storage, seen, await storage.size_of(seen.location))
-        if problem is None:
+        # Under the lock, only whether the file is there: no one writes to a
+        # saved clip's location, so its content cannot have changed.
+        if (await storage.size_of(seen.location) is None) is not (
+            problem is Problem.MISSING
+        ):
             return False
+        if problem is Problem.DAMAGED:
+            await storage.delete(seen.location)
         clip.state = ClipRecordState.UNAVAILABLE
+        clip.location = None
+        clip.size_bytes = None
+        clip.checksum = None
         # Clip first, then incident: the order the archive copy locks them.
         incident = await session.scalar(
             select(Incident).where(Incident.id == clip.incident_id).with_for_update()

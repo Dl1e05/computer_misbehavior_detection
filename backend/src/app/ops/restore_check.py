@@ -11,7 +11,9 @@ After a backup was restored into a clean database (stand/restore.sh):
   them (I4), every vector has its model version (I5), clips only for
   incidents that are not suspicions (I6), no closed incident without
   measures (I7), the app login still cannot change or delete the audit
-  (I8), track IDs unique within an incident and run (I9).
+  (I8), track IDs unique within an incident and run (I9);
+- tables and sequences a later migration makes still reach the app: the
+  schema owner's default privileges came back, for this host's owner.
 
     python -m app.ops.restore_check < backups/cmd-<time>.counts
 
@@ -75,6 +77,11 @@ class Check:
         return f"{'ok  ' if self.ok else 'FAIL'} {self.name}: {self.detail}"
 
 
+def _whole(value: str) -> bool:
+    # ASCII only: "²".isdigit() holds, but int() refuses it.
+    return value.isascii() and value.isdigit()
+
+
 def read_counts(source: TextIO) -> Expected:
     """The backup's revision and counts; anything else is refused."""
     revision: str | None = None
@@ -83,7 +90,7 @@ def read_counts(source: TextIO) -> Expected:
         key, _, value = line.partition(" ")
         if key == "revision" and revision is None and value:
             revision = value
-        elif key in COUNTED_TABLES and key not in counts and value.isdigit():
+        elif key in COUNTED_TABLES and key not in counts and _whole(value):
             counts[key] = int(value)
         else:
             raise CountsFileError(f"line {number} is not a backup count")
@@ -107,7 +114,9 @@ RULES: tuple[tuple[str, str], ...] = (
         "ORDER BY 1",
     ),
     (
-        "I3 searchable persons have a valid consent",
+        # Expiry is left to the consent sweep: a backup taken before a consent
+        # expired is restored as it was, and the first sweep ends it.
+        "I3 searchable persons have a valid consent (expiry: the sweep)",
         "SELECT p.id::text FROM persons p LEFT JOIN consents c "
         "ON c.id = p.active_consent_id AND c.person_id = p.id "
         "AND c.status = :valid AND :scope = ANY(c.scope) "
@@ -225,6 +234,47 @@ async def _audit_rights_check(connection: AsyncConnection, app_user: str) -> Che
     )
 
 
+# Migration dc79901129d9: what the owner's later tables and sequences give
+# the app's role ("r" tables, "S" sequences).
+DEFAULT_RIGHTS = frozenset(
+    {
+        ("r", "SELECT"),
+        ("r", "INSERT"),
+        ("r", "UPDATE"),
+        ("r", "DELETE"),
+        ("S", "USAGE"),
+        ("S", "SELECT"),
+    }
+)
+_DEFAULTS = (
+    "SELECT d.defaclobjtype::text, a.privilege_type FROM pg_default_acl d "
+    "CROSS JOIN LATERAL aclexplode(d.defaclacl) a "
+    "WHERE d.defaclrole = current_user::text::regrole "
+    "AND d.defaclnamespace = 'public'::regnamespace "
+    "AND a.grantee = CAST(:role AS regrole)"
+)
+_KINDS = {"r": "tables", "S": "sequences"}
+
+
+async def _default_rights_check(connection: AsyncConnection) -> Check:
+    found = {
+        (kind, right)
+        for kind, right in (
+            await connection.execute(text(_DEFAULTS), {"role": APP_ROLE})
+        )
+    }
+    wrong = [
+        f"{'lacks' if (kind, right) in DEFAULT_RIGHTS else 'has'} {right} on new "
+        f"{_KINDS.get(kind, kind)}"
+        for kind, right in sorted(DEFAULT_RIGHTS ^ found)
+    ]
+    return Check(
+        "default rights: later tables reach the app",
+        not wrong,
+        "as granted" if not wrong else f"{APP_ROLE} " + "; ".join(wrong),
+    )
+
+
 async def run_checks(
     settings: Settings, expected: Expected, alembic_ini: Path
 ) -> list[Check]:
@@ -242,6 +292,7 @@ async def run_checks(
                     Check(name, not found, "none" if not found else _ids(found))
                 )
             checks.append(await _audit_rights_check(connection, settings.db_user))
+            checks.append(await _default_rights_check(connection))
     finally:
         await engine.dispose()
     return checks

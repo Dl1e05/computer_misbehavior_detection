@@ -6,11 +6,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tests.conftest import MakeCamera
 
 from app.archive.storage import ClipStorage, StorageError
+from app.config import Settings
 from app.db.models import AuditEntry, Camera, Clip, Incident
 from app.domain.audit import AuditResult
 from app.domain.incident import (
@@ -191,6 +193,7 @@ async def entries_for(db_session: AsyncSession, clip: Clip) -> list[AuditEntry]:
 @pytest.mark.parametrize(
     ("stored", "reason"),
     [(None, Problem.MISSING), (DATA[:-1], Problem.DAMAGED)],
+    ids=["missing", "damaged"],
 )
 async def test_apply_marks_the_clip_unavailable_with_the_reason(
     db_session: AsyncSession,
@@ -217,9 +220,13 @@ async def test_apply_marks_the_clip_unavailable_with_the_reason(
     incident = await db_session.get(Incident, clip.incident_id)
     assert incident is not None
     await db_session.refresh(incident)
-    # Reported, not removed: the record and where its file was stay.
+    # Reported, not removed: the record stays, as an unavailable clip is,
+    # without a file. A damaged one is deleted: neither the retention sweep
+    # (available clips only) nor a retry (a new file) would ever take it.
     assert clip.state is ClipRecordState.UNAVAILABLE
-    assert clip.location == location
+    assert (clip.location, clip.size_bytes, clip.checksum) == (None, None, None)
+    assert location is not None
+    assert await storage.size_of(location) is None
     assert clip.error_code is None
     assert incident.clip_state is ClipState.UNAVAILABLE
     [entry] = await entries_for(db_session, clip)
@@ -425,6 +432,27 @@ def test_a_storage_error_exits_2(
     assert capsys.readouterr().err == "clip check: clip storage failed: ConnectError\n"
 
 
+@pytest.mark.parametrize(
+    "change",
+    [{"db_port": 1}, {"db_password": SecretStr("not-the-password")}],
+    ids=["refused", "wrong-login"],
+)
+def test_a_database_it_cannot_use_exits_2_not_1(
+    migrated_db: Settings,
+    change: dict[str, object],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # 1 says "found something"; nothing could be checked.
+    broken = migrated_db.model_copy(update=change)
+    monkeypatch.setattr(command, "get_settings", lambda: broken)
+
+    assert command.main([]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("clip check: the database cannot be used (")
+    assert "not-the-password" not in err
+
+
 async def test_a_wrong_size_is_found_without_reading_the_file(
     db_session: AsyncSession,
     sessions: async_sessionmaker[AsyncSession],
@@ -499,3 +527,49 @@ def test_the_report_offers_nothing_when_nothing_is_wrong() -> None:
     lines = command.report(ClipCheck(checked=1, orphans={"k"}), apply=False)
 
     assert lines[-1] == "files no clip points to (not deleted): 1"
+
+
+@pytest.mark.parametrize(
+    ("stored", "then"),
+    [(None, DATA), (DATA[:-1], None)],
+    ids=["missing-then-back", "damaged-then-gone"],
+)
+async def test_a_file_changed_before_the_lock_is_left_alone(
+    db_session: AsyncSession,
+    sessions: async_sessionmaker[AsyncSession],
+    storage: ClipStorage,
+    camera: Camera,
+    monkeypatch: pytest.MonkeyPatch,
+    stored: bytes | None,
+    then: bytes | None,
+) -> None:
+    # Read in full before the row lock, then only looked at under it: a file
+    # that came or went in between is for the next run.
+    clip = await available_clip(db_session, storage, camera, stored=stored)
+    assert clip.location is not None
+    key = clip.location
+    real = storage.size_of
+    calls = 0
+
+    async def changing(name: str) -> int | None:
+        nonlocal calls
+        calls += 1
+        size = await real(name)
+        if calls == 1:
+            if then is None:
+                await storage.delete(key)
+            else:
+                await storage.put(
+                    key, io.BytesIO(then), len(then), content_type="video/mp4"
+                )
+        return size
+
+    monkeypatch.setattr(storage, "size_of", changing)
+
+    result = await run(sessions, storage, apply=True)
+
+    assert result.marked == []
+    assert calls == 2
+    await db_session.refresh(clip)
+    assert (clip.state, clip.location) == (ClipRecordState.AVAILABLE, key)
+    assert await entries_for(db_session, clip) == []

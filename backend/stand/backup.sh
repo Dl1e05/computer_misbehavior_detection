@@ -51,6 +51,8 @@ backup_once() {
     name="cmd-$(date -u +%Y%m%dT%H%M%SZ)"
     part="$DIR/.$name.partial"
     trap 'rm -f "$part.dump" "$part.counts"' EXIT
+    # Stopped (docker compose stop): the half-written files go too.
+    trap 'exit 143' TERM INT
     # One snapshot of the whole database; the counts below come from this
     # same file, so they always match it.
     pg_dump --format=custom --file="$part.dump"
@@ -79,17 +81,30 @@ prune() {
             rm -f "$DIR/$old" "$DIR/${old%.dump}.counts"
             log "removed old backup $old"
         done
+    # Left by a backup killed halfway (personal data too). A running one
+    # writes its files all the time; an hour untouched is none.
+    find "$DIR" -maxdepth 1 -type f -name '.cmd-*.partial.*' -mmin +60 | while read -r left; do
+        rm -f "$left"
+        log "removed unfinished ${left##*/}"
+    done
 }
 
 case ${1:-} in
 once) backup_once ;;
 loop)
+    # Stopped: at once, not after docker's 10 s. (compose runs it under an
+    # init that passes the signal to the whole group: a backup halfway ends
+    # too, and removes its files.)
+    trap 'exit 0' TERM INT
     while true; do
         # A failed backup is logged and tried again next time; the loop
         # goes on (a database restarting must not stop the backups). A
         # child shell, not a function: after "||" set -e would be off inside.
         sh "$0" once || log "backup failed; next try in ${EVERY}s"
-        sleep "$EVERY"
+        # In the background: the shell runs a trap only between commands,
+        # and "wait" is one a signal ends.
+        sleep "$EVERY" &
+        wait $!
     done
     ;;
 *) fail "usage: backup.sh once|loop" ;;

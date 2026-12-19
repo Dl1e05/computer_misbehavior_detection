@@ -10,9 +10,9 @@
 # Starts only the database (its first start creates the app's login), so
 # nothing writes meanwhile. Refuses a database that holds any table.
 # Restores in one transaction, stopping at the first error, as the schema
-# owner of this instance (--no-owner: its login may have another name than
-# the old one's). Then app.ops.restore_check compares it with the backup's
-# counts file.
+# owner of this instance, whose login may have another name than the old
+# one's (stand/restore-db.sh). Then app.ops.restore_check compares it with
+# the backup's counts file.
 set -eu
 
 fail() { echo "restore: $*" >&2; exit 1; }
@@ -36,8 +36,15 @@ tables=$(docker compose exec -T database sh -c \
 [ "$tables" = 0 ] || fail "the database is not empty ($tables tables): restore only into a clean one (docker compose down -v)"
 
 echo "restore: restoring $dump"
-docker compose exec -T database sh -c \
-    'pg_restore --exit-on-error --single-transaction --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <"$dump"
+# The dump and the restore steps into the container (stand/restore-db.sh),
+# removed again whatever happens.
+inside=/tmp/cmd-restore
+trap 'docker compose exec -T database rm -rf "$inside" >/dev/null 2>&1 || true' EXIT
+# (A run stopped halfway may have left the folder.)
+docker compose exec -T database sh -c 'rm -rf "$1" && mkdir -m 700 "$1"' sh "$inside"
+docker compose cp "$dump" "database:$inside/backup.dump"
+docker compose cp stand/restore-db.sh "database:$inside/restore-db.sh"
+docker compose exec -T database sh "$inside/restore-db.sh" "$inside/backup.dump"
 
 echo "restore: checking it against $counts"
 if docker compose run --rm --no-deps -T migrate python -m app.ops.restore_check <"$counts"; then

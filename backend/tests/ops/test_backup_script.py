@@ -4,12 +4,14 @@ import os
 import stat
 import time
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
+import yaml
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from testcontainers.core.container import DockerContainer
-from tests.ops.conftest import BACKEND, StandDb, run_backup, start_backup
+from tests.ops.conftest import BACKEND, DB_IMAGE, StandDb, run_backup, start_backup
 
 TABLES = [
     "cameras",
@@ -237,3 +239,153 @@ def test_the_loop_survives_a_backup_that_fails_halfway(
 
 def test_the_script_is_executable() -> None:
     assert os.access(BACKEND / "stand" / "backup.sh", os.X_OK)
+
+
+def service() -> dict[str, Any]:
+    stand = yaml.safe_load((BACKEND / "compose.yaml").read_text())
+    return cast(dict[str, Any], stand["services"]["db-backup"])
+
+
+def as_the_service(env: dict[str, str]) -> dict[str, str]:
+    # The init's own setting, from compose.yaml: it is what stops the group.
+    group = service()["environment"]["TINI_KILL_PROCESS_GROUP"]
+    return {"TINI_KILL_PROCESS_GROUP": group, **env}
+
+
+def stop(container: DockerContainer) -> tuple[float, int]:
+    wrapped = container.get_wrapped_container()
+    started = time.monotonic()
+    wrapped.stop(timeout=10)
+    taken = time.monotonic() - started
+    code = int(wrapped.wait(timeout=30)["StatusCode"])
+    container.stop()
+    return taken, code
+
+
+@pytest.mark.parametrize("group", [True, False], ids=["as-the-service", "loop-only"])
+def test_a_stopped_loop_ends_at_once(
+    stand_db: StandDb, into: Path, group: bool
+) -> None:
+    # Also when the init signals the loop alone (tini: the variable unset;
+    # any value turns it on): it waits for its sleep in a way a signal ends.
+    assert service()["init"] is True
+    env = {"BACKUP_EVERY": "60"}
+    container = start_backup(
+        stand_db, into, "loop", env=as_the_service(env) if group else env, init=True
+    )
+    wait_for(container, ".dump written")
+
+    taken, code = stop(container)
+
+    # Not docker's 10 s and a kill: the loop ends on the signal.
+    assert taken < 5
+    assert code == 0
+
+
+@pytest.fixture
+def slow_dump(tmp_path: Path) -> Path:
+    """A pg_dump that writes a little, then takes its time."""
+    folder = tmp_path / "fake"
+    folder.mkdir()
+    dump = folder / "pg_dump"
+    dump.write_text(
+        "#!/bin/sh\n"
+        'for a in "$@"; do\n'
+        '  case $a in --file=*) echo part >"${a#--file=}" ;; esac\n'
+        "done\n"
+        "echo dumping\n"
+        "exec sleep 300\n"
+    )
+    dump.chmod(0o755)
+    return folder
+
+
+def test_a_backup_stopped_halfway_leaves_nothing(
+    stand_db: StandDb, into: Path, slow_dump: Path
+) -> None:
+    # Personal data: no half-written dump stays behind.
+    container = start_backup(
+        stand_db,
+        into,
+        "loop",
+        env=as_the_service({"BACKUP_EVERY": "60"}),
+        init=True,
+        path=slow_dump,
+    )
+    wait_for(container, "dumping")
+    assert [n for n in backups(into) if ".partial." in n]
+
+    taken, _ = stop(container)
+
+    assert taken < 5
+    assert backups(into) == []
+
+
+def aged(path: Path, minutes: float) -> Path:
+    path.write_text("x")
+    then = time.time() - minutes * 60
+    os.utime(path, (then, then))
+    return path
+
+
+def test_files_of_a_backup_killed_halfway_go_with_the_next(
+    stand_db: StandDb, into: Path
+) -> None:
+    # Killed outright, its files stay; the next backup removes them once
+    # nothing has written to them for an hour (another may be running).
+    old = aged(into / ".cmd-20261201T000000Z.partial.dump", 61)
+    old_counts = aged(into / ".cmd-20261201T000000Z.partial.counts", 61)
+    running_now = aged(into / ".cmd-20261219T000000Z.partial.dump", 1)
+    unrelated = aged(into / "notes.txt", 120)
+
+    run = run_backup(stand_db, into, "once")
+
+    assert run.code == 0, run.output
+    assert not old.exists()
+    assert not old_counts.exists()
+    assert running_now.exists()
+    assert unrelated.exists()
+    assert "removed unfinished .cmd-20261201T000000Z.partial.dump" in run.output
+
+
+def healthy(into: Path, every: int = 86400) -> bool:
+    """compose.yaml's healthcheck of the service, run on `into`."""
+    kind, command = service()["healthcheck"]["test"]
+    assert kind == "CMD-SHELL"
+    container = (
+        DockerContainer(DB_IMAGE)
+        .with_command(["sh", "-c", command.replace("$$", "$")])
+        .with_volume_mapping(into, "/backups", "ro")
+        .with_env("BACKUP_EVERY", str(every))
+        .with_kwargs(entrypoint=[], user=f"{os.getuid()}:{os.getgid()}")
+        .start()
+    )
+    try:
+        return (
+            int(container.get_wrapped_container().wait(timeout=60)["StatusCode"]) == 0
+        )
+    finally:
+        container.stop()
+
+
+@pytest.mark.parametrize(
+    ("files", "expected"),
+    [
+        ({}, False),
+        ({"cmd-20261219T000000Z.dump": 60}, True),
+        # Older than two periods (here a day each).
+        ({"cmd-20261216T000000Z.dump": 49 * 60}, False),
+        # A first dump of a large database, still being written.
+        ({".cmd-20261219T000000Z.partial.dump": 1}, True),
+        ({".cmd-20261219T000000Z.partial.counts": 1}, True),
+        # One that stopped writing: no backup in progress.
+        ({".cmd-20261219T000000Z.partial.dump": 3}, False),
+        ({"notes.txt": 0}, False),
+    ],
+    ids=["empty", "recent", "old", "dumping", "counting", "stalled", "other"],
+)
+def test_the_healthcheck(into: Path, files: dict[str, float], expected: bool) -> None:
+    for name, minutes in files.items():
+        aged(into / name, minutes)
+
+    assert healthy(into) is expected

@@ -17,8 +17,11 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy.exc import DBAPIError
+
 from app.archive.storage import ClipStorage, StorageError
 from app.config import Settings, get_settings
+from app.db.errors import describe
 from app.db.session import build_engine, create_session_factory
 from app.services.clip_check import ClipCheck, check_clips
 
@@ -83,6 +86,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = asyncio.run(run(get_settings(), apply=args.apply))
     except StorageError as error:
         print(f"clip check: {error}", file=sys.stderr)
+        return 2
+    except (DBAPIError, OSError) as error:
+        # Not "found something": nothing could be checked. Class names only,
+        # an SQL error's message holds its parameters.
+        print(
+            f"clip check: the database cannot be used ({describe(error)})",
+            file=sys.stderr,
+        )
         return 2
     for line in report(result, apply=args.apply):
         print(line)

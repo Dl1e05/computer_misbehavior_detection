@@ -271,6 +271,9 @@ def test_the_backup_runs_the_databases_own_image(stand: dict[str, Any]) -> None:
 
     assert backup["image"] == services(stand)["database"]["image"]
     assert backup["command"] == ["loop"]
+    # "stop" reaches the backup halfway too (test_backup_script.py).
+    assert backup["init"] is True
+    assert backup["environment"]["TINI_KILL_PROCESS_GROUP"] == "1"
     assert "./stand/backup.sh:/usr/local/bin/backup.sh:ro" in backup["volumes"]
     assert "./backups:/backups" in backup["volumes"]
     assert backup["depends_on"] == {

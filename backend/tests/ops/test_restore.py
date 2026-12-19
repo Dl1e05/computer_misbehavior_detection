@@ -4,7 +4,6 @@ database with data is restored into a clean instance as stand/restore.sh
 does it, and app.ops.restore_check passes; broken on purpose, it fails."""
 
 import io
-import re
 import tarfile
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -57,12 +56,15 @@ from app.ops.restore_check import (
 ALEMBIC_INI = BACKEND / "alembic.ini"
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 RESTORE = (BACKEND / "stand" / "restore.sh").read_text()
-# The exact restore command of stand/restore.sh, so the test cannot drift.
-PG_RESTORE = re.search(r"'(pg_restore [^<']*?) -U ", RESTORE)
-assert PG_RESTORE is not None
-PG_RESTORE_FLAGS = PG_RESTORE.group(1).split()[1:]
+# The restore steps stand/restore.sh runs in the database container: the
+# tests run the same file, so they cannot drift.
+RESTORE_DB = BACKEND / "stand" / "restore-db.sh"
 # Inside the database container, where its user may write.
-DUMP_IN_CONTAINER = "/var/lib/postgresql/backup.dump"
+IN_CONTAINER = "/var/lib/postgresql"
+DUMP_IN_CONTAINER = f"{IN_CONTAINER}/backup.dump"
+# Another name than the backed-up instance's owner ("test"): a new host
+# need not reuse the old one's login name.
+NEW_OWNER = "restored_owner"
 UNIT = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
 
 
@@ -182,18 +184,15 @@ def copy_into(container: PostgresContainer, data: bytes, path: str) -> None:
 def restore(
     container: PostgresContainer, dump: Path, database: str | None = None
 ) -> tuple[int, str]:
-    """pg_restore with stand/restore.sh's flags, as its schema owner."""
+    """stand/restore-db.sh, as stand/restore.sh runs it."""
     copy_into(container, dump.read_bytes(), DUMP_IN_CONTAINER)
+    copy_into(container, RESTORE_DB.read_bytes(), f"{IN_CONTAINER}/restore-db.sh")
     code, output = container.get_wrapped_container().exec_run(
-        [
-            "pg_restore",
-            *PG_RESTORE_FLAGS,
-            "-U",
-            container.username,
-            "-d",
-            database or container.dbname,
-            DUMP_IN_CONTAINER,
-        ]
+        ["sh", f"{IN_CONTAINER}/restore-db.sh", DUMP_IN_CONTAINER],
+        environment={
+            "POSTGRES_USER": container.username,
+            "POSTGRES_DB": database or container.dbname,
+        },
     )
     return int(code), output.decode()
 
@@ -237,7 +236,7 @@ def backup(
 def clean() -> Iterator[PostgresContainer]:
     """A clean instance: the app's login made by its first start, nothing
     else (no migrations)."""
-    container = start_db()
+    container = start_db(owner=NEW_OWNER)
     try:
         yield container
     finally:
@@ -281,14 +280,16 @@ async def test_a_restored_backup_passes_the_drill(
     assert {c.name for c in checks} >= {
         "revision",
         "I1 constraints checked",
-        "I3 searchable persons have a valid consent",
+        "I3 searchable persons have a valid consent (expiry: the sweep)",
         "I4 face vectors only for searchable persons",
         "I5 every vector has its model version",
         "I6 clips only for incidents, not suspicions",
         "I7 no closed incident without measures",
         "I8 the app cannot change or delete the audit",
         "I9 track IDs unique within an incident and run",
+        "default rights: later tables reach the app",
     }
+    assert names["default rights: later tables reach the app"].detail == "as granted"
 
 
 async def test_the_data_comes_back_as_it_was(restored: Settings) -> None:
@@ -343,8 +344,74 @@ def test_restoring_over_data_stops_at_the_first_error_and_keeps_it(
     assert stand_db.psql("SELECT count(*) FROM cameras") == before
 
 
-def test_restore_sh_restores_in_one_transaction_as_this_instances_owner() -> None:
-    assert PG_RESTORE_FLAGS == ["--exit-on-error", "--single-transaction", "--no-owner"]
+def test_restore_sh_runs_the_tested_restore_steps() -> None:
+    assert 'cp stand/restore-db.sh "database:$inside/restore-db.sh"' in RESTORE
+    assert 'sh "$inside/restore-db.sh" "$inside/backup.dump"' in RESTORE
+
+
+def test_all_is_restored_in_one_transaction_as_this_instances_owner() -> None:
+    steps = RESTORE_DB.read_text()
+    assert 'pg_restore --no-owner --use-list="$work/rest.list"' in steps
+    assert (
+        "psql -X -q -v ON_ERROR_STOP=1 --single-transaction --output=/dev/null \\\n"
+        '    -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$work/restore.sql"'
+    ) in steps
+
+
+def test_tables_made_after_the_restore_reach_the_app(
+    restored: Settings, clean: PostgresContainer
+) -> None:
+    # The old owner's default privileges (migration dc79901129d9), now for
+    # this owner of another name: a later migration's table reaches the app.
+    psql(clean, "CREATE TABLE made_later (id int); CREATE SEQUENCE made_later_seq")
+    try:
+        rights = psql(
+            clean,
+            "SELECT has_table_privilege('app_runtime', 'made_later', "
+            "'SELECT, INSERT, UPDATE, DELETE'), "
+            "has_sequence_privilege('app_runtime', 'made_later_seq', 'USAGE')",
+        )
+    finally:
+        psql(clean, "DROP TABLE made_later; DROP SEQUENCE made_later_seq")
+    assert rights == "t|t"
+    assert clean.username != "test"
+
+
+def test_default_privileges_of_several_roles_are_refused(
+    clean: PostgresContainer,
+) -> None:
+    # Not a dump of the stand: its defaults cannot all become this owner's.
+    old, new = "two_defaults", "two_defaults_restored"
+    psql(clean, f"CREATE DATABASE {old}")
+    psql(clean, f"CREATE DATABASE {new}")
+    psql(clean, "CREATE ROLE other_owner")
+    try:
+        psql(
+            clean,
+            "ALTER DEFAULT PRIVILEGES FOR ROLE other_owner IN SCHEMA public "
+            "GRANT SELECT ON TABLES TO app_runtime; "
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+            "GRANT SELECT ON TABLES TO app_runtime",
+            old,
+        )
+        dumped = f"{IN_CONTAINER}/two.dump"
+        code, output = clean.get_wrapped_container().exec_run(
+            ["pg_dump", "-Fc", "-U", clean.username, "-d", old, "-f", dumped]
+        )
+        assert code == 0, output.decode()
+        copy_into(clean, RESTORE_DB.read_bytes(), f"{IN_CONTAINER}/restore-db.sh")
+        code, output = clean.get_wrapped_container().exec_run(
+            ["sh", f"{IN_CONTAINER}/restore-db.sh", dumped],
+            environment={"POSTGRES_USER": clean.username, "POSTGRES_DB": new},
+        )
+
+        assert code != 0
+        assert "default privileges of 2 roles in the dump" in output.decode()
+        assert psql(clean, "SELECT count(*) FROM pg_default_acl", new) == "0"
+    finally:
+        psql(clean, f"DROP DATABASE {old}")
+        psql(clean, f"DROP DATABASE {new}")
+        psql(clean, "DROP ROLE other_owner")
 
 
 # Broken on purpose: each in its own copy of the restored database.
@@ -374,11 +441,11 @@ BREAKAGES = [
         "ALTER TABLE cameras ADD CONSTRAINT probe CHECK (code <> 'cam-1') NOT VALID",
     ),
     (
-        "I3 searchable persons have a valid consent",
+        "I3 searchable persons have a valid consent (expiry: the sweep)",
         f"UPDATE persons SET active_consent_id = gen_random_uuid() WHERE id = {PERSON}",
     ),
     (
-        "I3 searchable persons have a valid consent",
+        "I3 searchable persons have a valid consent (expiry: the sweep)",
         "UPDATE consents SET status = 'revoked', revoked_at = now()",
     ),
     (
@@ -422,7 +489,7 @@ BREAKAGES = [
         f"GRANT UPDATE ON audit_entries TO {APP_DB_USER}",
     ),
     (
-        "I3 searchable persons have a valid consent",
+        "I3 searchable persons have a valid consent (expiry: the sweep)",
         "UPDATE consents SET scope = ARRAY['other']",
     ),
     (
@@ -447,6 +514,21 @@ BREAKAGES = [
         "I9 track IDs unique within an incident and run",
         drop_constraint("participants", "UNIQUE (incident_id, run_id, track_id)")
         + " UPDATE participants SET track_id = 1",
+    ),
+    (
+        "default rights: later tables reach the app",
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+        "REVOKE DELETE ON TABLES FROM app_runtime",
+    ),
+    (
+        "default rights: later tables reach the app",
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+        "REVOKE USAGE ON SEQUENCES FROM app_runtime",
+    ),
+    (
+        "default rights: later tables reach the app",
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+        "GRANT TRUNCATE ON TABLES TO app_runtime",
     ),
 ]
 
@@ -529,6 +611,8 @@ def test_the_check_runs_as_a_command(
         "revision abc\n" + "".join(f"{t} x\n" for t in COUNTED),
         "revision abc\n" + "".join(f"{t} -1\n" for t in COUNTED),
         "revision \n" + "".join(f"{t} 1\n" for t in COUNTED),
+        # A digit to str.isdigit(), not to int().
+        "revision abc\n" + "".join(f"{t} \u00b2\n" for t in COUNTED),
     ],
 )
 def test_anything_but_a_counts_file_is_refused(
@@ -594,3 +678,71 @@ async def test_a_backup_from_newer_code_fails_the_drill(
     assert checks["revision"].ok
     assert checks["migrations"].ok is False
     assert checks["migrations"].detail == "ffff0000newer is not a revision of this code"
+
+
+async def test_a_consent_expired_since_the_backup_is_left_to_the_sweep(
+    clean: PostgresContainer,
+    broken_copy: tuple[str, Settings],
+    backup: tuple[Path, Expected],
+) -> None:
+    # Still "valid" in the backup, past its end now: the first consent sweep
+    # after the start ends it (I3 reads the status, not the clock).
+    name, settings = broken_copy
+    psql(clean, "UPDATE consents SET expires_at = now() - interval '1 day'", name)
+
+    checks = by_name(await run_checks(settings, backup[1], ALEMBIC_INI))
+
+    assert checks["I3 searchable persons have a valid consent (expiry: the sweep)"].ok
+
+
+async def test_wrong_default_rights_are_named(
+    clean: PostgresContainer,
+    broken_copy: tuple[str, Settings],
+    backup: tuple[Path, Expected],
+) -> None:
+    name, settings = broken_copy
+    psql(
+        clean,
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+        "REVOKE DELETE ON TABLES FROM app_runtime; "
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+        "GRANT UPDATE ON SEQUENCES TO app_runtime",
+        name,
+    )
+
+    checks = by_name(await run_checks(settings, backup[1], ALEMBIC_INI))
+
+    assert checks["default rights: later tables reach the app"].detail == (
+        "app_runtime has UPDATE on new sequences; lacks DELETE on new tables"
+    )
+
+
+async def test_default_rights_of_other_roles_do_not_count(
+    clean: PostgresContainer,
+    broken_copy: tuple[str, Settings],
+    backup: tuple[Path, Expected],
+) -> None:
+    # Only what this owner's later tables give the app: another role's
+    # defaults neither stand in for them nor break them.
+    name, settings = broken_copy
+    psql(clean, "CREATE ROLE someone_else")
+    grant = "IN SCHEMA public {} TRUNCATE ON TABLES {} app_runtime"
+    try:
+        psql(
+            clean,
+            "ALTER DEFAULT PRIVILEGES FOR ROLE someone_else "
+            + grant.format("GRANT", "TO"),
+            name,
+        )
+
+        checks = by_name(await run_checks(settings, backup[1], ALEMBIC_INI))
+
+        assert checks["default rights: later tables reach the app"].ok
+    finally:
+        psql(
+            clean,
+            "ALTER DEFAULT PRIVILEGES FOR ROLE someone_else "
+            + grant.format("REVOKE", "FROM"),
+            name,
+        )
+        psql(clean, "DROP ROLE someone_else")

@@ -17,3 +17,5 @@ BE_SRS.md
 !/stand/videos/.gitkeep
 # The stand's camera logins (README, "Stand").
 /stand/cameras.env
+# Database backups (README, "Резервные копии"): personal data, never in git.
+/backups/

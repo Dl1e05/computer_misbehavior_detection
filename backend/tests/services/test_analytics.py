@@ -286,6 +286,7 @@ async def test_a_camera_that_failed_and_came_back(
     assert (stored.status, stored.last_seen_at) == (CameraStatus.ONLINE, back)
 
 
+@pytest.mark.acceptance("T-CAM-01")
 async def test_an_error_camera_reported_offline_becomes_offline(
     db_session: AsyncSession, make_camera: MakeCamera
 ) -> None:
@@ -375,6 +376,7 @@ async def test_a_camera_listed_again_comes_back(
     assert applied.cameras == {"cam-01": CameraStatus.ONLINE}
 
 
+@pytest.mark.acceptance("T-RES-04")
 async def test_cameras_keep_their_status_when_the_node_is_lost(
     db_session: AsyncSession, make_camera: MakeCamera
 ) -> None:
@@ -444,6 +446,7 @@ async def silent_lost(session: AsyncSession, now: datetime) -> list[str]:
     return await mark_silent_nodes_lost(session, now=now, silence=SILENCE)
 
 
+@pytest.mark.acceptance("T-RES-04")
 async def test_a_silent_node_is_lost(db_session: AsyncSession) -> None:
     await add_node(db_session, "ml-node-1", NOW)
     check = NOW + SILENCE + timedelta(milliseconds=1)
@@ -665,6 +668,7 @@ async def test_camera_changes_are_announced(
     ]
 
 
+@pytest.mark.acceptance("T-CAM-01")
 async def test_a_dropped_camera_is_announced_offline(
     db_session: AsyncSession,
     make_camera: MakeCamera,

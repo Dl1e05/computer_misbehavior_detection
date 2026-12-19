@@ -4,6 +4,7 @@ into the real clip storage, through the archive service (T-ARC-01)."""
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tests.archive.conftest import TEST_STREAM
 
@@ -24,6 +25,7 @@ WaitForRecording = Callable[[float], Awaitable[datetime]]
 MakeCamera = Callable[[str], Awaitable[Camera]]
 
 
+@pytest.mark.acceptance("T-ARC-01")
 async def test_a_recorded_window_ends_up_in_the_storage(
     db_session: AsyncSession,
     make_camera: MakeCamera,

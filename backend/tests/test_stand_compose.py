@@ -226,6 +226,7 @@ def test_the_frontend_waits_for_a_healthy_api(stand: dict[str, Any]) -> None:
     }
 
 
+@pytest.mark.acceptance("T-SEC-03")
 def test_plain_http_only_redirects() -> None:
     # T-SEC-03: the one plain HTTP site only redirects to HTTPS.
     caddyfile = (ROOT / "stand" / "Caddyfile").read_text()

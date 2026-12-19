@@ -308,6 +308,7 @@ def test_allowed_stage_type_pairs(event_type: str, incident_type: str) -> None:
         ("suspicion", "zone_intrusion"),
     ],
 )
+@pytest.mark.acceptance("T-INC-06", "T-INC-08")
 def test_forbidden_stage_type_pairs(event_type: str, incident_type: str) -> None:
     payload = srs_sample() | {
         "event_type": event_type,

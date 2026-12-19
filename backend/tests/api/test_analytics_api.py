@@ -124,6 +124,7 @@ async def test_no_diagnostics_reach_the_screens(
         assert hidden not in response.text
 
 
+@pytest.mark.acceptance("T-RES-04")
 async def test_one_lost_node_makes_analytics_lost(
     client: AsyncClient, headers_for: Headers, db_session: AsyncSession
 ) -> None:

@@ -144,6 +144,7 @@ async def test_zone_intrusion_with_a_zone_is_accepted(
         pytest.param(" \t\r\n ", id="mixed whitespace"),
     ],
 )
+@pytest.mark.acceptance("T-INC-05")
 async def test_closed_incident_needs_measures(
     db_session: AsyncSession, camera_id: uuid.UUID, measures: str | None
 ) -> None:

@@ -258,6 +258,7 @@ async def test_later_consent_for_a_person(
 # Refusals: answered and audited, nothing saved
 
 
+@pytest.mark.acceptance("T-CFG-02")
 async def test_person_with_an_unknown_consent(
     live_client: AsyncClient, admin: dict[str, str], live_sessions: Sessions
 ) -> None:

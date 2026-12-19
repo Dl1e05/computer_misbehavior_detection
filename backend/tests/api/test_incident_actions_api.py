@@ -7,6 +7,7 @@ run in parallel.
 """
 
 import asyncio
+import re
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
@@ -14,6 +15,7 @@ from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy import event as sa_event
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -216,6 +218,7 @@ async def test_from_new_to_closed(
     ]
 
 
+@pytest.mark.acceptance("T-TMR-02")
 async def test_take_cancels_the_escalation_timer(
     client: AsyncClient, sessions: Sessions, headers_for: Headers, make: Make
 ) -> None:
@@ -305,6 +308,7 @@ async def test_reject_keeps_the_reason(
         ),
     ],
 )
+@pytest.mark.acceptance("T-INC-04")
 async def test_refused_action_is_answered_audited_and_changes_nothing(
     client: AsyncClient,
     sessions: Sessions,
@@ -334,6 +338,48 @@ async def test_refused_action_is_answered_audited_and_changes_nothing(
     assert await entries(sessions, AuditResult.SUCCESS) == []
 
 
+@pytest.mark.acceptance("T-AU-03")
+async def test_a_failing_audit_insert_undoes_the_status_change(
+    sessions: Sessions, headers_for: Headers, make: Make
+) -> None:
+    # BE-FR-14: the status update has already gone to the database when the
+    # audit insert fails; both are rolled back, none is seen.
+    incident_id = await make(IncidentStatus.NEW)
+    headers = await headers_for(Role.OPERATOR)
+    engine = sessions.kw["bind"].sync_engine
+    statements: list[str] = []
+
+    def failing_audit(*args: Any) -> None:
+        statement = str(args[2])
+        written = re.match(r"(INSERT INTO|UPDATE) (\w+)", statement)
+        if written:
+            statements.append(f"{written[1].split()[0]} {written[2]}")
+        if statement.startswith("INSERT INTO audit_entries"):
+            raise RuntimeError("audit insert failed")
+
+    app = create_app()
+    app.state.session_factory = sessions
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    sa_event.listen(engine, "before_cursor_execute", failing_audit)
+    try:
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await post(
+                client, incident_id, "take", headers, expected_status="NEW"
+            )
+    finally:
+        sa_event.remove(engine, "before_cursor_execute", failing_audit)
+
+    assert response.status_code == 500
+    assert statements.index("UPDATE incidents") < statements.index(
+        "INSERT audit_entries"
+    )
+    assert (await stored(sessions, incident_id)).status is IncidentStatus.NEW
+    assert await entries(sessions, AuditResult.SUCCESS) == []
+    async with sessions() as session:
+        (timer,) = await session.scalars(select(Timer))
+    assert timer.state is TimerState.PENDING
+
+
 async def test_unknown_incident_is_not_found_and_audited(
     client: AsyncClient, sessions: Sessions, headers_for: Headers
 ) -> None:
@@ -358,6 +404,7 @@ async def test_unknown_incident_is_not_found_and_audited(
         pytest.param("take", Role.ADMINISTRATOR, id="admin may do nothing"),
     ],
 )
+@pytest.mark.acceptance("T-AC-04")
 async def test_wrong_role_is_forbidden(
     client: AsyncClient,
     sessions: Sessions,

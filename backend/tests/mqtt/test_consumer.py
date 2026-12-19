@@ -173,6 +173,7 @@ async def test_received_at_is_the_given_time(
         ),
     ],
 )
+@pytest.mark.acceptance("T-RES-06")
 async def test_database_unavailable_is_retried_without_limit(
     db_session: AsyncSession,
     handler: EventMessageHandler,
@@ -213,6 +214,7 @@ async def test_database_unavailable_is_retried_without_limit(
         ),
     ],
 )
+@pytest.mark.acceptance("T-EV-01")
 async def test_failing_message_is_given_up_as_a_dead_letter(
     db_session: AsyncSession,
     handler: EventMessageHandler,

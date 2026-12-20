@@ -1,0 +1,11 @@
+{
+ "weights": "weights/fall/v5_a.pt",
+ "fall_thr": 0.6,
+ "ground_thr": 0.7,
+ "still_s": 2.0,
+ "still_motion": 0.05,
+ "get_up_s": 0.5,
+ "down_s": 4.0,
+ "swap_guard": true,
+ "repair": true
+}

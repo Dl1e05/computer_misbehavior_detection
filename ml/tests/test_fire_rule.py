@@ -158,3 +158,61 @@ def test_node_status_shows_disabled_rule():
     snap = s.snapshot()
     assert snap["cameras"][0]["rules"] == {"fire": "off: нет весов", "zone_intrusion": "on"}
     assert "fire: off" in s.describe()
+
+
+# ---------- вторая ступень (v8): классификатор вырезки ----------
+
+def test_crop_square_is_centered_and_padded():
+    from vision.inference.fire import crop_square
+    img = np.zeros((400, 600, 3), np.uint8)
+    img[190:211, 290:311] = 255                                   # белый квадрат в центре рамки
+    c = crop_square(img, (290, 190, 311, 211), size=160, k=2.0, min_side=0)
+    assert c.shape == (160, 160, 3) and c[80, 80].min() == 255 and c[5, 5].max() == 0
+    edge = crop_square(img, (0, 0, 60, 60), size=160)             # за краем кадра — серое
+    assert tuple(edge[2, 2]) == (114, 114, 114) and edge[120, 120].max() == 0
+
+
+def test_crop_square_big_box_matches_small_scale():
+    from vision.inference.fire import crop_square
+    img = np.zeros((1000, 1000, 3), np.uint8)
+    img[300:700, 300:700] = 200
+    c = crop_square(img, (300, 300, 700, 700), size=160, k=2.0)   # ветка с сильным уменьшением
+    assert c.shape == (160, 160, 3) and c[80, 80].min() == 200 and c[20, 20].max() == 0
+
+
+class FakeVerifier:
+    """Вместо сети — заданные вероятности none / smoke / fire на каждую рамку."""
+
+    def __new__(cls, probs, thr, fuse=False):
+        from vision.inference.fire import FireVerifier
+        v = object.__new__(FireVerifier)
+        v.size, v.k, v.thr, v.fuse = 160, 2.0, thr, fuse
+        v.probs = lambda crops: np.array(probs, np.float32)[:len(crops)]
+        return v
+
+
+def test_verifier_drops_rejected_boxes_and_sets_confidence():
+    v = FakeVerifier([[.1, .0, .9], [.9, .0, .1], [.2, .7, .1]], {"fire": 0.5, "smoke": 0.6})
+    dets = [np.array([FIRE, ELSEWHERE], np.float32), np.empty((0, 6), np.float32), np.array([SMOKE], np.float32)]
+    out = v.filter([IMG] * 3, dets, {0: "smoke", 1: "fire"})
+    assert [len(o) for o in out] == [1, 0, 1]
+    assert out[0][0][4] == pytest.approx(0.9) and tuple(out[0][0][:4]) == FIRE[:4]
+    assert out[2][0][5] == 0
+
+
+def test_verifier_does_not_turn_smoke_into_fire():
+    v = FakeVerifier([[.0, .1, .9]], {"fire": 0.5, "smoke": 0.5})
+    assert len(v.filter([IMG], [np.array([SMOKE], np.float32)], {0: "smoke", 1: "fire"})[0]) == 0
+
+
+def test_verifier_fused_score_is_mean_with_detector_conf():
+    v = FakeVerifier([[.6, .0, .4]], {"fire": 0.55, "smoke": 0.5}, fuse=True)      # (0.4 + 0.8) / 2 = 0.6
+    out = v.filter([IMG], [np.array([FIRE], np.float32)], {0: "smoke", 1: "fire"})[0]
+    assert len(out) == 1 and out[0][4] == pytest.approx(0.6)
+
+
+def test_missing_verifier_weights_switch_model_off(tmp_path):
+    w = tmp_path / "model.pt"
+    w.write_bytes(b"x")
+    d = FireDetector(weights=str(w), verifier=str(tmp_path / "no.pt"))
+    assert not d.available and "второй ступени" in d.reason

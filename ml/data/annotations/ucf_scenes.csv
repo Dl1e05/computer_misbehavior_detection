@@ -1,0 +1,251 @@
+video_id,cls,scene,camera,note
+ucf-assault001,Assault,outdoor,montage,улица у бара; в конце съёмка с рук
+ucf-assault002,Assault,indoor,fixed,помещение (офис/магазин) Cam 28; толпа; надпись VivaVideo
+ucf-assault003,Assault,indoor,fixed,вестибюль у лифта/входа; ч/б
+ucf-assault004,Assault,outdoor,fixed,витрина ночью; пожар/вспышки
+ucf-assault005,Assault,outdoor,fixed,крыльцо ночью
+ucf-assault006,Assault,indoor,fixed,магазин; толпа; первые ~30 с тёмные
+ucf-assault007,Assault,indoor,montage,будка банкомата; вставка другой камеры ~37 с
+ucf-assault008,Assault,outdoor,fixed,двор; толпа
+ucf-assault009,Assault,indoor,fixed,бар; драка толпы на заднем плане
+ucf-assault010,Assault,indoor,fixed,камера/барак с койками; длинный (9 мин)
+ucf-assault011,Assault,outdoor,fixed,улица с мотоциклами
+ucf-assault012,Assault,outdoor,fixed,площадь ночью
+ucf-assault013,Assault,indoor,fixed,кафе/холл; маленькая картинка в рамке
+ucf-assault014,Assault,outdoor,fixed,улица ночью у машины
+ucf-assault015,Assault,indoor,fixed,магазин/паб у прилавка
+ucf-assault016,Assault,indoor,fixed,стойка регистрации CAM02
+ucf-assault017,Assault,outdoor,fixed,подъезд ночью ч/б
+ucf-assault018,Assault,outdoor,fixed,тротуар
+ucf-assault019,Assault,indoor,fixed,бар/кафе ночью CH1
+ucf-assault020,Assault,outdoor,montage,улица
+ucf-assault022,Assault,outdoor,montage,улица ночью
+ucf-assault023,Assault,outdoor,fixed,улица ночью; заставки полиции
+ucf-assault024,Assault,outdoor,fixed,площадь ИК
+ucf-assault025,Assault,outdoor,fixed,улица; толпа
+ucf-assault026,Assault,indoor,fixed,холл сверху (Illawarra Mercury)
+ucf-assault027,Assault,indoor,fixed,магазин; заставка в начале
+ucf-assault028,Assault,outdoor,fixed,двор ночью
+ucf-assault029,Assault,outdoor,montage,тротуар ночью
+ucf-assault030,Assault,indoor,fixed,лифтовой холл; LiveLeak
+ucf-assault031,Assault,indoor,montage,вход в бар; толпа; заставки; короткий
+ucf-assault032,Assault,outdoor,fixed,улица ночью
+ucf-assault033,Assault,indoor,fixed,лифт
+ucf-assault034,Assault,outdoor,fixed,проход у бассейна
+ucf-assault035,Assault,outdoor,fixed,улица
+ucf-assault036,Assault,outdoor,fixed,улица
+ucf-assault037,Assault,indoor,fixed,бар сверху ночью
+ucf-assault038,Assault,indoor,fixed,бар/клуб; 4.6 с
+ucf-assault039,Assault,indoor,montage,прачечная + улица; новости WLWT
+ucf-assault040,Assault,outdoor,fixed,парковка ночью
+ucf-assault041,Assault,indoor,montage,магазин + камера двери
+ucf-assault042,Assault,outdoor,fixed,площадь
+ucf-assault044,Assault,entrance,fixed,вход/двери подъезда; толпа
+ucf-assault045,Assault,outdoor,fixed,перрон
+ucf-assault046,Assault,outdoor,fixed,тротуар ночью
+ucf-assault047,Assault,outdoor,fixed,тротуар
+ucf-assault048,Assault,outdoor,fixed,улица у школы; толпа школьников
+ucf-assault049,Assault,indoor,fixed,паб/букмекерская; LiveLeak
+ucf-assault050,Assault,indoor,fixed,магазин CAMERA03
+ucf-assault051,Assault,outdoor,montage,улица ночью; RUPTLY
+ucf-assault052,Assault,outdoor,montage,улица ночью
+ucf-fighting002,Fighting,indoor,montage,бар; две камеры
+ucf-fighting003,Fighting,indoor,fixed,платформа метро; толпа; есть интервал авторов
+ucf-fighting004,Fighting,indoor,montage,бильярдная; повторы одного отрезка (время на часах скачет)
+ucf-fighting005,Fighting,indoor,fixed,холл отеля ночью
+ucf-fighting006,Fighting,indoor,fixed,приёмный покой больницы
+ucf-fighting007,Fighting,outdoor,montage,улица ночью
+ucf-fighting042,Fighting,indoor,fixed,стеклянный вход изнутри; охранник; есть интервал авторов
+ucf-fighting043,Fighting,outdoor,fixed,двор
+ucf-fighting044,Fighting,outdoor,fixed,двор; толпа (тот же ролик, что assault008?)
+ucf-fighting045,Fighting,outdoor,montage,улица ночью
+ucf-fighting046,Fighting,indoor,fixed,интернет-кафе; толпа
+ucf-fighting047,Fighting,indoor,fixed,автосервис; есть интервал авторов
+ucf-fighting048,Fighting,outdoor,fixed,перекрёсток ночью
+ucf-fighting049,Fighting,indoor,fixed,вагон метро
+ucf-fighting050,Fighting,indoor,fixed,магазин; длинный (~15 мин)
+ucf-fighting051,Fighting,indoor,fixed,интернет-кафе
+ucf-fighting008,Fighting,outdoor,fixed,улица ночью, мотоциклы; толпа
+ucf-fighting009,Fighting,indoor,fixed,клуб, рыбий глаз; плотная толпа
+ucf-fighting010,Fighting,outdoor,montage,улица ночью
+ucf-fighting011,Fighting,indoor,fixed,камера содержания (полиция); длинный
+ucf-fighting012,Fighting,outdoor,montage,у двери дома
+ucf-fighting013,Fighting,indoor,montage,вход в бар ночью, крупно; монтаж
+ucf-fighting014,Fighting,indoor,fixed,кафе/бар; драка толпы
+ucf-fighting015,Fighting,indoor,fixed,магазин; длинный
+ucf-fighting016,Fighting,indoor,fixed,магазин у прилавка; заставка в конце
+ucf-fighting040,Fighting,outdoor,fixed,улица ночью
+ucf-fighting041,Fighting,indoor,fixed,магазин; очень длинный (~18 мин)
+ucf-fighting017,Fighting,outdoor,montage,улица
+ucf-fighting018,Fighting,outdoor,montage,подземный переход; заставки; есть интервал авторов
+ucf-fighting019,Fighting,indoor,fixed,бильярдная; заставки в начале и в конце
+ucf-fighting020,Fighting,outdoor,fixed,улица ночью; толпа
+ucf-fighting021,Fighting,outdoor,fixed,улица ночью
+ucf-fighting022,Fighting,outdoor,fixed,терраса бара; плотная толпа
+ucf-fighting023,Fighting,indoor,fixed,тамбур супермаркета; заставки
+ucf-fighting035,Fighting,indoor,fixed,транспорт; сильно размыто
+ucf-fighting036,Fighting,outdoor,montage,улица, поворотная камера
+ucf-fighting037,Fighting,outdoor,fixed,улица у магазина
+ucf-fighting038,Fighting,indoor,fixed,кафе
+ucf-fighting039,Fighting,outdoor,montage,улица ночью
+ucf-fighting024,Fighting,indoor,montage,ювелирный прилавок крупно; склейки по времени
+ucf-fighting025,Fighting,indoor,fixed,общий зал тюрьмы; толпа, бунт
+ucf-fighting026,Fighting,indoor,fixed,столовая/ресторан; заставки
+ucf-fighting027,Fighting,outdoor,fixed,улица ночью
+ucf-fighting028,Fighting,indoor,fixed,магазин
+ucf-fighting029,Fighting,indoor,fixed,винный магазин; начало тёмное
+ucf-fighting030,Fighting,outdoor,fixed,улица ночью
+ucf-fighting031,Fighting,outdoor,fixed,площадь днём
+ucf-fighting032,Fighting,indoor,montage,приёмная изолятора; вставка другой камеры
+ucf-fighting033,Fighting,outdoor,fixed,подземный переход; есть интервал авторов
+ucf-fighting034,Fighting,outdoor,fixed,автовокзал
+ucf-normal_videos_003,Testing_Normal_Videos_Anomaly,indoor,fixed,коридор
+ucf-normal_videos_006,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_010,Testing_Normal_Videos_Anomaly,indoor,fixed,тёмный холл
+ucf-normal_videos_014,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок сверху
+ucf-normal_videos_015,Testing_Normal_Videos_Anomaly,indoor,fixed,холл
+ucf-normal_videos_018,Testing_Normal_Videos_Anomaly,indoor,fixed,большой зал (ТЦ/аэропорт)
+ucf-normal_videos_019,Testing_Normal_Videos_Anomaly,indoor,fixed,кассы супермаркета
+ucf-normal_videos_024,Testing_Normal_Videos_Anomaly,indoor,fixed,супермаркет
+ucf-normal_videos_025,Testing_Normal_Videos_Anomaly,indoor,fixed,офис
+ucf-normal_videos_027,Testing_Normal_Videos_Anomaly,indoor,fixed,офис/банк
+ucf-normal_videos_033,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_034,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_041,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок сверху
+ucf-normal_videos_926,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин ч/б
+ucf-normal_videos_927,Testing_Normal_Videos_Anomaly,indoor,fixed,кафе, рыбий глаз
+ucf-normal_videos_928,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок крупно
+ucf-normal_videos_929,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок
+ucf-normal_videos_930,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_931,Testing_Normal_Videos_Anomaly,outdoor,fixed,заправка
+ucf-normal_videos_932,Testing_Normal_Videos_Anomaly,indoor,fixed,вход магазина изнутри
+ucf-normal_videos_933,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_934,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_935,Testing_Normal_Videos_Anomaly,indoor,fixed,зал ТЦ, 1 ч
+ucf-normal_videos_936,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_937,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_938,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_939,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_940,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин, длинный
+ucf-normal_videos_941,Testing_Normal_Videos_Anomaly,outdoor,fixed,парковка
+ucf-normal_videos_943,Testing_Normal_Videos_Anomaly,indoor,montage,разрезанная картинка (4 зеркальных куска)
+ucf-normal_videos_944,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_042,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_048,Testing_Normal_Videos_Anomaly,indoor,fixed,офис
+ucf-normal_videos_050,Testing_Normal_Videos_Anomaly,outdoor,fixed,дорога
+ucf-normal_videos_051,Testing_Normal_Videos_Anomaly,outdoor,fixed,двор
+ucf-normal_videos_056,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_059,Testing_Normal_Videos_Anomaly,indoor,montage,магазин, вторая камера ч/б
+ucf-normal_videos_063,Testing_Normal_Videos_Anomaly,indoor,fixed,кассы супермаркета
+ucf-normal_videos_067,Testing_Normal_Videos_Anomaly,indoor,fixed,вход изнутри
+ucf-normal_videos_070,Testing_Normal_Videos_Anomaly,indoor,fixed,большой офис
+ucf-normal_videos_100,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_129,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_150,Testing_Normal_Videos_Anomaly,indoor,montage,коридор, рекламные надписи и крупный план
+ucf-normal_videos_168,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_175,Testing_Normal_Videos_Anomaly,indoor,fixed,прачечная/зал ч/б
+ucf-normal_videos_182,Testing_Normal_Videos_Anomaly,indoor,fixed,стойка регистрации
+ucf-normal_videos_189,Testing_Normal_Videos_Anomaly,outdoor,fixed,дорога ночью
+ucf-normal_videos_196,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин/офис
+ucf-normal_videos_203,Testing_Normal_Videos_Anomaly,outdoor,fixed,парковка
+ucf-normal_videos_210,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_217,Testing_Normal_Videos_Anomaly,outdoor,fixed,заправка
+ucf-normal_videos_224,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок
+ucf-normal_videos_246,Testing_Normal_Videos_Anomaly,indoor,fixed,офис/компьютерный зал
+ucf-normal_videos_247,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок сверху
+ucf-normal_videos_248,Testing_Normal_Videos_Anomaly,outdoor,fixed,крыльцо
+ucf-normal_videos_251,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_289,Testing_Normal_Videos_Anomaly,indoor,fixed,класс со школьниками
+ucf-normal_videos_310,Testing_Normal_Videos_Anomaly,outdoor,fixed,баскетбольная площадка
+ucf-normal_videos_312,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_317,Testing_Normal_Videos_Anomaly,indoor,fixed,холл
+ucf-normal_videos_345,Testing_Normal_Videos_Anomaly,indoor,fixed,холл, короткий
+ucf-normal_videos_352,Testing_Normal_Videos_Anomaly,outdoor,fixed,заправка
+ucf-normal_videos_360,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок
+ucf-normal_videos_365,Testing_Normal_Videos_Anomaly,indoor,fixed,офис сверху
+ucf-normal_videos_401,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_417,Testing_Normal_Videos_Anomaly,indoor,fixed,банк, стойка
+ucf-normal_videos_439,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_910,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_911,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_912,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_913,Testing_Normal_Videos_Anomaly,outdoor,fixed,дорога
+ucf-normal_videos_914,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_915,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_923,Testing_Normal_Videos_Anomaly,indoor,fixed,зал сверху
+ucf-normal_videos_924,Testing_Normal_Videos_Anomaly,indoor,fixed,комната, люди на полу, 1 ч
+ucf-normal_videos_925,Testing_Normal_Videos_Anomaly,outdoor,fixed,парковка ночью
+ucf-normal_videos_452,Testing_Normal_Videos_Anomaly,indoor,montage,ТЦ + крупный план
+ucf-normal_videos_453,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок
+ucf-normal_videos_478,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица ночью
+ucf-normal_videos_576,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_597,Testing_Normal_Videos_Anomaly,indoor,fixed,бар/магазин
+ucf-normal_videos_603,Testing_Normal_Videos_Anomaly,outdoor,fixed,заправка
+ucf-normal_videos_606,Testing_Normal_Videos_Anomaly,outdoor,fixed,двор
+ucf-normal_videos_621,Testing_Normal_Videos_Anomaly,outdoor,fixed,заправка
+ucf-normal_videos_634,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица сверху
+ucf-normal_videos_641,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_656,Testing_Normal_Videos_Anomaly,outdoor,fixed,парковка
+ucf-normal_videos_686,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_696,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица, дождь
+ucf-normal_videos_702,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_704,Testing_Normal_Videos_Anomaly,outdoor,fixed,дорожка
+ucf-normal_videos_710,Testing_Normal_Videos_Anomaly,outdoor,fixed,ворота
+ucf-normal_videos_717,Testing_Normal_Videos_Anomaly,indoor,fixed,банк/офис
+ucf-normal_videos_722,Testing_Normal_Videos_Anomaly,indoor,fixed,офис сверху
+ucf-normal_videos_725,Testing_Normal_Videos_Anomaly,outdoor,fixed,въезд
+ucf-normal_videos_745,Testing_Normal_Videos_Anomaly,indoor,fixed,боулинг
+ucf-normal_videos_758,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин, очередь, толпа
+ucf-normal_videos_778,Testing_Normal_Videos_Anomaly,indoor,fixed,большой компьютерный зал
+ucf-normal_videos_780,Testing_Normal_Videos_Anomaly,outdoor,fixed,площадь
+ucf-normal_videos_781,Testing_Normal_Videos_Anomaly,outdoor,fixed,тротуар
+ucf-normal_videos_782,Testing_Normal_Videos_Anomaly,indoor,fixed,холл у входа, людно
+ucf-normal_videos_783,Testing_Normal_Videos_Anomaly,indoor,fixed,лифтовой холл
+ucf-normal_videos_798,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_801,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок сверху
+ucf-normal_videos_828,Testing_Normal_Videos_Anomaly,outdoor,fixed,въезд парковки
+ucf-normal_videos_831,Testing_Normal_Videos_Anomaly,outdoor,fixed,двор
+ucf-normal_videos_866,Testing_Normal_Videos_Anomaly,indoor,fixed,салон
+ucf-normal_videos_867,Testing_Normal_Videos_Anomaly,outdoor,fixed,двор
+ucf-normal_videos_868,Testing_Normal_Videos_Anomaly,indoor,fixed,холл у входа
+ucf-normal_videos_869,Testing_Normal_Videos_Anomaly,indoor,fixed,комната ожидания
+ucf-normal_videos_870,Testing_Normal_Videos_Anomaly,indoor,fixed,комната, переносят коробки
+ucf-normal_videos_871,Testing_Normal_Videos_Anomaly,indoor,montage,салон связи, ч/б вставка
+ucf-normal_videos_872,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_873,Testing_Normal_Videos_Anomaly,indoor,fixed,склад/магазин
+ucf-normal_videos_874,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_875,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_876,Testing_Normal_Videos_Anomaly,indoor,fixed,кассы, людно
+ucf-normal_videos_877,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_878,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица ночью
+ucf-normal_videos_879,Testing_Normal_Videos_Anomaly,indoor,fixed,прилавок
+ucf-normal_videos_880,Testing_Normal_Videos_Anomaly,indoor,fixed,комната
+ucf-normal_videos_881,Testing_Normal_Videos_Anomaly,indoor,fixed,холл, короткий
+ucf-normal_videos_882,Testing_Normal_Videos_Anomaly,indoor,fixed,учебная аудитория
+ucf-normal_videos_883,Testing_Normal_Videos_Anomaly,outdoor,fixed,двор
+ucf-normal_videos_884,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_885,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин сверху
+ucf-normal_videos_886,Testing_Normal_Videos_Anomaly,indoor,fixed,офис сверху
+ucf-normal_videos_887,Testing_Normal_Videos_Anomaly,outdoor,fixed,ночь
+ucf-normal_videos_888,Testing_Normal_Videos_Anomaly,indoor,fixed,касса
+ucf-normal_videos_889,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин, рыбий глаз
+ucf-normal_videos_890,Testing_Normal_Videos_Anomaly,indoor,fixed,конференц-зал
+ucf-normal_videos_891,Testing_Normal_Videos_Anomaly,indoor,fixed,выставка, толпа
+ucf-normal_videos_892,Testing_Normal_Videos_Anomaly,outdoor,fixed,дверь снаружи
+ucf-normal_videos_893,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин
+ucf-normal_videos_894,Testing_Normal_Videos_Anomaly,indoor,fixed,магазин у кассы
+ucf-normal_videos_895,Testing_Normal_Videos_Anomaly,outdoor,fixed,газон
+ucf-normal_videos_896,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_897,Testing_Normal_Videos_Anomaly,indoor,fixed,ресторан сверху
+ucf-normal_videos_898,Testing_Normal_Videos_Anomaly,indoor,fixed,зал ожидания
+ucf-normal_videos_899,Testing_Normal_Videos_Anomaly,indoor,fixed,вход в ТЦ изнутри
+ucf-normal_videos_900,Testing_Normal_Videos_Anomaly,outdoor,fixed,парковка
+ucf-normal_videos_901,Testing_Normal_Videos_Anomaly,outdoor,fixed,улица
+ucf-normal_videos_902,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_903,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_904,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_905,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_906,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_907,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_908,Testing_Normal_Videos_Anomaly,outdoor,fixed,перекрёсток
+ucf-normal_videos_909,Testing_Normal_Videos_Anomaly,outdoor,fixed,эстакада

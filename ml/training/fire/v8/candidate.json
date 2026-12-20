@@ -1,0 +1,14 @@
+{
+  "fire": {
+    "weights": "weights/fire_yolo26n_v7.pt",
+    "conf": 0.15,
+    "verifier": "weights/fire_verifier_v8.pt",
+    "verifier_thr": {"fire": 0.3, "smoke": 0.6}
+  },
+  "rules": {
+    "fire": {"window_runs": 5, "min_hits": 4, "clear_s": 10, "classes": ["fire"], "min_conf": 0.25,
+             "flicker": true, "flicker_min": 0.05, "per_place": true, "repeat_s": 300},
+    "smoke": {"window_runs": 5, "min_hits": 4, "clear_s": 10, "min_conf": 0.25, "flicker": false,
+              "per_place": true, "repeat_s": 300}
+  }
+}

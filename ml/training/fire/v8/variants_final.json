@@ -1,0 +1,5 @@
+{
+  "1.0.0": {"model": "v2", "det": 0.25},
+  "v8": {"model": "v7", "det": 0.15, "cls": {"fire": 0.3, "smoke": 0.6}, "fuse": true,
+         "rule": {"flicker": true}, "rule_smoke": {"flicker": false}}
+}

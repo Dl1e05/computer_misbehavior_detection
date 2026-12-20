@@ -104,3 +104,93 @@ def test_no_weights_raises_on_update():
     rule = FallModelRule("cam-test", {})
     with pytest.raises(RuntimeError):
         rule.update(RuleContext("cam-test", T0, 640, 480, [Track(1, BOX, 0.9, 0)], poses={1: kp()}))
+
+
+# ---------------- FALL_V5: «не встал» вместо «замер», пропавший лежащий ----------------
+
+def test_moving_on_ground_fires_by_not_up():
+    script = [OTHER] * 8 + [FALLING] * 3 + [GROUND] * 60
+    moving = lambda i: 30.0 * (i % 2)                       # шевелится всё время  # noqa: E731
+    ev = run(Scripted(script, fall_thr=0.9, still_s=2.0, down_s=3.0), len(script), moving)
+    assert len(ev) == 1 and (ev[0].occurred_at - T0).total_seconds() == pytest.approx(1 + 3.0, abs=0.2)
+    assert run(Scripted(script, fall_thr=0.9, still_s=2.0), len(script), moving) == []      # v3: события нет
+
+
+def test_get_up_before_down_s_no_event():
+    script = [OTHER] * 8 + [FALLING] * 3 + [GROUND] * 14 + [OTHER] * 40
+    moving = lambda i: 30.0 * (i % 2)  # noqa: E731
+    assert run(Scripted(script, fall_thr=0.9, down_s=3.0), len(script), moving) == []
+
+
+def run_vanish(rule, seen, total):
+    out = []
+    for i in range(total):
+        tr = [Track(1, BOX, 0.9, 0)] if i < seen else []
+        out += rule.update(RuleContext("cam-test", T0 + timedelta(seconds=i / FPS), 640, 480, tr, poses={1: kp()}))
+    return out
+
+
+def test_fallen_and_vanished():
+    script = [OTHER] * 8 + [FALLING] * 4 + [GROUND]
+    ev = run_vanish(Scripted(script, fall_thr=0.9, vanish_s=4.0), 12, 80)
+    assert len(ev) == 1 and (ev[0].occurred_at - T0).total_seconds() == pytest.approx(5.0, abs=0.2)
+    assert ev[0].confidence == pytest.approx(0.7 * 0.9, abs=0.01)
+    assert run_vanish(Scripted(script, fall_thr=0.9), 12, 80) == []
+
+
+def test_walked_away_is_not_vanished():
+    script = [OTHER] * 8 + [FALLING] * 2 + [OTHER] * 2       # последний вид — стоит
+    assert run_vanish(Scripted(script, fall_thr=0.9, vanish_s=4.0), 12, 80) == []
+
+
+def test_repair_keeps_lost_lying_person():
+    from vision.rules.fall_track import TrackRepair
+    script = [OTHER] * 8 + [FALLING] * 4 + [GROUND] * 60
+    rule = Scripted(script, fall_thr=0.9, still_s=2.0)
+    rule.repair = TrackRepair(lambda im, box: [(BOX, 0.8, kp())], find_dt=0.0)
+    rule.probs = lambda ctx, x: np.asarray([script[min(rule.i, 71)]] * len(ctx.tracks), np.float32)
+    out = []
+    for i in range(60):
+        rule.i = i
+        tr = [Track(1, BOX, 0.9, 0)] if i < 12 else []
+        out += rule.update(RuleContext("cam-test", T0 + timedelta(seconds=i / FPS), 640, 480, tr, poses={},
+                                       image=np.zeros((480, 640, 3), np.uint8)))
+    assert len(out) == 1 and out[0].participants[0].track_id == 1
+
+
+def run_tracks(rule, frames):
+    """frames: [[(id, рамка), ...], ...] — кадры с частотой FPS."""
+    out = []
+    for i, fr in enumerate(frames):
+        tr = [Track(t, b, 0.9, 0) for t, b in fr]
+        out += rule.update(RuleContext("cam-test", T0 + timedelta(seconds=i / FPS), 640, 480, tr, poses={}))
+    return out
+
+
+SWAP = dict(fall_thr=0.9, still_s=2.0)
+SWAP_SCRIPT = [OTHER] * 8 + [FALLING] * 3 + [GROUND]
+
+
+def test_jump_to_far_person_is_not_fall():
+    a, b = (100.0, 100.0, 160.0, 280.0), (300.0, 160.0, 400.0, 280.0)      # за кадр ушёл на рост с лишним
+    frames = [[(1, a)]] * 8 + [[(1, b)]] * 40
+    assert len(run_tracks(Scripted(SWAP_SCRIPT, **SWAP), frames)) == 1       # без защиты — ложное
+    assert run_tracks(Scripted(SWAP_SCRIPT, swap_guard=True, **SWAP), frames) == []
+
+
+def test_place_taken_by_other_track_is_not_fall():
+    a, b = (100.0, 100.0, 160.0, 280.0), (140.0, 180.0, 240.0, 290.0)
+    frames = [[(1, a)]] * 8 + [[(1, b), (2, a)]] * 40
+    ids = lambda **kw: [p.track_id for e in run_tracks(Scripted(SWAP_SCRIPT, **SWAP, **kw), frames)  # noqa: E731
+                        for p in e.participants]
+    assert 1 in ids() and 1 not in ids(swap_guard=True)      # сценарий «падает» общий для обоих, смотрим только трек 1
+
+
+def test_swap_guard_keeps_real_fall_next_to_person():
+    """Обычное падение (рамка оседает за несколько кадров), рядом стоит другой — событие остаётся."""
+    other = (200.0, 100.0, 260.0, 280.0)
+    fall = [(100.0 - 10 * k, 100.0 + 30 * k, 160.0 + 10 * k, 280.0) for k in range(1, 5)]
+    frames = ([[(1, (100.0, 100.0, 160.0, 280.0)), (2, other)]] * 8 + [[(1, b), (2, other)] for b in fall]
+              + [[(1, fall[-1]), (2, other)]] * 40)
+    got = run_tracks(Scripted(SWAP_SCRIPT, swap_guard=True, **SWAP), frames)
+    assert 1 in [p.track_id for e in got for p in e.participants]

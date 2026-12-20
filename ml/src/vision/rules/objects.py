@@ -6,13 +6,16 @@
   (может быть пусто: владелец ушёл); bbox — рамка предмета; details: object_class, unattended_s.
 - object_taken: поставленный предмет унёс не владелец, пока владельца рядом не было; участник — кто унёс;
   bbox — рамка предмета; details: object_class. Инцидент на проверку, не доказательство кражи.
+- property_taken («унесли с места», analytics/places.py): имущество в зоне (монитор, клавиатура, ноутбук) пропало со
+  своего места после визита человека. Наружу — тот же тип object_taken: для BE это один вид сигнала.
 Лиц нет ни для одного из них (решение BE 25.11): эти типы не в FACE_EVENTS.
 Детектор ищет предметы только на камерах, где включено одно из этих правил (requires: objects).
 """
 from __future__ import annotations
 
 from vision.analytics.objects import ABANDONED, TAKEN, ObjectWatcher
-from vision.rules.base import Detection, Rule, RuleContext, register
+from vision.analytics.places import PlaceWatcher
+from vision.rules.base import Detection, Participant, Rule, RuleContext, register
 
 
 class _ObjectRule(Rule):
@@ -48,3 +51,29 @@ class AbandonedObjectRule(_ObjectRule):
 @register("object_taken")
 class ObjectTakenRule(_ObjectRule):
     incident_type = TAKEN
+
+
+@register("property_taken")
+class PropertyTakenRule(Rule):
+    incident_type = TAKEN
+    requires = {"persons", "objects"}
+    uses_zones = True
+
+    def __init__(self, camera_id: str, params: dict):
+        super().__init__(camera_id, params)
+        self.zones = {z.zone_id: z for z in params.get("zones", []) if z.active and z.camera_id == camera_id}
+        self.watcher = PlaceWatcher(params)
+
+    def reset(self) -> None:
+        self.watcher.reset()
+
+    def update(self, ctx: RuleContext) -> list[Detection]:
+        out = []
+        for g in self.watcher.update(list(self.zones.values()), ctx):
+            t = g.person
+            out.append(Detection(
+                incident_type=TAKEN, event_type="detection", camera_id=self.camera_id, occurred_at=ctx.ts,
+                confidence=round(float(min(g.item.conf, t.conf)), 3),
+                participants=[Participant(t.track_id, ctx.norm_bbox(t.bbox), round(t.conf, 3))],
+                bbox=tuple(round(v, 4) for v in ctx.norm_bbox(g.item.bbox)), extra={"object_class": g.item.cls_name}))
+        return out

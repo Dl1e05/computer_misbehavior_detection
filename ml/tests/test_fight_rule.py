@@ -155,3 +155,63 @@ def test_walking_together_toward_camera_is_not_fight():
         ev += r.update(RuleContext("cam-01", T0 + timedelta(seconds=i / FPS), 4000, 1080,
                                    tracks, poses=poses))
     assert ev == []
+
+
+class _Stage2:
+    """Ступень 2 с заданными оценками по порядку вызовов (последняя повторяется)."""
+    needs_images = False
+
+    def __init__(self, seq):
+        self.seq, self.calls = list(seq), 0
+
+    def score(self, window, group, window_s=None):
+        s = self.seq[min(self.calls, len(self.seq) - 1)]
+        self.calls += 1
+        return s
+
+
+def staged(frames, seq, **params):
+    """Как scene(), но со ступенью 2-заглушкой (V9: suspect2_thr)."""
+    r = RULES["fight"]("cam-01", {"confirm_thr": 0.9, **params})
+    r.confirm_scorer = _Stage2(seq)
+    events = []
+    for i, people in enumerate(frames):
+        tracks, poses = [], {}
+        for tid, (cx, dx, dy) in people.items():
+            box, k = person(cx, dx, dy)
+            tracks.append(Track(tid, box, 0.9, 0))
+            poses[tid] = k
+        events += r.update(RuleContext("cam-01", T0 + timedelta(seconds=i / FPS), 1920, 1080,
+                                       tracks, poses=poses))
+    return events, r
+
+
+def test_suspect2_off_keeps_old_behaviour():
+    ev, _ = staged(fighting(5), [0.1])
+    assert [e.event_type for e in ev] == ["suspicion"]          # 1.0.0: подозрение сразу, ступень 2 молчит
+
+
+def test_suspect2_silences_suspicion_when_stage2_disagrees():
+    ev, r = staged(fighting(8), [0.1], suspect2_thr=0.5)
+    assert ev == []
+    assert r.confirm_scorer.calls >= 5                          # эпизод жил и проверялся как обычно
+
+
+def test_suspect2_sends_suspicion_when_stage2_agrees():
+    ev, _ = staged(fighting(8), [0.2, 0.6, 0.6], suspect2_thr=0.5)
+    assert [e.event_type for e in ev] == ["suspicion"]
+    assert ev[0].occurred_at > T0                               # не на первом вызове, а когда ступень 2 >= 0.5
+
+
+def test_suspect2_suspicion_always_before_confirmation():
+    ev, _ = staged(fighting(8), [0.95], suspect2_thr=0.99)       # подтверждение без «согласия» на подозрение
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"]
+    assert ev[0].episode_id == ev[1].episode_id
+    assert ev[0].occurred_at == ev[1].occurred_at
+
+
+def test_suspect2_does_not_change_confirmation_time():
+    a, _ = staged(fighting(8), [0.3, 0.3, 0.95])
+    b, _ = staged(fighting(8), [0.3, 0.3, 0.95], suspect2_thr=0.5)
+    conf = lambda ev: [e.occurred_at for e in ev if e.event_type == "confirmation"]  # noqa: E731
+    assert conf(a) == conf(b) and len(conf(a)) == 1

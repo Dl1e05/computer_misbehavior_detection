@@ -12,19 +12,30 @@
 Неподвижность — как в fall.py: среднее смещение видимых точек (или центра рамки без скелета) < still_motion
 размера человека за кадр. Лёг сам (на диван, лавку) — «на полу» без «падает» — события нет.
 
+FALL_V5 (19.12; по умолчанию выключено — поведение v3 то же):
+  repair: true   не терять лежащего: оборвавшийся трек продолжает поиск с поворотами кадра (fall_track.py)
+  down_s: 3      событие, если за down_s после падения человек НЕ ВСТАЛ (хотя бы 70% кадров «на полу»), даже если
+                 шевелится; неподвижность still_s остаётся быстрым путём
+  vanish_s: 4    упал и пропал из виду (за партой): не увидели вставшим за vanish_s — событие, уверенность × 0.7
+  swap_guard: true  трек перескочил на другого человека -> кандидата сбрасываем и window_s не начинаем новый: в окне
+                 модели смешаны двое. Перескок: рамка за кадр ушла дальше 0.6 роста без перекрытия (~8 м/с) или
+                 ушла с места, которое в этот же кадр занимает другой трек
+
 Признаки окна (window_features) — одна функция и для обучения (training/fall/train_model.py), и для работы.
 Веса: файл torch с {"state_dicts": [...5 фолдов], "config": {...}}; модели фолдов усредняются.
 """
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
+from vision.inference.pose import iou
 from vision.rules.base import Detection, Participant, Rule, RuleContext, register
+from vision.rules.fall_track import LyingFinder, TrackRepair
 
 ROOT = Path(__file__).resolve().parents[3]
 WINDOW_S, STEPS = 2.0, 16
@@ -149,6 +160,14 @@ class _State:
     p_fall: float = 0.0
     alerted: bool = False
     last_seen: float = 0.0
+    fall_t: float = 0.0              # когда модель узнала падение
+    n_after: int = 0                 # кадров с тех пор и сколько из них «на полу»
+    n_down: int = 0
+    last_down: bool = False
+    prev_box: tuple | None = None
+    prev_t: float = 0.0
+    swap_t: float | None = None      # когда трек перескочил на другого человека
+    track: object = None             # последний вид трека — участник события, если человек пропал
 
 
 @register("fall_model")
@@ -166,6 +185,11 @@ class FallModelRule(Rule):
         self.get_up_s = float(p.get("get_up_s", 0.5))
         self.kpt_conf = float(p.get("kpt_conf", 0.5))
         self.forget_s = float(p.get("forget_s", 10.0))
+        self.down_s = float(p["down_s"]) if p.get("down_s") else None
+        self.down_share = float(p.get("down_share", 0.7))
+        self.vanish_s = float(p["vanish_s"]) if p.get("vanish_s") else None
+        self.swap_guard = bool(p.get("swap_guard", False))
+        self.repair = TrackRepair(LyingFinder(**(p.get("finder") or {}))) if p.get("repair") else None
         self.scorer = FallScorer(p["weights"], p.get("device", "cpu")) if p.get("weights") else None
         cfg = self.scorer.config if self.scorer else {}
         self.window_s = float(cfg.get("window_s", WINDOW_S))
@@ -176,6 +200,8 @@ class FallModelRule(Rule):
     def reset(self) -> None:
         self._state.clear()
         self._t0 = None
+        if self.repair:
+            self.repair.reset()
 
     def observe(self, ctx: RuleContext) -> tuple[float, list, np.ndarray]:
         """Обновить окна треков кадром -> (t_s, треки, признаки (n, T, FEAT)). Обучение зовёт только это."""
@@ -200,6 +226,8 @@ class FallModelRule(Rule):
         return self.scorer(x)
 
     def update(self, ctx: RuleContext) -> list[Detection]:
+        if self.repair:
+            ctx = self._repaired(ctx)
         now, tracks, x = self.observe(ctx)
         probs = self.probs(ctx, x)
         poses = ctx.poses or {}
@@ -208,11 +236,18 @@ class FallModelRule(Rule):
             st = self._state[t.track_id]
             kpts = poses.get(t.track_id)
             down = float(p[1] + p[2]) >= self.ground_thr
+            if self.swap_guard and self._swapped(st, t, tracks, now):
+                st.swap_t, st.phase, st.alerted = now, UPRIGHT, False
+            st.prev_box, st.prev_t = t.bbox, now
+            mixed = st.swap_t is not None and now - st.swap_t < self.window_s
             if st.phase == UPRIGHT:
-                if p[1] >= self.fall_thr:
+                if p[1] >= self.fall_thr and not mixed:
                     st.phase, st.still_since, st.upright_since, st.p_fall = ON_GROUND, now, None, float(p[1])
+                    st.fall_t, st.n_after, st.n_down = now, 0, 0
             else:
                 st.p_fall = max(st.p_fall, float(p[1]))
+                st.n_after += 1
+                st.n_down += int(down)
                 if not down:
                     st.upright_since = st.upright_since if st.upright_since is not None else now
                     if now - st.upright_since >= self.get_up_s:
@@ -222,18 +257,47 @@ class FallModelRule(Rule):
                     m = self._motion(st, kpts, t.bbox)
                     if m is not None and m > self.still_motion:
                         st.still_since = now
-                    if not st.alerted and st.still_since is not None and now - st.still_since >= self.still_s:
+                    still = st.still_since is not None and now - st.still_since >= self.still_s
+                    not_up = (self.down_s is not None and now - st.fall_t >= self.down_s
+                              and st.n_down >= self.down_share * st.n_after)
+                    if not st.alerted and (still or not_up):
                         st.alerted = True
-                        out.append(Detection(
-                            incident_type=self.incident_type, event_type="detection", camera_id=self.camera_id,
-                            occurred_at=ctx.ts, confidence=round(min(float(t.conf), st.p_fall), 3),
-                            participants=[Participant(t.track_id, ctx.norm_bbox(t.bbox), round(float(t.conf), 3))]))
+                        out.append(self._event(ctx, t, min(float(t.conf), st.p_fall)))
+            st.last_down, st.track = down, t
             st.prev_kpts = kpts
             st.prev_center = ((t.bbox[0] + t.bbox[2]) / 2, (t.bbox[1] + t.bbox[3]) / 2)
+        if self.vanish_s is not None:
+            for st in self._state.values():
+                if (st.phase == ON_GROUND and not st.alerted and st.last_down and now - st.last_seen >= 0.5
+                        and now - st.fall_t >= self.vanish_s):
+                    st.alerted = True
+                    out.append(self._event(ctx, st.track, 0.7 * min(float(st.track.conf), st.p_fall)))
         for tid, st in list(self._state.items()):
             if now - st.last_seen > self.forget_s:
                 del self._state[tid]
         return out
+
+    def _event(self, ctx: RuleContext, t, conf: float) -> Detection:
+        return Detection(incident_type=self.incident_type, event_type="detection", camera_id=self.camera_id,
+                         occurred_at=ctx.ts, confidence=round(conf, 3),
+                         participants=[Participant(t.track_id, ctx.norm_bbox(t.bbox), round(float(t.conf), 3))])
+
+    def _repaired(self, ctx: RuleContext) -> RuleContext:
+        self._t0 = self._t0 or ctx.ts
+        got = self.repair.update((ctx.ts - self._t0).total_seconds(), ctx.tracks, ctx.poses or {}, ctx.image)
+        return replace(ctx, tracks=[t for t, _, _ in got], poses={t.track_id: k for t, k, _ in got if k is not None})
+
+    @staticmethod
+    def _swapped(st: _State, t, tracks, now: float) -> bool:
+        a, b = st.prev_box, t.bbox
+        if a is None or now - st.prev_t > 0.3:             # после перерыва большой сдвиг — обычное дело
+            return False
+        same = iou(a, b)
+        size = max(a[2] - a[0], a[3] - a[1], b[2] - b[0], b[3] - b[1], 1e-6)
+        step = float(np.hypot(a[0] + a[2] - b[0] - b[2], a[1] + a[3] - b[1] - b[3])) / 2 / size
+        if step > 0.6 and same < 0.15:
+            return True
+        return same < 0.5 and any(o.track_id != t.track_id and iou(a, o.bbox) >= 0.7 for o in tracks)
 
     def _motion(self, st: _State, cur, bbox) -> float | None:
         """Смещение за кадр в долях размера человека: по точкам, без скелета — по центру рамки."""

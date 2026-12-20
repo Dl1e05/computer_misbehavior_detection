@@ -16,6 +16,9 @@
    - scan_full (M3 v3): при сканировании ступень 2 смотрит ещё и весь кадр — участники события = люди кадра
      (до 10); confirm_hits раз подряд >= confirm_thr -> confirmation. Людей в кадре нет — события нет (контракт);
    - confirm_hits > 1: пока ступень 2 даёт >= confirm_thr, эпизод не гаснет, даже если ступень 1 молчит;
+   - suspect2_thr > 0 (V9, только со ступенью 2): эпизод заводится как обычно, но событие suspicion уходит, только
+     когда оценка ступени 2 >= suspect2_thr (или сразу перед confirmation) — меньше пустых подозрений от одиночек
+     и толпы; подтверждения от этого не меняются (жизнь эпизода та же). 0 — как 1.0.0: suspicion сразу;
    - score < suspect_thr дольше end_s или группа распалась -> эпизод закрыт.
    Без подтверждения ML больше ничего не шлёт: 10-секундный таймер — задача BE.
 
@@ -49,6 +52,7 @@ class _Episode:
     last_check: datetime | None = None    # ступень 2: когда последний раз проверяли
     hits2: int = 0
     seen: set[int] = field(default_factory=set)
+    announced: bool = True                # suspicion уже отправлен (False — ждём ступень 2, suspect2_thr)
 
 
 @register("fight")
@@ -71,6 +75,7 @@ class FightRule(Rule):
                                if p.get("confirm_scorer") else None)
         self.confirm_every_s = float(p.get("confirm_every_s", 1.0))
         self.confirm_hits = int(p.get("confirm_hits", 1))
+        self.suspect2_thr = float(p.get("suspect2_thr", 0.0))   # 0 — suspicion сразу (1.0.0)
         self.scan_every_s = float(p.get("scan_every_s", 0.0))  # 0 — ступень 2 только на эпизодах (1.0.0)
         self.scan_groups = int(p.get("scan_groups", 2))         # сколько групп на камеру за один проход
         self.scan_full = bool(p.get("scan_full", False))         # сканировать и весь кадр
@@ -122,7 +127,10 @@ class FightRule(Rule):
                     continue
                 ep = _Episode(self._new_id(now), set(group), now, now)
                 self._episodes.append(ep)
-                out.append(self._event(SUSPICION, ep, group, score, ctx, confs))
+                if self.suspect2_thr > 0 and self.confirm_scorer is not None:
+                    ep.announced = False                     # suspicion — когда ступень 2 согласится
+                else:
+                    out.append(self._event(SUSPICION, ep, group, score, ctx, confs))
             ep.members |= set(group)
             ep.last_score = score
             if score >= self.suspect_thr:
@@ -133,6 +141,9 @@ class FightRule(Rule):
                 if ep.last_check is None or (now - ep.last_check).total_seconds() >= self.confirm_every_s:
                     ep.last_check = now
                     s2 = self.confirm_scorer.score(window, group, self.window_s)
+                    if not ep.announced and (s2 >= self.suspect2_thr or s2 >= self.confirm_thr):
+                        ep.announced = True                  # suspicion всегда раньше confirmation
+                        out.append(self._event(SUSPICION, ep, group, score, ctx, confs))
                     ep.hits2 = ep.hits2 + 1 if s2 >= self.confirm_thr else 0
                     if 0 < ep.hits2 < self.confirm_hits:   # ждём следующего окна: M3 держит эпизод открытым
                         ep.last_active = now

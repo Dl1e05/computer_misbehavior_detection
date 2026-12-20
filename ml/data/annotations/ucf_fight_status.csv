@@ -1,0 +1,46 @@
+video_id,status,annotator,note
+ucf-assault002,unclear,assistant-0.5fps,толпа ~20 человек у дальней стены 4–58 с; удары не видны
+ucf-assault003,done,assistant-0.33fps,вестибюль ч/б; группа бьёт, бита; потом лежит, вокруг помогают
+ucf-assault009,done,assistant-0.33fps,бар; драка толпы на заднем плане за столиком; уверенность низкая
+ucf-assault013,done,assistant-0.33fps,кафе; удар предметом, потом двое держат/бьют лежащего
+ucf-assault015,done,assistant-0.33fps,магазин у двери; борьба у входа дважды
+ucf-assault016,done,assistant-0.33fps,стойка регистрации; драка нескольких; второй эпизод — нападение на сидящего за стойкой
+ucf-assault019,done,assistant-0.33fps,паб ночью; нападение, летят стулья, удары кием; тёмно
+ucf-assault026,done,assistant-0.33fps,холл сверху; нападение у края кадра, короткое
+ucf-assault027,unclear,assistant-0.33fps,магазин; удар в основном за кадром справа, видно последствия (лежат)
+ucf-assault030,done,assistant-0.33fps,лифт; нападение на одного, удары
+ucf-assault033,done,assistant-0.33fps,лифт; мужчина нападает на девушку; картинка размыта
+ucf-assault007,done,assistant-0.33fps,банкомат; удары палкой по спящему охраннику; с 39 с другая камера (монтаж)
+ucf-assault037,no_fight,assistant-0.33fps,бар сверху ночью; толпа у стойки, драки не видно — трудный негатив
+ucf-assault006,done,ucf-authors,интервал авторов UCF-Crime (Temporal_Anomaly_Annotation), не вслепую
+ucf-assault010,done,ucf-authors,интервалы авторов UCF-Crime, не вслепую
+ucf-assault049,done,assistant-0.33fps,паб; удар, сбили с ног, пинали лежащего
+ucf-assault050,done,assistant-0.33fps,магазин; нападение у кассы, весь ролик (21 с)
+ucf-fighting005,unclear,assistant-0.33fps,холл отеля ночью; драка в тёмном проёме, не видно
+ucf-fighting006,done,assistant-0.33fps,приёмный покой; драка группы
+ucf-fighting003,done,ucf-authors,интервал авторов UCF-Crime, не вслепую
+ucf-fighting042,done,ucf-authors,интервал авторов UCF-Crime, не вслепую
+ucf-fighting047,done,ucf-authors,интервал авторов UCF-Crime, не вслепую
+ucf-fighting046,done,assistant-0.33fps,интернет-кафе; нападение группы с ножами/палками, толпа
+ucf-fighting049,done,assistant-0.33fps,вагон метро; драка, пинки
+ucf-fighting051,done,assistant-0.33fps,интернет-кафе; драка у столов; 144–220 с смотрел только обзором
+ucf-fighting050,done,assistant-0.17fps,магазин; 0–396 с толпа спорит стоя рядом (трудный негатив), потом несколько волн драки; шаг 6 с — границы ±6 с
+ucf-fighting011,done,assistant-0.25fps,камера содержания; драка задержанных, потом полиция скручивает; 120–228 и 244–275 — полиция/медики рядом без драки (трудный негатив)
+ucf-fighting014,done,assistant-0.25fps,танцпол бара; 0–64 с танцуют (трудный негатив), потом драка толпы
+ucf-fighting016,done,assistant-0.25fps,магазин; драка с грабителем у прилавка; на 68 с склейка той же камеры (+6 мин), задержание полицией
+ucf-fighting015,unclear,assistant-0.17fps,магазин; драка у левого нижнего края кадра, почти не видно; потом лежит человек
+ucf-fighting009,unclear,assistant-0.17fps,клуб, рыбий глаз, плотная толпа; толкотня и падение, кто дерётся — не видно
+ucf-fighting041,done,assistant-0.17fps,магазин 18 мин; 0–620 с людно, стоят близко, спорят (трудный негатив); короткая драка ~624–642, витрина упала, потом лежит человек (возможно, стрельба)
+ucf-fighting035,unclear,assistant-0.25fps,транспорт; картинка сильно размыта
+ucf-fighting019,done,assistant-0.33fps,таверна, бильярд; драка с киями; 0–14 с заставка
+ucf-fighting023,done,assistant-0.33fps,тамбур супермаркета; борьба с грабителем; заставки
+ucf-fighting038,done,assistant-0.33fps,кафе; драка, бросают стул
+ucf-fighting025,done,assistant-0.25fps,общий зал тюрьмы сверху; бунт толпы, отдельные удары видно плохо; уверенность средняя
+ucf-fighting026,done,assistant-0.25fps,столовая; нападение, летят стулья; второй эпизод неуверенно
+ucf-fighting028,done,assistant-0.25fps,магазин; драка нескольких у кассы
+ucf-fighting029,done,assistant-0.25fps,винный магазин; несколько волн драки; 96–146 с смотрел только обзором
+ucf-assault038,done,assistant-0.5fps,бар; удар и падение, ролик 4.6 с
+ucf-fighting002,done,assistant-0.33fps,бар ч/б; драка у стойки, видно слабо; с 57 с другая камера (только обучение)
+ucf-fighting013,done,assistant-0.33fps,вход в бар крупно ночью; драка весь ролик; монтаж (только обучение)
+ucf-fighting032,done,assistant-0.33fps,приёмная изолятора; борьба с задержанным; вставка другой камеры на 12 с (только обучение)
+ucf-assault041,unclear,assistant-0.33fps,магазин; спор у прилавка, удара не видно; монтаж

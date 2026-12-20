@@ -64,7 +64,7 @@ def apply_device(app: dict, device: str) -> None:
     if not device:
         return
     value: int | str = "cpu" if device.lower() == "cpu" else int(device)
-    for section in ("detector", "pose", "fire", "face"):
+    for section in ("detector", "pose", "fire", "face", "objects"):
         cfg = app.get(section)
         if isinstance(cfg, dict):
             cfg["device"] = value
@@ -83,6 +83,12 @@ def backend_rules(cams_cfg: dict, next_rules: bool) -> dict:
     if next_rules:
         rules.update(cams_cfg.get("backend_rules_next") or {})
     return rules
+
+
+def apply_rule_versions(app: dict) -> None:
+    """Версии правил backend_rules -> model_version событий (у камер cameras.yaml правила могут быть старее)."""
+    rules = app.setdefault("versions", {}).setdefault("rules", {})
+    rules.update((app.get("backend") or {}).get("rule_versions") or {})
 
 
 def event_logger(next_log: Path):
@@ -113,7 +119,10 @@ def main() -> None:
 
     app = load_yaml("app.yaml")
     apply_device(app, os.getenv("ML_DEVICE", ""))
+    apply_rule_versions(app)
     be = app.get("backend", {})
+    import torch
+    torch.set_num_threads(int(be.get("torch_threads", 4)))
     api_url = os.getenv("BACKEND_API_URL") or be.get("api_url", "http://localhost:8000/api/v1")
     media_url = os.getenv("MEDIA_RTSP_URL") or be.get("media_url", "rtsp://127.0.0.1:8554")
     mqtt = app.setdefault("mqtt", {})

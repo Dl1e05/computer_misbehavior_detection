@@ -13,13 +13,20 @@
 размера человека за кадр. Лёг сам (на диван, лавку) — «на полу» без «падает» — события нет.
 
 FALL_V5 (19.12; по умолчанию выключено — поведение v3 то же):
-  repair: true   не терять лежащего: оборвавшийся трек продолжает поиск с поворотами кадра (fall_track.py)
+  repair: true   не терять лежащего: оборвавшийся трек продолжает поиск с поворотами кадра (fall_track.py);
+                 search_delay: true — искать в фоне, находка на кадр позже (для перегруженного узла)
   down_s: 3      событие, если за down_s после падения человек НЕ ВСТАЛ (хотя бы 70% кадров «на полу»), даже если
                  шевелится; неподвижность still_s остаётся быстрым путём
   vanish_s: 4    упал и пропал из виду (за партой): не увидели вставшим за vanish_s — событие, уверенность × 0.7
   swap_guard: true  трек перескочил на другого человека -> кандидата сбрасываем и window_s не начинаем новый: в окне
                  модели смешаны двое. Перескок: рамка за кадр ушла дальше 0.6 роста без перекрытия (~8 м/с) или
                  ушла с места, которое в этот же кадр занимает другой трек
+FALL_V6, раздел 7 (20.12; НЕ приняты: ложные на сидящих. По умолчанию выключены — v5 не меняется):
+  need_low: 0.5  в этой доле кадров после падения поза должна быть низкой (_is_low): стоящему — никогда
+  hold_iou: 0.6  «встал» — это движение: пока рамка лежащего почти та же, что была при P(на полу) >= ground_thr, он лежит
+                 (через 2 с неподвижности в окне модели не остаётся самого падения, и она сомневается)
+  recall_s: 3    падение узнано, сомнение сбросило кандидата, но за recall_s человек всё-таки на полу — продолжаем
+  carry_s: 3     то же для нового трека на месте пропавшего упавшего: номер сменился, человек тот же
 
 Признаки окна (window_features) — одна функция и для обучения (training/fall/train_model.py), и для работы.
 Веса: файл torch с {"state_dicts": [...5 фолдов], "config": {...}}; модели фолдов усредняются.
@@ -56,34 +63,30 @@ def window_features(samples, now_s: float, window_s: float = WINDOW_S, steps: in
     разрешения, ни от места человека в кадре.
     """
     x = np.zeros((steps, FEAT), np.float32)
-    dt = window_s / steps
-    ts = np.asarray([s[0] for s in samples], np.float64)
-    picked = []
-    for k in range(steps):
-        g = now_s - window_s + (k + 1) * dt
-        if len(ts):
-            j = int(np.argmin(np.abs(ts - g)))
-            picked.append(samples[j] if abs(ts[j] - g) <= dt / 2 + 1e-6 else None)
-        else:
-            picked.append(None)
-    ref = next((p for p in picked if p is not None), None)
-    if ref is None:
+    if not len(samples):
         return x
-    rb = ref[1]
-    rcx, rcy, rh = (rb[0] + rb[2]) / 2, (rb[1] + rb[3]) / 2, max(rb[3] - rb[1], 1e-3)
-    for k, p in enumerate(picked):
-        if p is None:
-            continue
-        b, kp = p[1], p[2]
-        w, h = max(b[2] - b[0], 1e-3), max(b[3] - b[1], 1e-3)
-        x[k, 0] = 1.0
-        x[k, 2:7] = ((b[0] + b[2]) / 2 - rcx) / rh, ((b[1] + b[3]) / 2 - rcy) / rh, w / rh, h / rh, np.log(w / h)
-        if kp is not None:
-            x[k, 1] = 1.0
-            kp = np.asarray(kp, np.float32)
-            x[k, 7::3] = (kp[:, 0] - rcx) / rh
-            x[k, 8::3] = (kp[:, 1] - rcy) / rh
-            x[k, 9::3] = kp[:, 2]
+    samples = list(samples)
+    dt = window_s / steps
+    gap = np.abs(np.asarray([s[0] for s in samples], np.float64)[None] - (now_s - window_s + np.arange(1, steps + 1) * dt)[:, None])
+    near = gap.argmin(1)
+    seen = np.flatnonzero(gap[np.arange(steps), near] <= dt / 2 + 1e-6)      # шаги окна, где человек виден
+    if not len(seen):
+        return x
+    near = near[seen]
+    b = np.asarray([samples[j][1] for j in near], np.float64)
+    cx, cy = (b[:, 0] + b[:, 2]) / 2, (b[:, 1] + b[:, 3]) / 2
+    w, h = np.maximum(b[:, 2] - b[:, 0], 1e-3), np.maximum(b[:, 3] - b[:, 1], 1e-3)
+    rcx, rcy, rh = cx[0], cy[0], h[0]
+    x[seen, 0] = 1.0
+    x[seen, 2:7] = np.stack([(cx - rcx) / rh, (cy - rcy) / rh, w / rh, h / rh, np.log(w / h)], 1)
+    posed = [(k, samples[j][2]) for k, j in zip(seen, near) if samples[j][2] is not None]
+    if posed:
+        ks = [k for k, _ in posed]
+        kp = np.asarray([p for _, p in posed], np.float64)
+        kp[..., 0] = (kp[..., 0] - rcx) / rh
+        kp[..., 1] = (kp[..., 1] - rcy) / rh
+        x[ks, 1] = 1.0
+        x[ks, 7:] = kp.reshape(len(ks), -1)
     return x
 
 
@@ -119,6 +122,47 @@ def make_net(hidden: int = 64):
     return FallNet()
 
 
+class _Ensemble:
+    """GRU всех фолдов и обоих направлений одной пачкой: то же, что FallNet по очереди, но на CPU в 2–5 раз быстрее."""
+
+    def __init__(self, state_dicts, device: str = "cpu"):
+        import torch
+
+        def w(name):                                                       # (фолд, вход, выход)
+            return torch.stack([sd[name].float() for sd in state_dicts]).transpose(1, 2).contiguous().to(device)
+
+        def b(name):                                                       # (фолд, 1, выход)
+            return torch.stack([sd[name].float() for sd in state_dicts])[:, None].to(device)
+
+        def both(f, name):                                                 # вперёд и назад — одной пачкой
+            return torch.cat([f(name), f(name + "_reverse")])
+        self._torch, self.device = torch, device
+        self.inp = b("inp.0.bias"), w("inp.0.weight")
+        self.head = b("head.1.bias"), w("head.1.weight")
+        self.wx = both(b, "gru.bias_ih_l0"), both(w, "gru.weight_ih_l0")
+        self.wh = both(b, "gru.bias_hh_l0"), both(w, "gru.weight_hh_l0")
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:                       # (n, T, FEAT) -> (n, 3)
+        t = self._torch
+        with t.inference_mode():
+            xb = t.from_numpy(np.ascontiguousarray(x, np.float32)).to(self.device)
+            n, steps, feat = xb.shape
+            k = len(self.inp[1])
+            v = t.relu(t.baddbmm(self.inp[0], xb.reshape(1, n * steps, feat).expand(k, -1, -1), self.inp[1]))
+            hid = v.shape[2]
+            v = v.view(k, n, steps, hid)
+            v = t.cat([v, v.flip(2)]).view(2 * k, n * steps, hid)
+            h = t.zeros(2 * k, n, hid, device=xb.device)
+            acc = t.zeros_like(h)
+            for a in t.baddbmm(self.wx[0], v, self.wx[1]).view(2 * k, n, steps, 3 * hid).unbind(2):
+                c = t.baddbmm(self.wh[0], h, self.wh[1])
+                g = t.sigmoid(a[..., :2 * hid] + c[..., :2 * hid])         # reset, update
+                h = t.lerp(t.tanh(a[..., 2 * hid:] + g[..., :hid] * c[..., 2 * hid:]), h, g[..., hid:])
+                acc += h
+            y = t.baddbmm(self.head[0], t.cat([acc[:k], acc[k:]], 2) / steps, self.head[1])
+            return t.softmax(y, 2).mean(0).cpu().numpy()
+
+
 class FallScorer:
     """Ансамбль моделей фолдов: среднее softmax."""
 
@@ -128,23 +172,12 @@ class FallScorer:
         path = Path(weights)
         if not path.is_absolute():
             path = ROOT / path
-        ck = torch.load(path, map_location=device, weights_only=False)
+        ck = torch.load(path, map_location="cpu", weights_only=False)
         self.config = ck.get("config", {})
-        self.models = []
-        for sd in ck["state_dicts"]:
-            m = make_net(self.config.get("hidden", 64)).to(device).eval()
-            m.load_state_dict(sd)
-            self.models.append(m)
-        self.device, self._torch = device, torch
+        self.net = _Ensemble(ck["state_dicts"], device)
 
     def __call__(self, x: np.ndarray) -> np.ndarray:       # (n, T, FEAT) -> (n, 3)
-        if not len(x):
-            return np.zeros((0, len(CLASSES)), np.float32)
-        t = self._torch
-        with t.no_grad():
-            xb = t.from_numpy(np.ascontiguousarray(x, np.float32)).to(self.device)
-            p = sum(t.softmax(m(xb), 1) for m in self.models) / len(self.models)
-        return p.cpu().numpy()
+        return self.net(x) if len(x) else np.zeros((0, len(CLASSES)), np.float32)
 
 
 # ---------------- правило ----------------
@@ -160,14 +193,23 @@ class _State:
     p_fall: float = 0.0
     alerted: bool = False
     last_seen: float = 0.0
+    born: float | None = None
     fall_t: float = 0.0              # когда модель узнала падение
     n_after: int = 0                 # кадров с тех пор и сколько из них «на полу»
     n_down: int = 0
+    n_low: int = 0                   # сколько из них поза «низкая» (_is_low)
     last_down: bool = False
     prev_box: tuple | None = None
     prev_t: float = 0.0
     swap_t: float | None = None      # когда трек перескочил на другого человека
     track: object = None             # последний вид трека — участник события, если человек пропал
+    down_box: tuple | None = None    # рамка, когда модель последний раз уверенно (ground_s подряд) сказала «на полу»
+    ground_since: float | None = None
+    low: bool = True
+    stand_h: float = 0.0             # рост рамки до падения
+    heights: deque = field(default_factory=deque)       # (t_s, высота рамки) за последние 3 с
+    fell_t: float = -1e9             # последний раз P(падает) >= fall_thr, и с какой уверенностью
+    fell_p: float = 0.0
 
 
 @register("fall_model")
@@ -189,7 +231,13 @@ class FallModelRule(Rule):
         self.down_share = float(p.get("down_share", 0.7))
         self.vanish_s = float(p["vanish_s"]) if p.get("vanish_s") else None
         self.swap_guard = bool(p.get("swap_guard", False))
-        self.repair = TrackRepair(LyingFinder(**(p.get("finder") or {}))) if p.get("repair") else None
+        self.hold_iou = float(p.get("hold_iou") or 0.0)
+        self.ground_s = float(p.get("ground_s", 0.5))
+        self.need_low = float(p.get("need_low") or 0.0)
+        self.low_ratio, self.low_angle = float(p.get("low_ratio", 0.8)), float(p.get("low_angle", 45.0))
+        self.recall_s, self.carry_s = float(p.get("recall_s") or 0.0), float(p.get("carry_s") or 0.0)
+        self.repair = TrackRepair(LyingFinder(**(p.get("finder") or {})),
+                                  delay=bool(p.get("search_delay", False))) if p.get("repair") else None
         self.scorer = FallScorer(p["weights"], p.get("device", "cpu")) if p.get("weights") else None
         cfg = self.scorer.config if self.scorer else {}
         self.window_s = float(cfg.get("window_s", WINDOW_S))
@@ -234,24 +282,45 @@ class FallModelRule(Rule):
         out = []
         for t, p in zip(tracks, probs):
             st = self._state[t.track_id]
+            st.born = now if st.born is None else st.born
             kpts = poses.get(t.track_id)
             down = float(p[1] + p[2]) >= self.ground_thr
             if self.swap_guard and self._swapped(st, t, tracks, now):
                 st.swap_t, st.phase, st.alerted = now, UPRIGHT, False
+                st.down_box, st.fell_t = None, -1e9
             st.prev_box, st.prev_t = t.bbox, now
             mixed = st.swap_t is not None and now - st.swap_t < self.window_s
+            ground = float(p[2]) >= self.ground_thr
+            if p[1] >= self.fall_thr and not mixed:
+                st.fell_t, st.fell_p = now, float(p[1])
+            if self.need_low or self.hold_iou or self.recall_s or self.carry_s:
+                st.low = self._is_low(st, kpts, t.bbox, now)
+            on_floor = False                                    # уверенно на полу уже ground_s подряд
+            if ground and st.low:
+                st.ground_since = now if st.ground_since is None else st.ground_since
+                on_floor = now - st.ground_since >= self.ground_s
+                if on_floor:
+                    st.down_box = tuple(t.bbox)
+            else:
+                st.ground_since = None
+                if self.hold_iou and st.phase == ON_GROUND and st.down_box is not None:
+                    down = down or iou(st.down_box, t.bbox) >= self.hold_iou
             if st.phase == UPRIGHT:
-                if p[1] >= self.fall_thr and not mixed:
-                    st.phase, st.still_since, st.upright_since, st.p_fall = ON_GROUND, now, None, float(p[1])
-                    st.fall_t, st.n_after, st.n_down = now, 0, 0
+                fell = float(p[1]) if p[1] >= self.fall_thr else self._fell_before(st, t, tracks, now) if on_floor else 0.0
+                if fell and not mixed:
+                    st.phase, st.still_since, st.upright_since, st.p_fall = ON_GROUND, now, None, fell
+                    st.fall_t, st.n_after, st.n_down, st.n_low = now, 0, 0, 0
+                    if p[1] >= self.fall_thr:
+                        st.down_box = None                     # якорь — только из этого падения
             else:
                 st.p_fall = max(st.p_fall, float(p[1]))
                 st.n_after += 1
                 st.n_down += int(down)
+                st.n_low += int(st.low)
                 if not down:
                     st.upright_since = st.upright_since if st.upright_since is not None else now
                     if now - st.upright_since >= self.get_up_s:
-                        st.phase, st.alerted = UPRIGHT, False          # встал — события нет
+                        st.phase, st.alerted, st.down_box = UPRIGHT, False, None      # встал — события нет
                 else:
                     st.upright_since = None
                     m = self._motion(st, kpts, t.bbox)
@@ -260,7 +329,7 @@ class FallModelRule(Rule):
                     still = st.still_since is not None and now - st.still_since >= self.still_s
                     not_up = (self.down_s is not None and now - st.fall_t >= self.down_s
                               and st.n_down >= self.down_share * st.n_after)
-                    if not st.alerted and (still or not_up):
+                    if not st.alerted and (still or not_up) and st.n_low >= self.need_low * st.n_after:
                         st.alerted = True
                         out.append(self._event(ctx, t, min(float(t.conf), st.p_fall)))
             st.last_down, st.track = down, t
@@ -276,6 +345,42 @@ class FallModelRule(Rule):
             if now - st.last_seen > self.forget_s:
                 del self._state[tid]
         return out
+
+    def _is_low(self, st: _State, kpts, bbox, now: float) -> bool:
+        """Поза похожа на лежащего: рамка ниже, чем была до падения, или торс отклонён от вертикали. У стоящего — нет."""
+        h = bbox[3] - bbox[1]
+        st.heights.append((now, h))
+        while now - st.heights[0][0] > 3.0:
+            st.heights.popleft()
+        if st.phase == UPRIGHT or not st.stand_h:
+            st.stand_h = max(x for _, x in st.heights)
+        if h <= self.low_ratio * st.stand_h or bbox[2] - bbox[0] >= 1.2 * h:
+            return True
+        if kpts is None:
+            return False
+        k = np.asarray(kpts)
+        up, dn = k[5:7][k[5:7, 2] > self.kpt_conf, :2], k[11:13][k[11:13, 2] > self.kpt_conf, :2]
+        if not len(up) or not len(dn):
+            return False
+        dx, dy = dn.mean(0) - up.mean(0)
+        return float(np.degrees(np.arctan2(abs(dx), dy))) >= self.low_angle
+
+    def _fell_before(self, st: _State, t, tracks, now: float) -> float:
+        """Человек на полу, а падение узнано раньше: этим же треком или пропавшим, на чьём месте возник этот."""
+        if now - st.fell_t <= self.recall_s:
+            return st.fell_p
+        if not self.carry_s:
+            return 0.0
+        seen = {o.track_id for o in tracks}
+        for tid, o in self._state.items():
+            if tid in seen or o.prev_box is None or now - o.fell_t > self.carry_s or o.alerted or st.born < o.last_seen - 0.3:
+                continue
+            a, b = o.prev_box, t.bbox
+            size = max(a[2] - a[0], a[3] - a[1], b[2] - b[0], b[3] - b[1], 1e-6)
+            if float(np.hypot(a[0] + a[2] - b[0] - b[2], a[1] + a[3] - b[1] - b[3])) / 2 / size <= 0.9:
+                o.phase, o.fell_t = UPRIGHT, -1e9              # история перешла к новому треку
+                return o.fell_p
+        return 0.0
 
     def _event(self, ctx: RuleContext, t, conf: float) -> Detection:
         return Detection(incident_type=self.incident_type, event_type="detection", camera_id=self.camera_id,

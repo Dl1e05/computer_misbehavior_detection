@@ -49,3 +49,11 @@ def test_object_detector_without_weights_is_off_not_crash(tmp_path):
     d = ObjectDetector(str(tmp_path / "нет.pt"))
     assert not d.available and "нет весов" in d.reason
     assert [o.shape for o in d([np.zeros((10, 10, 3), np.uint8)])] == [(0, 6)]
+
+
+def test_whole_frame_box_and_weak_class_are_dropped():
+    from vision.inference.objects import keep_plausible
+    b = np.array([[0, 0, 900, 900, 0.9, 1], [10, 10, 60, 60, 0.16, 0], [10, 10, 60, 60, 0.16, 1]], np.float32)
+    out = keep_plausible(b, (1000, 1000), {0: 0.15, 1: 0.25}, 0.3)
+    assert out[:, 5].tolist() == [0]                                 # кадр целиком и ноутбук 0.16 — долой
+    assert len(keep_plausible(np.zeros((0, 6), np.float32), (10, 10), {}, 0.3)) == 0

@@ -4,6 +4,7 @@
 
 Сумка найдена: рамка класса «сумка» (рюкзак / сумка / чемодан) с IoU >= 0.3. Вещь засчитана, если найдена хотя бы на
 половине своих кадров. «Рамок на кадр» — сколько всего рамок сумок даёт модель (растёт вместе с ложными).
+visible_* — то же без вещей, закрытых человеком или скамейкой (visible.py, ответы в data/annotations).
 tiles — 2×2 куска с перекрытием 20% при imgsz 960 плюс весь кадр. Test — только с --split test, один раз в конце.
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).parent))
 from gpu import gpu  # noqa: E402
+from visible import answers, hidden  # noqa: E402
 
 OUT = ROOT / "data/processed/objects"
 BAG = {"backpack", "handbag", "suitcase", "bag"}
@@ -49,6 +51,13 @@ def tiles(w: int, h: int, frac: float = 0.6) -> list[tuple[int, int, int, int]]:
 
 
 def predict(model, im: np.ndarray, mode: str, classes: list[int], conf: float = 0.05) -> np.ndarray:
+    """mode: 960 / tiles / 1280f (плюс зеркальная копия) / 960+1280 (сумма режимов)"""
+    if "+" in mode:
+        return nms(np.concatenate([predict(model, im, m, classes, conf) for m in mode.split("+")]))
+    if mode.endswith("f"):
+        b = predict(model, im[:, ::-1].copy(), mode[:-1], classes, conf)
+        b[:, [0, 2]] = im.shape[1] - b[:, [2, 0]]
+        return nms(np.concatenate([predict(model, im, mode[:-1], classes, conf), b]))
     size = 960 if mode == "tiles" else int(mode)
     parts = tiles(im.shape[1], im.shape[0]) if mode == "tiles" else [(0, 0, im.shape[1], im.shape[0])]
     res = model.predict([im[y1:y2, x1:x2] for x1, y1, x2, y2 in parts], imgsz=size, conf=conf, classes=classes,
@@ -71,6 +80,7 @@ def main() -> None:
     ap.add_argument("--tag", default="base")
     args = ap.parse_args()
     rows = [r for r in csv.DictReader((OUT / "meva_frames.csv").open(encoding="utf-8")) if r["split"] == args.split]
+    closed = hidden(args.split) if answers(args.split).exists() else set()
     by = defaultdict(list)
     for r in rows:
         by[r["image"]].append(r)
@@ -92,11 +102,16 @@ def main() -> None:
                     ov = iou(g, p[:, :4]) >= 0.3
                     for j, x in enumerate(gts):
                         size = max(g[j, 2] - g[j, 0], g[j, 3] - g[j, 1])
-                        hit[image.rsplit("_", 1)[0], x["obj"]].append((p[ov[j], 4].max() if ov[j].any() else 0.0, size, x["camera"]))
+                        hit[image.rsplit("_", 1)[0], x["obj"]].append((p[ov[j], 4].max() if ov[j].any() else 0.0, size, (image, x["obj"]) in closed))
                 allh = [c for v in hit.values() for c, *_ in v]
                 line = {"weights": w, "mode": mode, "boxes": len(allh), "items": len(hit), "ms": round(float(np.median(ms)), 1),
                         "per_frame": round(float(np.mean(per_frame)), 2)}
-                for c in (0.10, 0.25):
+                seen = {k: [x for x in v if not x[2]] for k, v in hit.items() if not all(x[2] for x in v)}
+                if closed:
+                    line["visible_items"] = len(seen)
+                for c in (0.10, 0.15, 0.20, 0.25):
+                    if closed:
+                        line[f"visible_recall@{c}"] = round(float(np.mean([np.mean([x[0] >= c for x in v]) >= 0.5 for v in seen.values()])), 3)
                     line[f"recall_boxes@{c}"] = round(float(np.mean(np.array(allh) >= c)), 3)
                     line[f"recall_items@{c}"] = round(float(np.mean([np.mean([x[0] >= c for x in v]) >= 0.5 for v in hit.values()])), 3)
                 for lo, hi in ((0, 40), (40, 80), (80, 9999)):

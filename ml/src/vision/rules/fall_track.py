@@ -8,17 +8,23 @@ TrackRepair продолжает оборвавшийся трек:
   нашли -> трек продолжается с тем же id (рамка + скелет); не нашли give_up_s подряд -> перестаём искать;
   на том же месте появился НОВЫЙ id -> это тот же человек: новый id наследует историю старого.
 
-Модель работает только на кропах пропавших треков, поэтому на спокойной сцене не стоит ничего.
+Модель работает только на кропах пропавших треков, поэтому на спокойной сцене не стоит ничего; всех пропавших кадра
+ищет одним прогоном. delay: true — поиск в фоновом потоке, общей пачкой для всех камер, находка применяется на
+следующем кадре: разгружает узел в толпе, но на dev теряет около 1% найденных (FALL_V5.md).
 Логика отделена от модели: в тестах вместо LyingFinder — любая функция (image, box) -> список находок.
 """
 from __future__ import annotations
 
+import queue
+import threading
+from concurrent.futures import Future
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from vision.analytics.tracker import Track
+from vision.inference.fast import traced
 from vision.inference.pose import iou
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -42,38 +48,140 @@ def unrotate(points: np.ndarray, k: int, w: int, h: int) -> np.ndarray:
 
 
 class LyingFinder:
-    """Человек в кропе: pose-модель в трёх поворотах -> [(рамка, уверенность, скелет (17, 3))] в пикселях кадра."""
+    """Человек в кропе: pose-модель в трёх поворотах -> [(рамка, уверенность, скелет (17, 3))] в пикселях кадра.
 
-    _models: dict = {}                                   # одна модель на процесс, а не на камеру
+    many() ищет всех пропавших кадра ОДНИМ прогоном: 9 кропов стоят почти столько же, сколько один
+    (время уходит на запуск слоёв). Кроп сначала уменьшаем до imgsz, потом поворачиваем — так дешевле.
+    """
+
+    _models: dict = {}                                   # одна модель и один поток поиска на процесс, а не на камеру
+    _workers: dict = {}
 
     def __init__(self, weights: str = "weights/yolo26s-pose.pt", device: int | str = 0, imgsz: int = 384,
                  conf: float = 0.25, scale: float = 2.2, rotations=(0, 1, 3)):
+        import torch
+
+        if device != "cpu" and not torch.cuda.is_available():   # узел без видеокарты (профиль ml-cpu)
+            device = "cpu"
         path = Path(weights) if Path(weights).is_absolute() else ROOT / weights
-        key = (str(path), str(device))
+        key = (str(path), str(device), imgsz)
         if key not in self._models:
             from ultralytics import YOLO
-            self._models[key] = YOLO(str(path))
+            y = YOLO(str(path))
+            y.predict(np.zeros((imgsz, imgsz, 3), np.uint8), imgsz=imgsz, device=device,
+                      quantize=16 if device != "cpu" else None, verbose=False)
+            b = y.predictor.model                                 # слитые слои, FP16 на видеокарте
+            self._models[key] = traced(b, (3, 3, imgsz, imgsz)), b.device, torch.float16 if b.fp16 else torch.float32
         self.model, self.scale, self.rotations = self._models[key], scale, tuple(rotations)
-        self.kw = dict(imgsz=imgsz, conf=conf, device=device, quantize=16 if device != "cpu" else None, verbose=False)
+        self.imgsz, self.conf, self._torch, self._key = imgsz, conf, torch, (*key, conf)
 
     def __call__(self, image: np.ndarray, box) -> list[tuple[tuple, float, np.ndarray]]:
+        return self.many(image, [box])[0]
+
+    def many(self, image: np.ndarray, boxes) -> list[list[tuple[tuple, float, np.ndarray]]]:
+        ims, info = self._crops(image, boxes)
+        return self._found(len(boxes), info, self._detect(ims) if len(info) else [])
+
+    def submit(self, image: np.ndarray, boxes):
+        """many() в отдельном потоке -> функция, которая дождётся ответа. Поиски разных камер идут общей пачкой."""
+        ims, info = self._crops(image, boxes)                  # кадр дальше не нужен: его могут перерисовать
+        if not info:
+            return lambda: [[] for _ in boxes]
+        if self._key not in self._workers:
+            self._workers[self._key] = _Worker(self._detect)
+        job = self._workers[self._key].submit(ims)
+        return lambda: self._found(len(boxes), info, job.result())
+
+    def _crops(self, image, boxes) -> tuple[np.ndarray | None, list]:
         h, w = image.shape[:2]
-        x1, y1, x2, y2 = crop_square(box, w, h, self.scale)
-        crop = image[y1:y2, x1:x2]
-        if min(crop.shape[:2]) < 16:
-            return []
-        ch, cw = crop.shape[:2]
-        out = []
-        ims = [np.ascontiguousarray(np.rot90(crop, k)) for k in self.rotations]
-        for k, r in zip(self.rotations, self.model.predict(ims, **self.kw)):
-            if r.boxes is None or r.keypoints is None:
+        ims, info = [], []
+        for i, box in enumerate(boxes):
+            x1, y1, x2, y2 = crop_square(box, w, h, self.scale)
+            if min(x2 - x1, y2 - y1) < 16:
                 continue
-            for b, c, kp in zip(r.boxes.xyxy.cpu().numpy(), r.boxes.conf.cpu().numpy(), r.keypoints.data.cpu().numpy()):
-                pts = unrotate(b.reshape(2, 2), k, cw, ch) + (x1, y1)
-                kp = np.concatenate([unrotate(kp[:, :2], k, cw, ch) + (x1, y1), kp[:, 2:3]], 1).astype(np.float32)
-                out.append(((float(pts[:, 0].min()), float(pts[:, 1].min()), float(pts[:, 0].max()),
-                             float(pts[:, 1].max())), float(c), kp))
+            im, r, px, py = _letterbox(image[y1:y2, x1:x2], self.imgsz)
+            ims.append(im)
+            info += [(i, k, r, px, py, x1, y1, x2, y2) for k in self.rotations]
+        return (np.stack(ims) if ims else None), info
+
+    def _found(self, n: int, info, dets) -> list[list]:
+        """Находки из кропов 384 × 384 -> в пиксели кадра, по людям, которых искали."""
+        out = [[] for _ in range(n)]
+        for (i, k, r, px, py, x1, y1, x2, y2), det in zip(info, dets):
+            for d in det:
+                kp = d[6:].reshape(-1, 3)
+                pts = unrotate(np.concatenate([d[:4].reshape(2, 2), kp[:, :2]]), k, self.imgsz, self.imgsz)
+                pts = (pts - (px, py)) / r + (x1, y1)
+                pts = np.stack([pts[:, 0].clip(x1, x2), pts[:, 1].clip(y1, y2)], 1)
+                out[i].append(((float(pts[:2, 0].min()), float(pts[:2, 1].min()), float(pts[:2, 0].max()),
+                                float(pts[:2, 1].max())), float(d[4]),
+                               np.concatenate([pts[2:], kp[:, 2:3]], 1).astype(np.float32)))
         return out
+
+    def _detect(self, ims: np.ndarray) -> list[np.ndarray]:
+        """(n, imgsz, imgsz, 3) BGR -> по массиву (людей, 6 + 17*3) на каждый поворот каждого кропа, в его пикселях."""
+        from torchvision.ops import batched_nms
+
+        t = self._torch
+        with t.inference_mode():
+            net, device, dtype = self.model
+            x = t.from_numpy(ims).to(device).permute(0, 3, 1, 2).flip(1)
+            x = t.stack([t.rot90(x, k, (2, 3)) for k in self.rotations], 1).flatten(0, 1)   # поворачивает видеокарта
+            pred = net(x.to(dtype).div_(255))                                  # (n, 4 + 1 + 51, якорей)
+            i, j = t.nonzero(pred[:, 4] > self.conf, as_tuple=True)
+            got = t.cat([i[:, None].float(), pred[i, :, j].float()], 1).cpu()   # одна пересылка с видеокарты на всех
+            xy, half = got[:, 1:3], got[:, 3:5] / 2
+            box = t.cat([xy - half, xy + half], 1)
+            keep = batched_nms(box, got[:, 5], got[:, 0], 0.5)
+            rows = t.cat([box, got[:, 5:6], t.zeros(len(got), 1), got[:, 6:]], 1)[keep].numpy()
+            img = got[keep, 0].numpy()
+        return [rows[img == k] for k in range(len(ims) * len(self.rotations))]
+
+
+class _Worker:
+    """Поток поиска: забирает всё, что накопилось от разных камер, и считает одной пачкой."""
+
+    def __init__(self, detect, max_crops: int = 12):
+        self.detect, self.max_crops, self.q = detect, max_crops, queue.Queue()
+        threading.Thread(target=self._loop, name="lying-finder", daemon=True).start()
+
+    def submit(self, ims: np.ndarray) -> Future:
+        f = Future()
+        self.q.put((ims, f))
+        return f
+
+    def _loop(self) -> None:
+        while True:
+            jobs = [self.q.get()]
+            while sum(len(j[0]) for j in jobs) < self.max_crops:
+                try:
+                    jobs.append(self.q.get_nowait())
+                except queue.Empty:
+                    break
+            try:
+                got = self.detect(np.concatenate([j[0] for j in jobs]))
+                at = 0
+                per = len(got) // sum(len(j[0]) for j in jobs)     # поворотов на кроп
+                for ims, f in jobs:
+                    f.set_result(got[at:at + per * len(ims)])
+                    at += per * len(ims)
+            except Exception as err:                           # ошибку увидит правило, поток живёт дальше
+                for _, f in jobs:
+                    if not f.done():
+                        f.set_exception(err)
+
+
+def _letterbox(im: np.ndarray, size: int) -> tuple[np.ndarray, float, int, int]:
+    """Кроп -> квадрат size с серыми полями: (картинка, масштаб, поле слева, поле сверху)."""
+    import cv2
+
+    h, w = im.shape[:2]
+    r = size / max(h, w)
+    nw, nh = max(1, round(w * r)), max(1, round(h * r))
+    out = np.full((size, size, 3), 114, np.uint8)
+    px, py = (size - nw) // 2, (size - nh) // 2
+    out[py:py + nh, px:px + nw] = cv2.resize(im, (nw, nh), interpolation=cv2.INTER_LINEAR)
+    return out, r, px, py
 
 
 @dataclass
@@ -88,15 +196,17 @@ class _Mem:
 
 class TrackRepair:
     def __init__(self, finder=None, find_dt: float = 0.25, min_age_s: float = 0.5, give_up_s: float = 2.0,
-                 max_lost_s: float = 12.0, near: float = 0.9, max_per_frame: int = 3):
+                 max_lost_s: float = 12.0, near: float = 0.9, max_per_frame: int = 3, delay: bool = False):
         self.finder = finder
         self.find_dt, self.min_age_s, self.give_up_s = find_dt, min_age_s, give_up_s
         self.max_lost_s, self.near, self.max_per_frame = max_lost_s, near, max_per_frame
-        self.calls = 0                                   # сколько раз запускали поиск — для замера нагрузки
+        self.delay = delay                               # искать в фоне, находку применить на следующем кадре
+        self.calls = self.batches = 0                    # сколько людей искали и за сколько прогонов модели — нагрузка
         self.reset()
 
     def reset(self) -> None:
         self.mem: dict[int, _Mem] = {}
+        self.pending = None                              # (кого искали, ждать ответ) — только с delay
         self.alias: dict[int, int] = {}                  # новый id трекера -> id, чью историю он продолжает
 
     def update(self, now: float, tracks, poses: dict, image) -> list[tuple[Track, np.ndarray | None, bool]]:
@@ -118,16 +228,27 @@ class TrackRepair:
             out.append((Track(tid, t.bbox, t.conf, t.cls), poses.get(t.track_id), False))
         if self.finder is not None and image is not None:
             lost = sorted((i for i in self.mem if i not in live), key=lambda i: -self.mem[i].last)
-            used = 0
+            due = []
             for tid in lost:
                 m = self.mem[tid]
                 m.lost_at = now if m.lost_at is None else m.lost_at
-                if (m.last - m.born < self.min_age_s or now - m.last > self.give_up_s or used >= self.max_per_frame
+                if (m.last - m.born < self.min_age_s or now - m.last > self.give_up_s or len(due) >= self.max_per_frame
                         or now - m.lost_at > self.max_lost_s or now - m.tried < self.find_dt - 1e-6):
                     continue
-                used, m.tried = used + 1, now
-                self.calls += 1
-                got = self._pick(m, self.finder(image, m.box), boxes)
+                m.tried = now
+                due.append(tid)
+            self.calls += len(due)
+            self.batches += bool(due)
+            if self.delay:
+                ready, self.pending = self.pending, (due, self._submit(due, image)) if due else None
+                due, results = (ready[0], ready[1]()) if ready else ([], [])
+            else:
+                results = self._search(due, image)
+            for tid, found in zip(due, results):                      # ищем всех разом, выбираем по очереди
+                m = self.mem.get(tid)
+                if m is None or tid in live:                          # пока искали, трекер нашёл сам
+                    continue
+                got = self._pick(m, found, boxes)
                 if got is not None:
                     box, conf, kp = got
                     self._seen(tid, box, now, found=True)
@@ -137,6 +258,20 @@ class TrackRepair:
             del self.mem[tid]
             self.alias = {a: b for a, b in self.alias.items() if b != tid}
         return out
+
+    def _search(self, due: list[int], image) -> list[list]:
+        boxes = [self.mem[i].box for i in due]
+        if not boxes:
+            return []
+        many = getattr(self.finder, "many", None)
+        return many(image, boxes) if many else [self.finder(image, b) for b in boxes]
+
+    def _submit(self, due: list[int], image):
+        submit = getattr(self.finder, "submit", None)
+        if submit:
+            return submit(image, [self.mem[i].box for i in due])
+        got = self._search(due, image)
+        return lambda: got
 
     def _seen(self, tid: int, box, now: float, found: bool) -> None:
         size = max(box[2] - box[0], box[3] - box[1])

@@ -6,6 +6,7 @@ detector:                  # стадия Inference: ОДНА модель на 
   conf: 0.1                # низкий: слабые рамки нужны ByteTrack для второго этапа сопоставления
   device: 0                # 0 — первая GPU, "cpu" — без видеокарты
   half: true               # FP16 на GPU
+  fast: true               # те же рамки без обвязки ultralytics, быстрее (inference/fast.py); только на GPU. Откат: false
 
 pose:                      # только для камер, где правилу нужны poses (fall, fight)
   mode: separate           # план А: отдельная pose-модель поверх треков детектора; план Б (pose вместо детектора) — позже
@@ -14,6 +15,7 @@ pose:                      # только для камер, где правил
   conf: 0.25
   device: 0
   half: true
+  fast: true               # те же скелеты без обвязки ultralytics, быстрее (inference/fast.py); только на GPU. Откат: false
   match_iou: 0.5           # скелет привязывается к треку, если IoU рамок не меньше
 
 fire:                      # только для камер с правилом fire; веса — после обучения на D-Fire (Фаза 3.1)
@@ -60,7 +62,11 @@ backend:                   # узел в составе системы: scripts/
   poll_s: 30                              # опрос GET /ml/cameras-zones, как договорено с BE
   media_url: rtsp://127.0.0.1:8554        # поток камеры = <media_url>/<camera_id>; env MEDIA_RTSP_URL (в контейнере — rtsp://mediamtx:8554)
   process_fps: 8
+  torch_threads: 4                        # потоков CPU у torch: больше — потоки камер мешают друг другу (FALL_V5.md, «Скорость»)
   next_rules: false                       # считать и типы, которых BE ещё не принимает (backend_rules_next): только в журнал
+  rule_versions:                          # версии правил из backend_rules, если они новее, чем у камер cameras.yaml
+    fight: fight-m2m3-1.1.0               # K (FIGHT_V9.md)
+    fall: fall-gru-v5a-exp                # v5_a, приёмку не прошла (FALL_V5.md)
   next_log: data/next_events.jsonl        # куда их писать; env ML_NEXT_RULES=1 — включить без правки файла
 
 mqtt:                      # контракт ML -> BE; брокер в разработке — локальный Mosquitto 2
@@ -82,6 +88,7 @@ versions:                  # model_version события = ml + модели, �
   detector: yolo26n-det-1.0.0
   pose: yolo26n-pose-1.0.0
   tracker: bytetrack-1.0
+  objects: yolo26x-coco-1280   # предметы (OBJECTS_V1.md)
   fire: fire-yolo26n-1.0.0 # M1: v2 (D-Fire + фон CCTV RWF), test 29.11 — weights/fire/1.0.0/MODEL_CARD.md
   rules:
     zone_intrusion: zone-0.1.0
@@ -94,14 +101,21 @@ versions:                  # model_version события = ml + модели, �
     crowding: crowd-0.1.0
     running: run-0.1.0
     lying_motionless: lying-0.1.0
-    camera_tampering: tamper-0.1.0
+    camera_tampering: tamper-0.2.0
     abandoned_object: objects-0.1.0
-    object_taken: objects-0.1.0
+    object_taken: objects-0.2.0
     scene_change: scene-0.1.0
 
-objects:                   # шаг 11, пакет B: предметы ищет тот же детектор (классы COCO), только на камерах с abandoned_object / object_taken
-  classes: {24: backpack, 26: handbag, 28: suitcase, 63: laptop}
+objects:                   # предметы ищет отдельный детектор, только на камерах с правилами предметов (OBJECTS_V1.md)
+  weights: weights/yolo26x.pt   # готовая модель COCO; строку убрать — классы COCO снова ищет общий детектор
+  imgsz: 1280
+  run_hz: 2                # 38 мс на кадр на 4060 Laptop
+  conf: 0.1
+  min_conf: {bag: 0.15, phone: 0.15, monitor: 0.2, laptop: 0.25, keyboard: 0.35}
+  max_area: 0.3            # рамка больше трети кадра — ошибка
+  device: 0
+  half: true
   tracker:                 # свой ByteTrack для предметов на каждую камеру (поверх раздела tracker)
     track_thresh: 0.3      # предметы детектор видит увереннее редко — порог старта трека ниже, чем у людей
-    min_hits: 3
+    min_hits: 2            # кадров с предметами 2 в секунду
     lost_s: 5.0            # предмет часто заслоняют проходящие люди — помним дольше

@@ -1,0 +1,14 @@
+[
+ {
+  "name": "taken_old",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop"
+   ],
+   "min_conf": 0.25
+  }
+ }
+]

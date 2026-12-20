@@ -111,3 +111,58 @@ def test_schedule_and_other_camera():
 def test_frames_without_object_search_are_skipped():
     r = Room().step(15).step(20, at=None, persons=[(7, 500)], searched=False)
     assert r.events == []
+
+
+def other(x, y, since_box=(100, 70), tid=5, cls=1):
+    return Track(tid, (x, y, x + since_box[0], y + since_box[1]), 0.6, cls)
+
+
+def feed(r: Room, seconds, objs, persons=(), draw=True):
+    """Кадры с произвольным набором предметов; draw — нарисован ли ноутбук на своём месте."""
+    for _ in range(round(seconds * FPS)):
+        img = ROOM.copy()
+        if draw:
+            img[AT[1]:AT[1] + 70, AT[0]:AT[0] + 100] = LAPTOP
+        tracks = [Track(pid, (px - 60, 200, px + 60, 700), 0.9, 0) for pid, px in persons]
+        for t in tracks:
+            x1, y1, x2, y2 = t.bbox
+            img[y1:y2, x1:x2] = (40, 40, 200)
+        r.events += r.rule.update(RuleContext("cam", T0 + timedelta(seconds=r.i / FPS), W, H, tracks, image=img,
+                                              objects=objs, object_names=NAMES))
+        r.i += 1
+    return r
+
+
+def test_same_kind_of_thing_next_to_it_does_not_hide_the_theft():
+    home, neighbour = other(*AT, tid=1), other(250, 600, tid=2)              # второй ноутбук стоял тут всегда
+    r = feed(Room(), 15, [home, neighbour])
+    feed(r, 2, [neighbour], persons=[(7, 500)], draw=False)
+    feed(r, 10, [neighbour], draw=False)
+    assert len(r.events) == 1
+
+
+def test_bigger_thing_put_nearby_is_not_our_thing_moved():
+    r = feed(Room(), 15, [other(*AT, tid=1)])
+    feed(r, 2, [], persons=[(7, 500)], draw=False)
+    feed(r, 10, [other(220, 380, (260, 200), tid=3)], draw=False)            # втрое больше — другая вещь
+    assert len(r.events) == 1
+
+
+def test_thing_hidden_for_long_while_learning_is_not_forgotten():
+    r = feed(Room(forget_s=3), 6, [other(*AT, tid=1)])                       # ещё не выучили (learn_s 10)
+    feed(r, 8, [], persons=[(7, 500)])                                        # 8 с заслоняют
+    feed(r, 3, [other(*AT, tid=1)])
+    feed(r, 1, [], persons=[(7, 500)], draw=False)
+    feed(r, 8, [], draw=False)
+    assert len(r.events) == 1
+
+
+def test_owner_rules_skip_frames_without_object_search():
+    for name in ("object_taken", "abandoned_object"):
+        rule = RULES[name]("cam", {"classes": ["laptop"], "known_s": 5, "confirm_s": 1})
+        for i in range(30 * FPS):
+            searched = i < 8 * FPS or i % 2 == 0
+            ctx = RuleContext("cam", T0 + timedelta(seconds=i / FPS), W, H, [], image=ROOM,
+                              objects=[other(*AT, tid=1)] if searched else None, object_names=NAMES)
+            assert rule.update(ctx) == []
+        assert 1 in rule.watcher.objs                                         # вещь не «пропадала»

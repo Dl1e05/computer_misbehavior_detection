@@ -215,3 +215,63 @@ def test_suspect2_does_not_change_confirmation_time():
     b, _ = staged(fighting(8), [0.3, 0.3, 0.95], suspect2_thr=0.5)
     conf = lambda ev: [e.occurred_at for e in ev if e.event_type == "confirmation"]  # noqa: E731
     assert conf(a) == conf(b) and len(conf(a)) == 1
+
+
+# --- merge_s (V9, 20.12): повторные эпизоды одной драки — без новых тревог ---
+
+def test_merge_off_keeps_old_behaviour():
+    ev, _ = scene(fighting(4) + calm(6) + fighting(4), merge_s=0)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
+
+
+def test_merge_same_people_after_short_pause_one_alarm():
+    ev, r = scene(fighting(4) + calm(6) + fighting(4), merge_s=30)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"]
+    first, _ = scene(fighting(4), merge_s=30)
+    assert [e.occurred_at for e in ev] == [e.occurred_at for e in first]     # первое подтверждение и его время те же
+
+
+def test_merge_new_track_ids_same_place_one_alarm():
+    # камера сдвинулась / трекер сменил ID: те же люди на том же месте с новыми номерами
+    ev, _ = scene(fighting(4) + calm(6) + fighting(4, a=(520, 5), b=(620, 6)), merge_s=30)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"]
+
+
+def test_merge_different_place_is_new_fight():
+    ev, _ = scene(fighting(4) + calm(6) + fighting(4, a=(1400, 3), b=(1500, 4)), merge_s=30)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
+    assert ev[0].episode_id != ev[2].episode_id
+
+
+def test_merge_two_fights_at_once_in_different_places():
+    frames = [{**f1, **f2} for f1, f2 in zip(fighting(5), fighting(5, a=(1400, 3), b=(1500, 4)))]
+    ev, _ = scene(frames, merge_s=30)
+    assert sorted(e.event_type for e in ev) == ["confirmation"] * 2 + ["suspicion"] * 2
+    assert len({e.episode_id for e in ev}) == 2
+
+
+def test_merge_pause_longer_than_merge_s_is_new_alarm():
+    ev, _ = scene(fighting(4) + calm(12) + fighting(4), merge_s=5)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
+    assert ev[0].episode_id != ev[2].episode_id
+
+
+def test_merge_needs_confirmation_first():
+    # короткая толкотня без подтверждения, потом драка тех же людей: подтверждение должно прийти
+    ev, _ = scene(fighting(1.5) + calm(6) + fighting(4), merge_s=30)
+    assert [e.event_type for e in ev] == ["suspicion", "suspicion", "confirmation"]
+
+
+def test_merge_with_stage2_no_new_events_and_no_stage2_calls():
+    ev, r = staged(fighting(4) + calm(6) + fighting(4), [0.95], suspect2_thr=0.6, merge_s=30)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"]
+    calls = r.confirm_scorer.calls
+    assert calls == 1                                            # склеенный эпизод уже подтверждён — ступень 2 молчит
+
+
+def test_merge_repeats_do_not_extend_window():
+    # драка, пауза, повтор (склеен), пауза, ещё повтор: окно считается от подтверждённого эпизода, а не от повторов
+    frames = fighting(4) + calm(6) + fighting(4) + calm(6) + fighting(4)
+    ev, _ = scene(frames, merge_s=12)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
+    assert ev[0].episode_id != ev[2].episode_id

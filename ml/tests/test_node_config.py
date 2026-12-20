@@ -53,6 +53,17 @@ def test_ml_device_gpu_index():
     assert app["detector"] == {"device": 1, "half": True}
 
 
+def test_backend_rules_versions_in_events():
+    from vision.events.builder import ModelVersions
+    app = yaml.safe_load((ROOT / "configs" / "app.yaml").read_text(encoding="utf-8"))
+    rules = yaml.safe_load((ROOT / "configs" / "cameras.yaml").read_text(encoding="utf-8"))["backend_rules"]
+    _run_node().apply_rule_versions(app)
+    v = ModelVersions(app["versions"])
+    assert "fall_model" in rules and "fall" not in rules           # два правила падения сразу дали бы двойные события
+    assert v.for_incident("fight", {"persons", "poses"}).endswith("/fight-m2m3-1.1.0")
+    assert v.for_incident("fall", {"persons", "poses"}).endswith("/fall-gru-v5a-exp")
+
+
 def test_next_rules_are_only_types_be_does_not_take_yet():
     cams = yaml.safe_load((ROOT / "configs" / "cameras.yaml").read_text(encoding="utf-8"))
     nxt = cams["backend_rules_next"]
@@ -118,3 +129,22 @@ def test_new_zones_reach_rules_without_rebuilding():
     assert [list(r.zones) for r in rules] == [[A], [A], []]                # чужая камера и явный список — не трогаем
     Pipeline.set_zones(pipe, {})
     assert not rules[0].zones
+
+
+# ---------- детектор предметов (OBJECTS_V1.md) ----------
+
+def test_ml_device_cpu_covers_object_detector():
+    app = yaml.safe_load((ROOT / "configs" / "app.yaml").read_text(encoding="utf-8"))
+    _run_node().apply_device(app, "cpu")
+    assert app["objects"]["device"] == "cpu" and app["objects"]["half"] is False
+
+
+def test_object_rules_use_classes_the_detector_gives():
+    """Класс, которого детектор не отдаёт (backpack вместо bag), молча выключил бы правило для этих вещей."""
+    from vision.inference.objects import ObjectDetector
+    cfg = yaml.safe_load((ROOT / "configs" / "cameras.yaml").read_text(encoding="utf-8"))
+    known = set(ObjectDetector.names.values())
+    blocks = [c.get("rules") or {} for c in cfg["cameras"]] + [cfg["backend_rules"], cfg["backend_rules_next"]]
+    used = [r[n] for r in blocks for n in ("abandoned_object", "object_taken", "property_taken") if n in r]
+    assert used and all(p.get("classes") and set(p["classes"]) <= known for p in used)
+    assert not {"abandoned_object", "object_taken", "property_taken", "camera_tampering"} & set(cfg["backend_rules"])

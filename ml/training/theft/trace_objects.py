@@ -27,6 +27,8 @@ FPS = 8
 def clips(name: str) -> list[Path]:
     if name == "meva_dev":
         return sorted((ROOT / "data/raw/meva/dev").glob("*.mp4"))
+    if name == "meva_test":                                  # те же камеры, что у test детектора
+        return sorted(p for p in (ROOT / "data/raw/meva/test").glob("*.mp4") if p.stem.endswith(("G421", "G423")))
     if name in ("theft_dev", "theft_test"):                  # по камере: G331 — dev, G421 — test детектора
         return sorted((ROOT / "data/raw/meva/theft").glob("*G331*" if name == "theft_dev" else "*G421*"))
     if name in ("yt_dev", "yt_test"):

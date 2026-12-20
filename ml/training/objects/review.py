@@ -26,14 +26,15 @@ from fetch_coco import NAMES  # noqa: E402
 
 PRED, POOL, ANS = OUT / "pred", OUT / "pool.json", ROOT / "data/annotations/objects_dev.csv"
 CELL, COLS, ROWS = 240, 8, 5
+MAX_AREA = 0.3                                                 # как в ObjectDetector: рамка больше трети кадра — не вещь
 
 
-def build_pool(limit: dict[int, int]) -> list[dict]:
+def build_pool(limit: dict[int, int], only: str = "*") -> list[dict]:
     """Новые кандидаты дописываем в конец: старые номера и ответы не сдвигаются."""
     pool = json.loads(POOL.read_text(encoding="utf-8")) if POOL.exists() else []
     old = len(pool)
     fresh = []
-    for f in sorted(PRED.glob("*.json")):
+    for f in sorted(PRED.glob(f"{only}.json")):
         for image, boxes in json.loads(f.read_text(encoding="utf-8")).items():
             for b in boxes:
                 if b[4] >= 0.15:
@@ -61,9 +62,40 @@ def build_pool(limit: dict[int, int]) -> list[dict]:
     return pool[old:]
 
 
-def sheets(out: Path) -> None:
+def sample(only: str, n: int) -> list[dict]:
+    """Случайные непроверенные рамки одной модели, до n на класс и вид съёмки: чтобы её precision не считался только по
+    местам, где её рамка совпала с рамкой другой модели."""
+    pool = json.loads(POOL.read_text(encoding="utf-8"))
+    with ANS.open(encoding="utf-8") as fh:
+        done = {int(r["id"]) for r in csv.DictReader(fh)}
+    by: dict[str, list] = {}
+    for r in pool:
+        by.setdefault(r["image"], []).append(r)
+    groups: dict[tuple, list] = {}
+    for image, boxes in json.loads((PRED / f"{only}.json").read_text(encoding="utf-8")).items():
+        for b in boxes:
+            if b[4] < 0.15:
+                continue
+            have = by.get(image, [])
+            ov = iou(np.array([b[:4]]), np.array([x["box"] for x in have]))[0] if have else np.zeros(1)
+            known = have[int(ov.argmax())] if ov.max() >= 0.5 else None
+            if known is None or known["id"] not in done:
+                groups.setdefault((image.split("/")[0], b[5]), []).append(known or {"image": image, "box": b[:4], "cls": b[5], "conf": b[4]})
+    out = []
+    for key in sorted(groups):
+        out += random.Random(1).sample(groups[key], min(n, len(groups[key])))
+        print(key[0], NAMES[key[1]], "непроверенных", len(groups[key]))
+    for r in out:
+        if "id" not in r:
+            r["id"] = len(pool)
+            pool.append(r)
+    POOL.write_text(json.dumps(pool), encoding="utf-8")
+    return list({r["id"]: r for r in out}.values())
+
+
+def sheets(out: Path, only: str = "*", n: int = 0) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    new = build_pool({0: 200})
+    new = sample(only, n) if n else build_pool({0: 300}, only)
     per = COLS * ROWS
     for k in range(0, len(new), per):
         cells = []
@@ -82,20 +114,22 @@ def sheets(out: Path) -> None:
             cv2.putText(c, f"{r['id']} {NAMES[r['cls']]}", (2, 14), 0, 0.45, (0, 255, 255), 1)
             cells.append(c)
         cells += [np.zeros((CELL, CELL, 3), np.uint8)] * (-len(cells) % COLS)
-        cv2.imwrite(str(out / f"sheet_{new[k]['id']:04d}.jpg"),
+        cv2.imwrite(str(out / f"{'sample' if n else 'sheet'}_{k // per:02d}_{new[k]['id']:04d}.jpg"),
                     np.vstack([np.hstack(cells[i:i + COLS]) for i in range(0, len(cells), COLS)]))
 
 
-def score(thresholds=(0.25, 0.35, 0.5)) -> None:
+def score(only: str = "*", thresholds=(0.15, 0.20, 0.25, 0.35, 0.5)) -> None:
     pool = {r["id"]: r for r in json.loads(POOL.read_text(encoding="utf-8"))}
     with ANS.open(encoding="utf-8") as fh:
         ans = {int(r["id"]): r["cls"] for r in csv.DictReader(fh)}
     by: dict[str, list] = {}
     for i, c in ans.items():
         by.setdefault(pool[i]["image"], []).append((pool[i]["box"], c))
-    for f in sorted(PRED.glob("*.json")):
-        pred = json.loads(f.read_text(encoding="utf-8"))
-        for where in ("meva", "cctv"):
+    size = {image: float(np.prod(cv2.imread(str(OUT / image)).shape[:2])) for image in by}
+    for f in sorted(PRED.glob(f"{only}.json")):
+        pred = {image: [b for b in v if (b[2] - b[0]) * (b[3] - b[1]) <= MAX_AREA * size[image]]
+                for image, v in json.loads(f.read_text(encoding="utf-8")).items() if image in size}
+        for where in ("", "meva", "cctv"):
             for t in thresholds:
                 line = []
                 for c, name in enumerate(NAMES):
@@ -116,7 +150,7 @@ def score(thresholds=(0.25, 0.35, 0.5)) -> None:
                         real += sum(k[1] == name for k in known)
                     if real >= 5 or tp + fp >= 5:
                         line.append(f"{name} P {tp / max(tp + fp, 1):.2f} R {tp / max(real, 1):.2f} ({real})")
-                print(f"{f.stem:22s} {where} conf {t}: " + "; ".join(line))
+                print(f"{f.stem:22s} {where or 'все'} conf {t}: " + "; ".join(line))
 
 
 def main() -> None:
@@ -124,8 +158,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["sheets", "score"])
     ap.add_argument("--out", type=Path, default=OUT / "sheets")
+    ap.add_argument("--only", default="*", help="маска файлов pred, из которых брать новых кандидатов")
+    ap.add_argument("--sample", type=int, default=0, help="случайные непроверенные рамки модели --only, столько на класс")
     args = ap.parse_args()
-    sheets(args.out) if args.what == "sheets" else score()
+    sheets(args.out, args.only, args.sample) if args.what == "sheets" else score(args.only)
 
 
 if __name__ == "__main__":

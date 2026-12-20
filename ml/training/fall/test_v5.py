@@ -98,8 +98,13 @@ def main() -> None:
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--source", default="")
     p.add_argument("--tag", default="")
+    p.add_argument("--cls", default="", help="классы HARE через запятую")
+    p.add_argument("--fast", action="store_true", help="детектор и поза через inference/fast.py")
     p.add_argument("--chunk", type=int, default=4)
+    p.add_argument("--cand", default="", help="другой кандидат (только dev), например reports/eval/fall_v6a_candidate.json")
     a = p.parse_args()
+    if a.cand and a.role == "test":
+        raise SystemExit("--cand — только для dev")
     logging.basicConfig(level=logging.ERROR)
     tag = a.tag or a.role
     out = ROOT / "reports/eval" / f"fall_v5_{tag}.json"
@@ -108,10 +113,11 @@ def main() -> None:
             raise SystemExit("test — один раз: нужны --final и reports/eval/fall_v5_candidate.json (выбор на dev записан)")
         if out.exists():
             raise SystemExit(f"{out} уже есть: fall_test_v3 использован")
-    cand = json.loads(CAND.read_text(encoding="utf-8")) if CAND.exists() else None
+    src = ROOT / a.cand if a.cand else CAND
+    cand = json.loads(src.read_text(encoding="utf-8")) if src.exists() else None
     rules = {"fall_compare": {"rule": rule_params("fall", None, []), "v3": {**BASE_V3, "weights": "weights/fall/m4_v3.pt"},
                               "cand": cand}}
-    rows = [r for r in read() if r.role == a.role and (not a.source or r.source in a.source.split(","))]
+    rows = [r for r in read() if r.role == a.role and (not a.source or r.source in a.source.split(",")) and (not a.cls or r.cls in a.cls.split(","))]
     rows.sort(key=lambda r: r.duration_s)
     if a.limit:
         rows = [rows[int(i)] for i in np.linspace(0, len(rows) - 1, a.limit)]
@@ -131,6 +137,8 @@ def main() -> None:
                                          json.dumps(rules, ensure_ascii=False), "fall_test_v3: rule 1.0 + v3 + v5"])
     todo = [r for r in rows if r.video_id not in done]
     args, app = SimpleNamespace(fps=8.0, hold_s=HOLD, chunk=a.chunk), load_yaml("app.yaml")
+    if a.fast:
+        app["detector"]["fast"] = app["pose"]["fast"] = True
     print(f"роликов {len(rows)}, осталось {len(todo)}", flush=True)
     for i in range(0, len(todo), a.chunk):
         chunk = todo[i:i + a.chunk]

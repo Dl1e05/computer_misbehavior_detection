@@ -12,6 +12,7 @@ role=test не записывается: test идёт один раз наст�
 from __future__ import annotations
 
 import argparse
+import csv
 import logging
 import sys
 import time
@@ -26,7 +27,7 @@ for p in ("src", "scripts", "training/fall"):
     sys.path.insert(0, str(ROOT / p))
 
 from eval_events import load_yaml, run_videos  # noqa: E402
-from videos_v5 import read  # noqa: E402
+from videos_v5 import Row, read  # noqa: E402
 from vision.rules.base import Rule, RuleContext, register  # noqa: E402
 from vision.rules.fall_track import LyingFinder, TrackRepair  # noqa: E402
 
@@ -63,6 +64,11 @@ class TraceV5(Rule):
         return []
 
 
+def read_list(path: str) -> list[Row]:
+    return [Row(**{**r, "duration_s": float(r["duration_s"]), "fps": float(r["fps"])})
+            for r in csv.DictReader((ROOT / path).open(encoding="utf-8"))]
+
+
 def save(vid: str) -> int:
     s = STORE.pop(vid)
     d = s["det"]
@@ -80,7 +86,8 @@ def save(vid: str) -> int:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--role", required=True, choices=["dev", "train"])
+    p.add_argument("--role", required=True, choices=["dev", "train", "fp_check"])
+    p.add_argument("--list", default="", help="свой список роликов вместо fall_v5_videos.csv (те же колонки)")
     p.add_argument("--source", default="")
     p.add_argument("--cls", default="", help="классы HARE через запятую")
     p.add_argument("--limit", type=int, default=0)
@@ -92,7 +99,7 @@ def main() -> None:
     TRACE.mkdir(parents=True, exist_ok=True)
     FRAMES.mkdir(parents=True, exist_ok=True)
     src, cls = [x for x in a.source.split(",") if x], [x for x in a.cls.split(",") if x]
-    rows = [r for r in read() if r.role == a.role and (not src or r.source in src) and (not cls or r.cls in cls)]
+    rows = [r for r in (read_list(a.list) if a.list else read()) if r.role == a.role and (not src or r.source in src) and (not cls or r.cls in cls)]
     rows = [r for r in rows if not (TRACE / f"{r.video_id}.npz").exists()]
     rows.sort(key=lambda r: r.duration_s)                   # похожие длины вместе — пачка не ждёт один длинный
     rows = rows[:a.limit] if a.limit else rows

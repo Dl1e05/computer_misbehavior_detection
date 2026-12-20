@@ -29,6 +29,8 @@ class _ObjectRule(Rule):
         self.watcher.reset()
 
     def update(self, ctx: RuleContext) -> list[Detection]:
+        if ctx.objects is None:                               # предметы на этом кадре не искали — это не «вещь пропала»
+            return []
         return [d for d in self.watcher.update(ctx) if d.incident_type == self.incident_type]
 
     def state_of(self, obj_id: int) -> str | None:

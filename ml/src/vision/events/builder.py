@@ -40,6 +40,8 @@ class ModelVersions:
             parts.append(c.get("pose", "pose"))
         if "fire" in requires:
             parts.append(c.get("fire", "fire"))
+        if "objects" in requires and c.get("objects"):
+            parts.append(c["objects"])
         if incident_type in self.rules:
             parts.append(self.rules[incident_type])
         s = "/".join(parts)

@@ -1,0 +1,70 @@
+{
+ "hours": 5.0,
+ "person_hours": 13.62,
+ "params": [
+  {
+   "weights": "weights/fall/v5_a.pt",
+   "fall_thr": 0.6,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "swap_guard": true,
+   "repair": true
+  },
+  {
+   "weights": "weights/fall/v5_a.pt",
+   "fall_thr": 0.6,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "swap_guard": true,
+   "repair": true,
+   "hold_iou": 0.8,
+   "recall_s": 1.5,
+   "carry_s": 3.0,
+   "low_ratio": 0.7,
+   "low_angle": 45.0,
+   "ground_s": 0.5
+  }
+ ],
+ "events": {
+  "v5_a": {
+   "mevav6-2018-03-07.09-20-00.school.g330": [
+    106.5
+   ]
+  },
+  "Б": {
+   "mevav6-2018-03-05.11-00-00.school.g330": [
+    106.25
+   ],
+   "mevav6-2018-03-07.09-20-00.school.g330": [
+    106.5
+   ],
+   "mevav6-2018-03-12.10-20-00.school.g330": [
+    184.5
+   ]
+  }
+ },
+ "v5_a": {
+  "fp": 1,
+  "per_h": 0.2,
+  "with_dev_per_h": 0.34,
+  "by_cam": {
+   "meva-G329": 0,
+   "meva-G330": 1
+  }
+ },
+ "Б": {
+  "fp": 3,
+  "per_h": 0.6,
+  "with_dev_per_h": 0.59,
+  "by_cam": {
+   "meva-G329": 0,
+   "meva-G330": 3
+  }
+ }
+}

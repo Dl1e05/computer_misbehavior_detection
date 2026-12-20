@@ -194,3 +194,93 @@ def test_swap_guard_keeps_real_fall_next_to_person():
               + [[(1, fall[-1]), (2, other)]] * 40)
     got = run_tracks(Scripted(SWAP_SCRIPT, swap_guard=True, **SWAP), frames)
     assert 1 in [p.track_id for e in got for p in e.participants]
+
+
+def test_ensemble_in_one_batch_equals_nets_one_by_one():
+    import torch
+    from vision.rules.fall_model import _Ensemble, make_net
+
+    torch.manual_seed(0)
+    nets = [make_net(16).eval() for _ in range(3)]
+    x = np.random.default_rng(0).normal(size=(4, STEPS, FEAT)).astype(np.float32)
+    with torch.no_grad():
+        want = sum(torch.softmax(n(torch.from_numpy(x)), 1) for n in nets).numpy() / 3
+    assert np.allclose(_Ensemble([n.state_dict() for n in nets])(x), want, atol=1e-5)
+
+
+# ---------------- FALL_V6, раздел 7: «лежит» и удержание трека ----------------
+
+STAND, LYING = (100.0, 100.0, 160.0, 280.0), (60.0, 230.0, 220.0, 290.0)
+A = dict(fall_thr=0.9, ground_thr=0.7, still_s=2.0, still_motion=0.05, get_up_s=0.5, down_s=4.0,
+         hold_iou=0.7, recall_s=1.5, carry_s=3.0, need_low=0.7, low_ratio=0.7)
+V5 = {k: A[k] for k in ("fall_thr", "ground_thr", "still_s", "still_motion", "get_up_s", "down_s")}
+
+
+class ByTrack(FallModelRule):
+    """Вероятности — из кадров сценария: [(id, рамка, P)] на кадр."""
+
+    def probs(self, ctx, x):
+        return np.asarray([p for _, _, p in self.now], np.float32).reshape(-1, 3)
+
+
+def play_frames(frames, **params):
+    rule, out = ByTrack("cam-test", params), []
+    for i, f in enumerate(frames):
+        rule.now = f
+        out += rule.update(RuleContext("cam-test", T0 + timedelta(seconds=i / FPS), 640, 480,
+                                       [Track(tid, box, 0.9, 0) for tid, box, _ in f], poses={}))
+    return out
+
+
+def one(box, p, n, tid=1):
+    return [[(tid, box, p)]] * n
+
+
+def test_hold_still_person_whom_model_forgot():
+    """Через 2 с неподвижности модель говорит «обычное», но рамка не сдвинулась — человек не вставал."""
+    fr = one(STAND, OTHER, 8) + one(STAND, FALLING, 2) + one(LYING, GROUND, 8) + one(LYING, OTHER, 40)
+    assert play_frames(fr, **V5) == []
+    assert len(play_frames(fr, **A)) == 1
+
+
+def test_hold_lets_person_get_up():
+    fr = one(STAND, OTHER, 8) + one(STAND, FALLING, 2) + one(LYING, GROUND, 8) + one(STAND, OTHER, 60)
+    assert play_frames(fr, **A) == []
+
+
+def test_recall_fall_recognised_too_early():
+    """Слабый сигнал в начале сбросился, а через секунду человек на полу — падение то же самое."""
+    fr = one(STAND, OTHER, 8) + one(STAND, FALLING, 1) + one(STAND, OTHER, 6) + one(LYING, GROUND, 40)
+    assert play_frames(fr, **V5) == []
+    assert len(play_frames(fr, **A)) == 1
+
+
+def test_recall_is_short():
+    """Оступился, а через 5 с лёг сам — не падение."""
+    fr = one(STAND, OTHER, 8) + one(STAND, FALLING, 1) + one(STAND, OTHER, 40) + one(LYING, GROUND, 60)
+    assert play_frames(fr, **A) == []
+
+
+def test_carry_fall_to_new_track_on_same_place():
+    fr = one(STAND, OTHER, 8) + one(STAND, FALLING, 2) + [[]] * 4 + one(LYING, GROUND, 40, tid=2)
+    assert play_frames(fr, **V5) == []
+    ev = play_frames(fr, **A)
+    assert len(ev) == 1 and ev[0].participants[0].track_id == 2
+
+
+def test_carry_not_to_neighbour_who_was_there_before():
+    """Рядом уже лежал другой человек: чужое падение на него не переносим."""
+    other = (2, LYING, GROUND)
+    fr = [[(1, STAND, OTHER), other]] * 8 + [[(1, STAND, FALLING), other]] * 2 + [[other]] * 60
+    assert play_frames(fr, **A) == []
+
+
+def test_need_low_standing_person_is_not_fallen():
+    """Модель ошиблась на стоящем: рамка в полный рост — события нет."""
+    fr = one(STAND, OTHER, 8) + one(STAND, FALLING, 2) + one(STAND, GROUND, 60)
+    assert len(play_frames(fr, **V5)) == 1
+    assert play_frames(fr, **A) == []
+
+
+def test_lying_down_by_self_no_event_in_v6a():
+    assert play_frames(one(STAND, OTHER, 16) + one(LYING, GROUND, 60), **A) == []

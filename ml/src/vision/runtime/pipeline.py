@@ -28,6 +28,7 @@ from vision.events.publisher import Publisher
 from vision.face.participants import FACE_EVENTS, ParticipantCollector
 from vision.inference.detector import PERSON, BatchDetector
 from vision.inference.fire import FireDetector
+from vision.inference.objects import ObjectDetector
 from vision.inference.pose import PoseEstimator, attach_poses
 from vision.rules import RULES, RuleContext, build_rules, required_inputs
 from vision.runtime.status import NodeStatus
@@ -53,6 +54,7 @@ class Metrics:
     det_ms: list[float] = field(default_factory=list)
     pose_ms: list[float] = field(default_factory=list)
     fire_ms: list[float] = field(default_factory=list)
+    object_ms: list[float] = field(default_factory=list)
     analytics_ms: list[float] = field(default_factory=list)     # трекеры + правила + лица, весь батч
     latency_ms: list[tuple[float, float]] = field(default_factory=list)   # (момент, задержка кадра)
     frames: dict[str, int] = field(default_factory=lambda: defaultdict(int))
@@ -97,7 +99,7 @@ class Pipeline:
             log.info("camera %s: правила %s", cid, [type(r).__name__ for r in self.rules[cid]])
 
         self._init_models(shared)
-        self._init_objects()
+        self._init_objects(shared)
         self._init_faces(faces)
         self._init_publisher(mqtt)
         self._sessions: dict[str, int] = {}
@@ -150,9 +152,18 @@ class Pipeline:
                 self.pose_model = PoseEstimator.from_config(cfg)
                 self.pose_model.warmup(len(self.pose_cams))
 
-    def _init_objects(self) -> None:
-        """Предметы (рюкзак, сумка...) — только для камер, где правилам нужны objects."""
+    def _init_objects(self, shared: "Pipeline | None" = None) -> None:
+        """Предметы (рюкзак, сумка...) — только для камер, где правилам нужны objects.
+
+        objects.weights задан — свой детектор run_hz раз в секунду (OBJECTS_V1.md), на остальных кадрах ctx.objects = None;
+        не задан — классы COCO ищет общий детектор людей на каждом кадре, как раньше.
+        """
         cfg = dict(self.app.get("objects", {}))
+        self.object_model, self.object_period = None, 0.0
+        self._last_objects: dict[str, object] = {}
+        if cfg.get("weights"):
+            self._init_object_model(cfg, shared)
+            return
         self.object_names = {int(k): v for k, v in (cfg.get("classes") or
                                                     {24: "backpack", 26: "handbag", 28: "suitcase", 63: "laptop"}).items()}
         self.object_cams = {c for c, rs in self.rules.items() if "objects" in required_inputs(rs)}
@@ -162,6 +173,30 @@ class Pipeline:
         self.object_trackers = {c: CameraTracker.from_config(c, fps[c], tcfg) for c in self.object_cams}
         if self.object_cams:
             log.info("предметы %s для камер: %s", sorted(self.object_names.values()), sorted(self.object_cams))
+
+    def _init_object_model(self, cfg: dict, shared: "Pipeline | None") -> None:
+        self.det_classes, self.object_names, self.object_trackers = (PERSON,), dict(ObjectDetector.names), {}
+        self.object_cams = {c for c, rs in self.rules.items() if "objects" in required_inputs(rs)}
+        if not self.object_cams:
+            return
+        cfg = self._weights(cfg)
+        hz, tcfg = float(cfg.pop("run_hz", 2)), {**self.app["tracker"], **(cfg.pop("tracker", None) or {})}
+        cfg.pop("classes", None)
+        ready = getattr(shared, "object_model", None)
+        self.object_model = ready or ObjectDetector.from_config(cfg)
+        if not self.object_model.available:
+            for c in self.object_cams:
+                for r in self.rules[c]:
+                    if "objects" in r.requires:
+                        self.status.set_rule(c, r.incident_type, f"off: {self.object_model.reason}")
+                self.rules[c] = [r for r in self.rules[c] if "objects" not in r.requires]
+            log.warning("правила предметов выключены на %s: %s", sorted(self.object_cams), self.object_model.reason)
+            self.object_cams, self.object_model = set(), None
+            return
+        if ready is None:
+            self.object_model.warmup(len(self.object_cams))
+        self.object_period = 1.0 / hz
+        self.object_trackers = {c: CameraTracker.from_config(c, hz, tcfg) for c in self.object_cams}
 
     def _init_faces(self, enabled: bool) -> None:
         from vision.face.face_service import FaceService
@@ -235,8 +270,20 @@ class Pipeline:
                 self._last_fire[batch[i].camera_id] = batch[i].ts
             m.fire_ms.append((time.perf_counter() - t0) * 1000)
 
+        things_by_idx = {}
+        if self.object_model is not None:                              # предметы — четвёртым, run_hz раз в секунду
+            due = [i for i, f in enumerate(batch) if f.camera_id in self.object_cams and (
+                f.camera_id not in self._last_objects
+                or (f.ts - self._last_objects[f.camera_id]).total_seconds() >= self.object_period - 0.01)]
+            if due:
+                t0 = time.perf_counter()
+                for i, boxes in zip(due, self.object_model([batch[i].image for i in due])):
+                    things_by_idx[i] = boxes
+                    self._last_objects[batch[i].camera_id] = batch[i].ts
+                m.object_ms.append((time.perf_counter() - t0) * 1000)
+
         t0 = time.perf_counter()
-        outs = [self._analytics(f, d, pose_by_idx.get(idx), fire_by_idx.get(idx))
+        outs = [self._analytics(f, d, pose_by_idx.get(idx), fire_by_idx.get(idx), things_by_idx.get(idx))
                 for idx, (f, d) in enumerate(zip(batch, dets))]
         m.analytics_ms.append((time.perf_counter() - t0) * 1000)
         now = time.monotonic()
@@ -244,10 +291,13 @@ class Pipeline:
             m.latency_ms.append((now, (now - f.t_read) * 1000))
         return outs
 
-    def _analytics(self, f: Frame, dets, poses_raw, fire) -> FrameOut:
+    def _analytics(self, f: Frame, dets, poses_raw, fire, things=None) -> FrameOut:
         cid = f.camera_id
         objects = None
-        if len(dets) and self.object_cams:                             # люди — в трекер людей, предметы — в свой
+        if self.object_model is not None:
+            if things is not None and cid in self.object_trackers:
+                objects = self.object_trackers[cid].update(things, f.image, session=f.session)
+        elif len(dets) and self.object_cams:                           # люди — в трекер людей, предметы — в свой
             is_person = dets[:, 5] == PERSON
             if cid in self.object_cams:
                 objects = self.object_trackers[cid].update(dets[~is_person], f.image, session=f.session)

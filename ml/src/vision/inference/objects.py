@@ -24,6 +24,15 @@ def class_map(model_names: dict[int, str]) -> dict[int, int]:
     return {i: OURS[n] for i, n in model_names.items() if n in OURS}
 
 
+def keep_plausible(boxes: np.ndarray, shape: tuple[int, int], min_conf: dict[int, float], max_area: float) -> np.ndarray:
+    """Порог у каждого класса свой; рамка на треть кадра — ошибка (мелкий кадр модель зовёт «ноутбуком» целиком)."""
+    if not len(boxes):
+        return boxes
+    area = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
+    conf = np.array([min_conf.get(int(c), 0.0) for c in boxes[:, 5]])
+    return boxes[(area <= max_area * shape[0] * shape[1]) & (boxes[:, 4] >= conf)]
+
+
 def merge_same_place(boxes: np.ndarray, iou_thr: float = 0.6) -> np.ndarray:
     """Одна вещь двумя рамками (рюкзак и сумка сразу) -> самая уверенная."""
     boxes = boxes[np.argsort(-boxes[:, 4])] if len(boxes) else boxes
@@ -47,12 +56,16 @@ class ObjectDetector:
 
     names = NAMES
 
-    def __init__(self, weights: str, imgsz: int = 960, conf: float = 0.1, device: int | str = 0, half: bool = True):
+    def __init__(self, weights: str, imgsz: int = 960, conf: float = 0.1, device: int | str = 0, half: bool = True,
+                 min_conf: dict[str, float] | None = None, max_area: float = 0.3):
+        """min_conf — порог по имени класса ({"bag": 0.15, ...}); нет класса — общий conf."""
         self.reason: str | None = None
         self.available = Path(weights).is_file()
         if not self.available:
             self.reason = f"нет весов {weights}"
             return
+        ids = {n: i for i, n in NAMES.items()}
+        self.min_conf, self.max_area = {ids[n]: float(v) for n, v in (min_conf or {}).items()}, max_area
         from ultralytics import YOLO
         self.model = YOLO(weights)
         self.map = class_map(self.model.names)
@@ -70,8 +83,8 @@ class ObjectDetector:
         if not images or not self.available:
             return [np.empty((0, 6), dtype=np.float32) for _ in images]
         out = []
-        for r in self.model.predict(list(images), **self.kw):
+        for im, r in zip(images, self.model.predict(list(images), **self.kw)):
             b = boxes_to_array(r.boxes)
             b[:, 5] = [self.map[int(c)] for c in b[:, 5]]
-            out.append(merge_same_place(b))
+            out.append(merge_same_place(keep_plausible(b, im.shape[:2], self.min_conf, self.max_area)))
         return out

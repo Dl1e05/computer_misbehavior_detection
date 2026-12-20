@@ -32,13 +32,17 @@ class Pose:
 
 class PoseEstimator:
     def __init__(self, weights: str = "weights/yolo26n-pose.pt", imgsz: int = 640,
-                 conf: float = 0.25, device: int | str = 0, half: bool = True):
+                 conf: float = 0.25, device: int | str = 0, half: bool = True, fast: bool = False):
         from ultralytics import YOLO
 
         self.model = YOLO(weights)
         fp16 = half and device != "cpu"
         self.kw = dict(imgsz=imgsz, conf=conf, device=device,
                        quantize=16 if fp16 else None, verbose=False)
+        self.fast = None
+        if fast and device != "cpu":                 # те же скелеты без обвязки ultralytics (inference/fast.py)
+            from vision.inference.fast import FastYolo
+            self.fast = FastYolo.shared(weights, imgsz, conf, device, half)
 
     @classmethod
     def from_config(cls, cfg: dict) -> "PoseEstimator":
@@ -50,6 +54,9 @@ class PoseEstimator:
     def __call__(self, images: Sequence[np.ndarray]) -> list[list[Pose]]:
         if not images:
             return []
+        if self.fast is not None:
+            return [[Pose(tuple(map(float, r[:4])), float(r[4]), r[6:].reshape(-1, 3)) for r in rows]
+                    for rows in self.fast(images)]
         out = []
         for r in self.model.predict(list(images), **self.kw):
             if r.boxes is None or len(r.boxes) == 0 or r.keypoints is None:

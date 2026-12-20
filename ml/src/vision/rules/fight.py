@@ -19,7 +19,12 @@
    - suspect2_thr > 0 (V9, только со ступенью 2): эпизод заводится как обычно, но событие suspicion уходит, только
      когда оценка ступени 2 >= suspect2_thr (или сразу перед confirmation) — меньше пустых подозрений от одиночек
      и толпы; подтверждения от этого не меняются (жизнь эпизода та же). 0 — как 1.0.0: suspicion сразу;
-   - score < suspect_thr дольше end_s или группа распалась -> эпизод закрыт.
+   - score < suspect_thr дольше end_s или группа распалась -> эпизод закрыт;
+   - merge_s > 0 (V9, 20.12): новый эпизод не позже merge_s после последней активности подтверждённого эпизода,
+     с общим участником или с пересекающейся рамкой группы, — продолжение той же драки: тот же episode_id, уже
+     подтверждён, событий не шлёт (одна драка — одна тревога: BE сводит драки по episode_id). Склеенные эпизоды окно
+     не продлевают — иначе цепочка дотягивается до следующей драки тех же людей (FIGHT_V9.md). Первое подтверждение
+     и его время не меняются. 0 — как раньше: каждый эпизод — свои suspicion и confirmation.
    Без подтверждения ML больше ничего не шлёт: 10-секундный таймер — задача BE.
 
 Эпизод привязан к людям: группа на следующем кадре продолжает эпизод, если в ней
@@ -34,7 +39,7 @@ from itertools import count
 
 import cv2
 
-from vision.analytics.fight_scorer import FrameObs, candidate_groups, make_scorer
+from vision.analytics.fight_scorer import FrameObs, candidate_groups, make_scorer, score_groups
 from vision.rules.base import Detection, Participant, Rule, RuleContext, register
 
 SUSPICION, CONFIRMATION = "suspicion", "confirmation"
@@ -53,6 +58,27 @@ class _Episode:
     hits2: int = 0
     seen: set[int] = field(default_factory=set)
     announced: bool = True                # suspicion уже отправлен (False — ждём ступень 2, suspect2_thr)
+    merged: bool = False                  # merge_s: продолжение подтверждённой драки (своих событий нет)
+
+
+@dataclass
+class _Confirmed:
+    """Подтверждённая драка для склейки повторов (merge_s): кто, где и когда последний раз."""
+    episode_id: str
+    members: set[int]
+    box: tuple[float, float, float, float]
+    last: datetime
+
+
+def _group_box(group, boxes) -> tuple[float, float, float, float] | None:
+    bx = [boxes[t] for t in group if t in boxes]
+    if not bx:
+        return None
+    return (min(b[0] for b in bx), min(b[1] for b in bx), max(b[2] for b in bx), max(b[3] for b in bx))
+
+
+def _overlap(a, b) -> bool:
+    return a is not None and b is not None and a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 @register("fight")
@@ -76,6 +102,8 @@ class FightRule(Rule):
         self.confirm_every_s = float(p.get("confirm_every_s", 1.0))
         self.confirm_hits = int(p.get("confirm_hits", 1))
         self.suspect2_thr = float(p.get("suspect2_thr", 0.0))   # 0 — suspicion сразу (1.0.0)
+        self.merge_s = float(p.get("merge_s", 0.0))              # 0 — каждый эпизод со своими событиями
+        self._confirmed: dict[str, _Confirmed] = {}
         self.scan_every_s = float(p.get("scan_every_s", 0.0))  # 0 — ступень 2 только на эпизодах (1.0.0)
         self.scan_groups = int(p.get("scan_groups", 2))         # сколько групп на камеру за один проход
         self.scan_full = bool(p.get("scan_full", False))         # сканировать и весь кадр
@@ -91,6 +119,7 @@ class FightRule(Rule):
     def reset(self) -> None:
         self._window.clear()
         self._episodes.clear()
+        self._confirmed.clear()
         self._last_scan = None
         self._full_hits = 0
 
@@ -118,19 +147,21 @@ class FightRule(Rule):
         out: list[Detection] = []
         window = list(self._window)
         scores: list[tuple[float, list[int]]] = []
-        for group in candidate_groups(boxes, self.close_k, self.solo):
-            score = self.scorer.score(window, group, self.window_s)
+        groups = candidate_groups(boxes, self.close_k, self.solo)
+        for group, score in zip(groups, score_groups(self.scorer, window, groups, self.window_s)):  # ступень 1 пачкой
             scores.append((score, group))
             ep = self._episode_for(group)
             if ep is None:
                 if score < self.suspect_thr:
                     continue
-                ep = _Episode(self._new_id(now), set(group), now, now)
+                ep = self._merged(group, boxes, now)                # повтор подтверждённой драки — без событий
+                if ep is None:
+                    ep = _Episode(self._new_id(now), set(group), now, now)
+                    if self.suspect2_thr > 0 and self.confirm_scorer is not None:
+                        ep.announced = False                 # suspicion — когда ступень 2 согласится
+                    else:
+                        out.append(self._event(SUSPICION, ep, group, score, ctx, confs))
                 self._episodes.append(ep)
-                if self.suspect2_thr > 0 and self.confirm_scorer is not None:
-                    ep.announced = False                     # suspicion — когда ступень 2 согласится
-                else:
-                    out.append(self._event(SUSPICION, ep, group, score, ctx, confs))
             ep.members |= set(group)
             ep.last_score = score
             if score >= self.suspect_thr:
@@ -166,6 +197,8 @@ class FightRule(Rule):
             if self.scan_full:
                 out += self._scan_full(window, now, ctx, confs)
 
+        if self.merge_s > 0:
+            self._remember_confirmed(boxes, now)
         # закрываем эпизоды, где давно спокойно или людей уже нет
         self._episodes = [e for e in self._episodes
                           if (now - e.last_active).total_seconds() <= self.end_s
@@ -185,6 +218,10 @@ class FightRule(Rule):
             if ep is not None:                              # уже подтверждён: держим открытым, без повторов
                 ep.members |= set(group)
                 ep.last_active = now
+                continue
+            if (ep := self._merged(group, window[-1].boxes if window else {}, now)) is not None:
+                ep.last_check = now                         # повтор подтверждённой драки — без событий
+                self._episodes.append(ep)
                 continue
             ep = _Episode(self._new_id(now), set(group), now, now, last_check=now, hits2=1)
             self._episodes.append(ep)
@@ -212,6 +249,38 @@ class FightRule(Rule):
             ep.confirmed = True
             out.append(self._event(CONFIRMATION, ep, sorted(ep.members & set(group)) or group, s2, ctx, confs))
         return out
+
+    def _merged(self, group: list[int], boxes: dict, now: datetime) -> _Episode | None:
+        """merge_s: новый эпизод — продолжение недавней подтверждённой драки (общий участник или рамки групп
+        пересекаются)? -> эпизод с её episode_id, уже подтверждённый. Иначе None."""
+        if self.merge_s <= 0:
+            return None
+        gb, g = _group_box(group, boxes), set(group)
+        hits = [c for c in self._confirmed.values()
+                if (now - c.last).total_seconds() <= self.merge_s and (c.members & g or _overlap(c.box, gb))]
+        if not hits:
+            return None
+        c = max(hits, key=lambda c: c.last)
+        return _Episode(c.episode_id, g, now, now, confirmed=True, merged=True)
+
+    def _remember_confirmed(self, boxes: dict, now: datetime) -> None:
+        """Подтверждённые эпизоды -> память для merge_s: участники и рамка видимых участников (и от склеенных),
+        последняя активность — только у эпизода, который сам подтвердился."""
+        for e in self._episodes:
+            if not e.confirmed:
+                continue
+            box = _group_box(e.members, boxes)
+            c = self._confirmed.get(e.episode_id)
+            if c is None:
+                if box is not None and not e.merged:      # память устарела — повтор её не воскрешает
+                    self._confirmed[e.episode_id] = _Confirmed(e.episode_id, set(e.members), box, e.last_active)
+                continue
+            c.members |= e.members
+            c.box = box or c.box
+            if not e.merged:                              # окно — от активности подтверждённого эпизода
+                c.last = max(c.last, e.last_active)
+        self._confirmed = {k: c for k, c in self._confirmed.items()
+                           if (now - c.last).total_seconds() <= self.merge_s}
 
     def _episode_for(self, group: list[int]) -> _Episode | None:
         for e in self._episodes:

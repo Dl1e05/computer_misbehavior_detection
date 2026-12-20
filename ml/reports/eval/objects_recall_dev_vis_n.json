@@ -1,0 +1,26 @@
+[
+ {
+  "weights": "weights/yolo26n.pt",
+  "mode": "640",
+  "boxes": 190,
+  "items": 166,
+  "ms": 11.9,
+  "per_frame": 0.96,
+  "visible_items": 134,
+  "visible_recall@0.1": 0.201,
+  "recall_boxes@0.1": 0.179,
+  "recall_items@0.1": 0.163,
+  "visible_recall@0.15": 0.179,
+  "recall_boxes@0.15": 0.153,
+  "recall_items@0.15": 0.145,
+  "visible_recall@0.2": 0.112,
+  "recall_boxes@0.2": 0.1,
+  "recall_items@0.2": 0.09,
+  "visible_recall@0.25": 0.097,
+  "recall_boxes@0.25": 0.079,
+  "recall_items@0.25": 0.078,
+  "0-40px": "-",
+  "40-80px": "0.00 (10)",
+  "80-9999px": "0.08 (180)"
+ }
+]

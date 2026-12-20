@@ -74,3 +74,49 @@ def test_unrotate_matches_rot90():
 def test_crop_square_stays_inside():
     x1, y1, x2, y2 = crop_square((0, 0, 50, 100), 640, 480, 2.2)
     assert (x1, y1) == (0, 0) and x2 <= 640 and y2 <= 480
+
+
+def test_all_lost_people_are_searched_in_one_run():
+    class Finder:
+        runs = []
+
+        def many(self, im, boxes):
+            self.runs.append(len(boxes))
+            return [[(b, 0.8, KP)] for b in boxes]
+    far = (400.0, 100.0, 460.0, 280.0)
+    rep = TrackRepair(Finder())
+    feed(rep, 0.0, 8, [Track(7, STAND, 0.9, 0), Track(8, far, 0.9, 0)])
+    out = rep.update(1.0, [], {}, IMG)
+    assert {t.track_id for t, _, _ in out} == {7, 8}
+    assert Finder.runs == [2] and (rep.calls, rep.batches) == (2, 1)
+
+
+def test_delayed_search_answers_on_next_frame():
+    rep = TrackRepair(lambda im, box: [(LYING, 0.8, KP)], delay=True)
+    feed(rep, 0.0, 8, [Track(7, STAND, 0.9, 0)])
+    out = feed(rep, 1.0, 4, [])
+    assert [len(o) for o in out] == [0, 1, 0, 1]
+    assert out[1][0][0].track_id == 7 and out[1][0][2]
+
+
+def test_delayed_answer_is_dropped_if_track_came_back():
+    rep = TrackRepair(lambda im, box: [(LYING, 0.8, KP)], delay=True)
+    feed(rep, 0.0, 8, [Track(7, STAND, 0.9, 0)])
+    rep.update(1.0, [], {}, IMG)
+    out = rep.update(1.125, [Track(7, STAND, 0.9, 0)], {}, IMG)
+    assert [(t.track_id, found) for t, _, found in out] == [(7, False)]
+
+
+def test_worker_joins_jobs_and_passes_errors():
+    from vision.rules.fall_track import _Worker
+
+    def detect(ims):                                     # два поворота на кроп: номер кропа и поворота
+        if ims.max() > 100:
+            raise ValueError("плохой кроп")
+        return [np.array([im.flat[0], k]) for im in ims for k in (0, 1)]
+    w = _Worker(detect)
+    a, b = w.submit(np.full((2, 2, 2, 3), 1)), w.submit(np.full((1, 2, 2, 3), 5))
+    assert [x.tolist() for x in a.result(5)] == [[1, 0], [1, 1], [1, 0], [1, 1]]
+    assert [x.tolist() for x in b.result(5)] == [[5, 0], [5, 1]]
+    assert isinstance(w.submit(np.full((1, 2, 2, 3), 200)).exception(5), ValueError)
+    assert len(w.submit(np.full((1, 2, 2, 3), 3)).result(5)) == 2

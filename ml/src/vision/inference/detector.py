@@ -25,13 +25,17 @@ def boxes_to_array(boxes) -> np.ndarray:
 
 class BatchDetector:
     def __init__(self, weights: str = "weights/yolo26n.pt", imgsz: int = 640,
-                 conf: float = 0.1, device: int | str = 0, half: bool = True):
+                 conf: float = 0.1, device: int | str = 0, half: bool = True, fast: bool = False):
         from ultralytics import YOLO   # тяжёлый импорт — только когда детектор реально нужен
 
         self.model = YOLO(weights)
         fp16 = half and device != "cpu"
         self.kw = dict(imgsz=imgsz, conf=conf, device=device,
                        quantize=16 if fp16 else None, verbose=False)
+        self.fast = None
+        if fast and device != "cpu":                 # те же рамки без обвязки ultralytics (inference/fast.py)
+            from vision.inference.fast import FastYolo
+            self.fast = FastYolo.shared(weights, imgsz, conf, device, half)
 
     def warmup(self, batch: int = 1) -> None:
         """Первый прогон инициализирует CUDA (секунды) — делаем его до старта камер."""
@@ -45,5 +49,7 @@ class BatchDetector:
                  classes: Sequence[int] = (PERSON,)) -> list[np.ndarray]:
         if not images:
             return []
+        if self.fast is not None:
+            return self.fast(images, classes)
         results = self.model.predict(list(images), classes=list(classes), **self.kw)
         return [boxes_to_array(r.boxes) for r in results]

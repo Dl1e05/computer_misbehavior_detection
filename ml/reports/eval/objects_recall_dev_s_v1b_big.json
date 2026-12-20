@@ -1,0 +1,62 @@
+[
+ {
+  "weights": "runs/objects/obj_s_v1b/weights/best.pt",
+  "mode": "1600",
+  "boxes": 190,
+  "items": 166,
+  "ms": 17.4,
+  "per_frame": 2.65,
+  "recall_boxes@0.1": 0.584,
+  "recall_items@0.1": 0.578,
+  "recall_boxes@0.25": 0.5,
+  "recall_items@0.25": 0.494,
+  "0-40px": "-",
+  "40-80px": "0.10 (10)",
+  "80-9999px": "0.52 (180)"
+ },
+ {
+  "weights": "runs/objects/obj_s_v1b/weights/best.pt",
+  "mode": "1920",
+  "boxes": 190,
+  "items": 166,
+  "ms": 18.2,
+  "per_frame": 3.02,
+  "recall_boxes@0.1": 0.589,
+  "recall_items@0.1": 0.59,
+  "recall_boxes@0.25": 0.458,
+  "recall_items@0.25": 0.47,
+  "0-40px": "-",
+  "40-80px": "0.10 (10)",
+  "80-9999px": "0.48 (180)"
+ },
+ {
+  "weights": "weights/yolo26s.pt",
+  "mode": "1600",
+  "boxes": 190,
+  "items": 166,
+  "ms": 17.2,
+  "per_frame": 2.8,
+  "recall_boxes@0.1": 0.4,
+  "recall_items@0.1": 0.392,
+  "recall_boxes@0.25": 0.274,
+  "recall_items@0.25": 0.265,
+  "0-40px": "-",
+  "40-80px": "0.00 (10)",
+  "80-9999px": "0.29 (180)"
+ },
+ {
+  "weights": "weights/yolo26s.pt",
+  "mode": "1920",
+  "boxes": 190,
+  "items": 166,
+  "ms": 18.5,
+  "per_frame": 2.66,
+  "recall_boxes@0.1": 0.405,
+  "recall_items@0.1": 0.398,
+  "recall_boxes@0.25": 0.289,
+  "recall_items@0.25": 0.277,
+  "0-40px": "-",
+  "40-80px": "0.20 (10)",
+  "80-9999px": "0.29 (180)"
+ }
+]

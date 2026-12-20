@@ -10,7 +10,11 @@
       "handbag",
       "suitcase",
       "laptop",
-      "umbrella"
+      "umbrella",
+      "bag",
+      "phone",
+      "monitor",
+      "keyboard"
      ],
      "title": "Object Class",
      "type": "string"
@@ -142,7 +146,11 @@
       "handbag",
       "suitcase",
       "laptop",
-      "umbrella"
+      "umbrella",
+      "bag",
+      "phone",
+      "monitor",
+      "keyboard"
      ],
      "title": "Object Class",
      "type": "string"

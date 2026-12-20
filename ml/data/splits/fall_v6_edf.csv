@@ -1,0 +1,10 @@
+video_id,file,group,frames,fps
+edf-zhong-v1,data/raw/edf_occu/EDF.zip!EDF/EDF/zhong/zhong/view1/rgb,edf-zhong,6214,30
+edf-zhong-v2,data/raw/edf_occu/EDF.zip!EDF/EDF/zhong/zhong/view2/rgb,edf-zhong,6070,30
+edf-peter-v1,data/raw/edf_occu/EDF.zip!EDF/EDF/peter/peter/view1/rgb,edf-peter,6750,30
+edf-jianjun-v1,data/raw/edf_occu/EDF.zip!EDF/EDF/jianjun/jianjun/view1/rgb,edf-jianjun,4785,30
+edf-jianjun-v2,data/raw/edf_occu/EDF.zip!EDF/EDF/jianjun/jianjun/view2/rgb,edf-jianjun,4463,30
+edf-jinhui-v1,data/raw/edf_occu/EDF.zip!EDF/EDF/jinhui/jinhui/view1/rgb,edf-jinhui,4458,30
+edf-jinhui-v2,data/raw/edf_occu/EDF.zip!EDF/EDF/jinhui/jinhui/view2/rgb,edf-jinhui,4388,30
+edf-songsong-v1,data/raw/edf_occu/EDF.zip!EDF/EDF/songsong/songsong/view1/rgb,edf-songsong,3674,30
+edf-songsong-v2,data/raw/edf_occu/EDF.zip!EDF/EDF/songsong/songsong/view2/rgb,edf-songsong,3656,30

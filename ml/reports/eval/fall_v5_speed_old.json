@@ -1,0 +1,533 @@
+{
+ "created": "2026-12-20T16:27",
+ "params": {
+  "fall_compare": {
+   "rule": {
+    "fall_window_s": 1.5,
+    "drop_ratio": 0.3,
+    "torso_angle_deg": 60,
+    "aspect_ratio": 1.0,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "kpt_conf": 0.5,
+    "bbox_fallback": true,
+    "pose_memory_s": 2.0
+   },
+   "v3": {
+    "fall_thr": 0.9,
+    "ground_thr": 0.3,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "weights": "weights/fall/m4_v3.pt"
+   },
+   "cand": {
+    "weights": "weights/fall/v5_a.pt",
+    "fall_thr": 0.6,
+    "ground_thr": 0.7,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "down_s": 4.0,
+    "swap_guard": true,
+    "repair": true
+   }
+  }
+ },
+ "videos": 342,
+ "results": {
+  "rule_1.0": {
+   "all": {
+    "videos": 202,
+    "videos_positive": 202,
+    "intervals": 202,
+    "tp": 68,
+    "fn": 134,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": 1.0,
+    "recall": 0.337,
+    "f1": 0.504,
+    "calm_hours": 0.257,
+    "fp_per_hour": 0.0,
+    "delay_p50_s": 3.846,
+    "delay_p95_s": 6.175,
+    "clips": {
+     "pos_pred": 68,
+     "pos_miss": 134,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {
+    "gmdcsa24/gmdcsa24": [
+     25,
+     78
+    ],
+    "le2i/le2i": [
+     36,
+     94
+    ],
+    "urfall/overhead": [
+     0,
+     15
+    ],
+    "urfall/side": [
+     7,
+     15
+    ]
+   },
+   "by_group": {
+    "fall-16": [
+     1,
+     2
+    ],
+    "fall-21": [
+     0,
+     2
+    ],
+    "fall-24": [
+     1,
+     2
+    ],
+    "fall-14": [
+     1,
+     2
+    ],
+    "fall-26": [
+     0,
+     2
+    ],
+    "fall-28": [
+     0,
+     2
+    ],
+    "fall-15": [
+     1,
+     2
+    ],
+    "gmd-Subject_4": [
+     4,
+     17
+    ],
+    "fall-27": [
+     0,
+     2
+    ],
+    "fall-19": [
+     0,
+     2
+    ],
+    "fall-02": [
+     1,
+     2
+    ],
+    "gmd-Subject_3": [
+     3,
+     21
+    ],
+    "gmd-Subject_2": [
+     11,
+     24
+    ],
+    "gmd-Subject_1": [
+     7,
+     16
+    ],
+    "fall-05": [
+     0,
+     2
+    ],
+    "fall-07": [
+     1,
+     2
+    ],
+    "le2i-Coffee_room_01": [
+     19,
+     48
+    ],
+    "fall-01": [
+     1,
+     2
+    ],
+    "fall-09": [
+     0,
+     2
+    ],
+    "fall-03": [
+     0,
+     2
+    ],
+    "le2i-Home_01": [
+     8,
+     25
+    ],
+    "le2i-Home_02": [
+     2,
+     7
+    ],
+    "le2i-Coffee_room_02": [
+     7,
+     14
+    ]
+   },
+   "delay": {
+    "n": 68,
+    "p50": 3.85,
+    "p95": 6.18
+   },
+   "adl": {
+    "urfall:adl": [
+     0,
+     27
+    ],
+    "ВСЕ": [
+     3,
+     140
+    ],
+    "gmdcsa24:adl": [
+     3,
+     82
+    ],
+    "le2i:adl": [
+     0,
+     31
+    ]
+   },
+   "meva": {
+    "fp": 0,
+    "hours": 0.0,
+    "per_h": null
+   }
+  },
+  "v3": {
+   "all": {
+    "videos": 202,
+    "videos_positive": 202,
+    "intervals": 202,
+    "tp": 106,
+    "fn": 96,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": 1.0,
+    "recall": 0.525,
+    "f1": 0.688,
+    "calm_hours": 0.257,
+    "fp_per_hour": 0.0,
+    "delay_p50_s": 4.012,
+    "delay_p95_s": 6.274,
+    "clips": {
+     "pos_pred": 106,
+     "pos_miss": 96,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {
+    "gmdcsa24/gmdcsa24": [
+     28,
+     78
+    ],
+    "le2i/le2i": [
+     68,
+     94
+    ],
+    "urfall/overhead": [
+     2,
+     15
+    ],
+    "urfall/side": [
+     8,
+     15
+    ]
+   },
+   "by_group": {
+    "fall-16": [
+     1,
+     2
+    ],
+    "fall-21": [
+     0,
+     2
+    ],
+    "fall-24": [
+     1,
+     2
+    ],
+    "fall-14": [
+     1,
+     2
+    ],
+    "fall-26": [
+     0,
+     2
+    ],
+    "fall-28": [
+     0,
+     2
+    ],
+    "fall-15": [
+     1,
+     2
+    ],
+    "gmd-Subject_4": [
+     3,
+     17
+    ],
+    "fall-27": [
+     0,
+     2
+    ],
+    "fall-19": [
+     0,
+     2
+    ],
+    "fall-02": [
+     1,
+     2
+    ],
+    "gmd-Subject_3": [
+     6,
+     21
+    ],
+    "gmd-Subject_2": [
+     12,
+     24
+    ],
+    "gmd-Subject_1": [
+     7,
+     16
+    ],
+    "fall-05": [
+     1,
+     2
+    ],
+    "fall-07": [
+     2,
+     2
+    ],
+    "le2i-Coffee_room_01": [
+     41,
+     48
+    ],
+    "fall-01": [
+     1,
+     2
+    ],
+    "fall-09": [
+     0,
+     2
+    ],
+    "fall-03": [
+     1,
+     2
+    ],
+    "le2i-Home_01": [
+     11,
+     25
+    ],
+    "le2i-Home_02": [
+     3,
+     7
+    ],
+    "le2i-Coffee_room_02": [
+     13,
+     14
+    ]
+   },
+   "delay": {
+    "n": 106,
+    "p50": 4.01,
+    "p95": 6.27
+   },
+   "adl": {
+    "urfall:adl": [
+     0,
+     27
+    ],
+    "ВСЕ": [
+     0,
+     140
+    ],
+    "gmdcsa24:adl": [
+     0,
+     82
+    ],
+    "le2i:adl": [
+     0,
+     31
+    ]
+   },
+   "meva": {
+    "fp": 0,
+    "hours": 0.0,
+    "per_h": null
+   }
+  },
+  "v5": {
+   "all": {
+    "videos": 202,
+    "videos_positive": 202,
+    "intervals": 202,
+    "tp": 171,
+    "fn": 31,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": 1.0,
+    "recall": 0.847,
+    "f1": 0.917,
+    "calm_hours": 0.257,
+    "fp_per_hour": 0.0,
+    "delay_p50_s": 4.033,
+    "delay_p95_s": 4.63,
+    "clips": {
+     "pos_pred": 171,
+     "pos_miss": 31,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {
+    "gmdcsa24/gmdcsa24": [
+     67,
+     78
+    ],
+    "le2i/le2i": [
+     86,
+     94
+    ],
+    "urfall/overhead": [
+     8,
+     15
+    ],
+    "urfall/side": [
+     10,
+     15
+    ]
+   },
+   "by_group": {
+    "fall-16": [
+     1,
+     2
+    ],
+    "fall-21": [
+     1,
+     2
+    ],
+    "fall-24": [
+     1,
+     2
+    ],
+    "fall-14": [
+     1,
+     2
+    ],
+    "fall-26": [
+     0,
+     2
+    ],
+    "fall-28": [
+     0,
+     2
+    ],
+    "fall-15": [
+     2,
+     2
+    ],
+    "gmd-Subject_4": [
+     13,
+     17
+    ],
+    "fall-27": [
+     1,
+     2
+    ],
+    "fall-19": [
+     1,
+     2
+    ],
+    "fall-02": [
+     1,
+     2
+    ],
+    "gmd-Subject_3": [
+     15,
+     21
+    ],
+    "gmd-Subject_2": [
+     23,
+     24
+    ],
+    "gmd-Subject_1": [
+     16,
+     16
+    ],
+    "fall-05": [
+     2,
+     2
+    ],
+    "fall-07": [
+     2,
+     2
+    ],
+    "le2i-Coffee_room_01": [
+     47,
+     48
+    ],
+    "fall-01": [
+     2,
+     2
+    ],
+    "fall-09": [
+     1,
+     2
+    ],
+    "fall-03": [
+     2,
+     2
+    ],
+    "le2i-Home_01": [
+     20,
+     25
+    ],
+    "le2i-Home_02": [
+     5,
+     7
+    ],
+    "le2i-Coffee_room_02": [
+     14,
+     14
+    ]
+   },
+   "delay": {
+    "n": 171,
+    "p50": 4.03,
+    "p95": 4.63
+   },
+   "adl": {
+    "urfall:adl": [
+     0,
+     27
+    ],
+    "ВСЕ": [
+     0,
+     140
+    ],
+    "gmdcsa24:adl": [
+     0,
+     82
+    ],
+    "le2i:adl": [
+     0,
+     31
+    ]
+   },
+   "meva": {
+    "fp": 0,
+    "hours": 0.0,
+    "per_h": null
+   }
+  }
+ }
+}

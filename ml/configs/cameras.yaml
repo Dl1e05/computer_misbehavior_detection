@@ -47,17 +47,24 @@ cameras:
         min_s: 1.0
       lying_motionless:
         lie_s: 30                 # лежит неподвижно столько секунд
-      camera_tampering:           # закрыли / развернули / расфокус / засветка — по самой картинке
+      camera_tampering: &tamper   # закрыли / развернули / расфокус / засветка — по самой картинке
         hold_s: 3
+        min_lost: 0.5             # доля кадра, где рисунок сцены уже не тот (OBJECTS_V1.md)
+        dark_ok: true             # выключили свет — не порча
       # --- шаг 11, пакет B (1.1, ждут одобрения BE; без лиц) ---
       abandoned_object:
         abandon_s: 30             # без присмотра столько секунд -> событие
         attend_s: 5               # кто стоит рядом столько — «присматривает» (сменился ID владельца, друг)
         near_k: 1.0               # «рядом» = ближе роста человека
-        classes: [backpack, handbag, suitcase, laptop]
-      object_taken:
+        min_conf: 0.15            # с этим порогом и мерили (OBJECTS_V1.md)
+        classes: [bag, laptop]    # bag — рюкзак, сумка, чемодан: так их называет детектор предметов
+      object_taken: &taken
         confirm_s: 2              # предмет исчез рядом с чужим: ждём, не появится ли снова (заслоняли)
-        same_look: 0.35           # насколько похожа одежда, чтобы считать вернувшегося владельцем
+        classes: [bag, laptop, phone]
+        min_conf: 0.15
+        known_s: 60               # вещь, простоявшая минуту, защищена, даже если не видели, кто её принёс
+        known_owner_s: 20
+        same_look: 0.2            # похожесть одежды; при 0.35 вора в тёмном записывали хозяином (OBJECTS_V1.md)
   - id: cam-scene
     source: data/scene_change_test.mp4   # demo2 + «граффити» на рольставне киоска (scripts/make_scene_change_clip.py)
     process_fps: 8
@@ -73,7 +80,7 @@ cameras:
     process_fps: 8
     realtime: true
     rules:
-      camera_tampering: {}
+      camera_tampering: *tamper
   - id: cam-fire
     source: data/fire1.mp4        # D-Fire Videos/VP1 (с огнём)
     process_fps: 8
@@ -123,7 +130,7 @@ cameras:
 
 # Правила для камер из BE (scripts/run_node.py, корневой compose): одни на все камеры, включённые в интерфейсе.
 # Только типы, которые BE принимает (schema 1.0) и которые прошли проверку:
-# огонь (M1 1.0.0), драка (M2 -> M3 1.0.0), падение (правило 1.0), вход в зону.
+# огонь (M1 1.0.0), драка (K 1.1.0), падение (v5_a, экспериментально), вход в зону.
 backend_rules:
   zone_intrusion:                 # зоны — из BE (рисует администратор); нет зон у камеры — правило молчит
     min_inside_s: 0.5
@@ -137,18 +144,32 @@ backend_rules:
     min_conf: 0.25
     per_place: true               # второй пожар в другом месте кадра — новое событие (FIRE_NEXT.md, 19.12)
     repeat_s: 300                 # всё ещё горит — напоминать раз в 5 минут (0 — не напоминать)
-  fight: *fight_m2m3
-  fall:                           # пороги — как у cam-fall (reports/eval/FALL_TUNING.md)
-    fall_window_s: 1.5
-    drop_ratio: 0.3
-    torso_angle_deg: 60
-    aspect_ratio: 1.0
+  fight:                          # K = fight-m2m3-1.1.0 (FIGHT_V9.md), включён 20.12 решением пользователя
+    # Вернуть 1.0.0 — заменить весь блок на `fight: *fight_m2m3` и убрать версию в app.yaml (backend.rule_versions).
+    # У камер выше (cam-fight) намеренно 1.0.0: их параметры скрипты оценки берут как базу.
+    scorer: skeleton
+    scorer_params: {weights: weights/fight/1.0.0/skeleton.pt}
+    solo: true
+    suspect_thr: 0.807
+    confirm_scorer: video_model
+    confirm_scorer_params: {weights: weights/fight_video_m3_j2.pt}   # J2: Swin3D-T + оценка 1.0.0 (нужен и её файл весов)
+    confirm_thr: 0.85             # коридоры, аудитории, холлы; для спортзала нужен 0.912
+    suspect2_thr: 0.6             # подозрение — только когда с ним согласна ступень 2
+    window_s: 2.0
+    end_s: 3.0
+    merge_s: 15                   # повторные эпизоды той же драки — без новых тревог (FIGHT_V9.md, 20.12); 0 — выключить
+  fall_model:                     # v5_a, ЭКСПЕРИМЕНТАЛЬНО (FALL_V5.md): приёмку не прошла — 59.5% при цели 70%,
+    # при свете 69% (правило 1.0 — 7.6% и 11%); включена 20.12 решением пользователя для показа.
+    # Вернуть правило 1.0 — заменить блок на `fall:` с порогами cam-fall и убрать версию в app.yaml.
+    weights: weights/fall/v5_a.pt
+    fall_thr: 0.6
+    ground_thr: 0.7
     still_s: 2.0
     still_motion: 0.05
     get_up_s: 0.5
-    kpt_conf: 0.5
-    bbox_fallback: true
-    pose_memory_s: 2.0
+    down_s: 4.0
+    swap_guard: true
+    repair: true                  # поиск лежащего, которого потерял детектор (weights/yolo26s-pose.pt)
 
 # На будущее: типы schema 1.1, которых BE пока не принимает. Включить — app.yaml: backend.next_rules: true
 # (или ML_NEXT_RULES=1). Узел считает их рядом с основными, но в MQTT НЕ шлёт (mqtt.send_proposed: false),
@@ -160,17 +181,18 @@ backend_rules_next:
     min_hits: 4
     clear_s: 10
     min_conf: 0.25
-  camera_tampering:
-    hold_s: 3
+  camera_tampering: *tamper       # 0.2.0: test 144/144 нарисованной порчи, 0 ложных за 2 ч
   lying_motionless:
     lie_s: 30
   running:
     speed: 1.6
     min_s: 1.0
   abandoned_object:
-    abandon_s: 60
+    abandon_s: 120                # dev: 30 и 60 с — 0.38 ложных в час, 120 с — 0
     attend_s: 5
     near_k: 1.0
-  object_taken:
-    confirm_s: 2
-    same_look: 0.35
+    classes: [bag, laptop]
+    min_conf: 0.15
+  object_taken: *taken            # 0.2.0: test 2 из 21 настоящих краж, 0 ложных за 1.33 ч
+  # property_taken («унесли с места») — test не прошло. Только для камеры с зоной стола и только техника:
+  #   classes: [monitor, laptop, keyboard], learn_s: 60, gone_s: 5

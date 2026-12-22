@@ -284,3 +284,22 @@ def test_need_low_standing_person_is_not_fallen():
 
 def test_lying_down_by_self_no_event_in_v6a():
     assert play_frames(one(STAND, OTHER, 16) + one(LYING, GROUND, 60), **A) == []
+
+
+# --- repeat_s (21.12): после тревоги камера молчит repeat_s секунд ---
+
+def two_falls(gap_s):
+    fall = lambda tid: (one(STAND, OTHER, 8, tid) + one(STAND, FALLING, 2, tid) + one(LYING, GROUND, 40, tid))
+    return fall(1) + one(STAND, OTHER, int(gap_s * FPS), 3) + fall(2)
+
+
+def test_repeat_off_two_falls_two_events():
+    assert len(play_frames(two_falls(5), **V5)) == 2
+
+
+def test_repeat_second_fall_within_repeat_s_is_silent():
+    assert len(play_frames(two_falls(5), **V5, repeat_s=60)) == 1
+
+
+def test_repeat_second_fall_after_repeat_s_is_alarm():
+    assert len(play_frames(two_falls(5), **V5, repeat_s=5)) == 2

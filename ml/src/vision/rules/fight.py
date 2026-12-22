@@ -25,6 +25,11 @@
      подтверждён, событий не шлёт (одна драка — одна тревога: BE сводит драки по episode_id). Склеенные эпизоды окно
      не продлевают — иначе цепочка дотягивается до следующей драки тех же людей (FIGHT_V9.md). Первое подтверждение
      и его время не меняются. 0 — как раньше: каждый эпизод — свои suspicion и confirmation.
+   - repeat_s > 0 (21.12): после подтверждения на камере repeat_s секунд любой новый эпизод на ней молчит — как
+     склеенный с последней тревогой (тот же episode_id, без suspicion и confirmation), где бы он ни был в кадре.
+     Отсчёт — от подтверждения, повторы его не продлевают: драка всё идёт — новая тревога раз в repeat_s. Нужно для
+     демо-роликов по кругу (каждый круг — новые треки и новая «драка»); цена — вторая драка на той же камере в
+     эти repeat_s тоже не придёт. 0 — выключено.
    Без подтверждения ML больше ничего не шлёт: 10-секундный таймер — задача BE.
 
 Эпизод привязан к людям: группа на следующем кадре продолжает эпизод, если в ней
@@ -104,6 +109,8 @@ class FightRule(Rule):
         self.suspect2_thr = float(p.get("suspect2_thr", 0.0))   # 0 — suspicion сразу (1.0.0)
         self.merge_s = float(p.get("merge_s", 0.0))              # 0 — каждый эпизод со своими событиями
         self._confirmed: dict[str, _Confirmed] = {}
+        self.repeat_s = float(p.get("repeat_s", 0.0))            # 0 — тревога на каждую подтверждённую драку
+        self._last_alarm: tuple[datetime, str] | None = None     # (когда, episode_id) последнего confirmation
         self.scan_every_s = float(p.get("scan_every_s", 0.0))  # 0 — ступень 2 только на эпизодах (1.0.0)
         self.scan_groups = int(p.get("scan_groups", 2))         # сколько групп на камеру за один проход
         self.scan_full = bool(p.get("scan_full", False))         # сканировать и весь кадр
@@ -120,6 +127,7 @@ class FightRule(Rule):
         self._window.clear()
         self._episodes.clear()
         self._confirmed.clear()
+        # _last_alarm не сбрасываем: после переподключения камеры тревога не должна приходить заново
         self._last_scan = None
         self._full_hits = 0
 
@@ -252,7 +260,10 @@ class FightRule(Rule):
 
     def _merged(self, group: list[int], boxes: dict, now: datetime) -> _Episode | None:
         """merge_s: новый эпизод — продолжение недавней подтверждённой драки (общий участник или рамки групп
-        пересекаются)? -> эпизод с её episode_id, уже подтверждённый. Иначе None."""
+        пересекаются)? -> эпизод с её episode_id, уже подтверждённый. Иначе None.
+        repeat_s: недавно была тревога на камере — любой новый эпизод молчит так же."""
+        if self.repeat_s > 0 and self._last_alarm and (now - self._last_alarm[0]).total_seconds() <= self.repeat_s:
+            return _Episode(self._last_alarm[1], set(group), now, now, confirmed=True, merged=True)
         if self.merge_s <= 0:
             return None
         gb, g = _group_box(group, boxes), set(group)
@@ -293,6 +304,8 @@ class FightRule(Rule):
 
     def _event(self, kind: str, ep: _Episode, group, score, ctx: RuleContext, confs) -> Detection:
         tracks = {t.track_id: t for t in ctx.tracks}
+        if kind == CONFIRMATION:
+            self._last_alarm = (ctx.ts, ep.episode_id)
         return Detection(
             incident_type=self.incident_type, event_type=kind, camera_id=self.camera_id,
             occurred_at=ctx.ts, confidence=round(float(score), 3),

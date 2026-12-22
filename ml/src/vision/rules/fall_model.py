@@ -239,6 +239,10 @@ class FallModelRule(Rule):
         self.repair = TrackRepair(LyingFinder(**(p.get("finder") or {})),
                                   delay=bool(p.get("search_delay", False))) if p.get("repair") else None
         self.scorer = FallScorer(p["weights"], p.get("device", "cpu")) if p.get("weights") else None
+        # repeat_s > 0 (21.12): после тревоги на камере repeat_s секунд новые падения на ней не шлём (демо-ролик по
+        # кругу даёт «новое» падение каждый круг). Цена — второе падение на той же камере в эти секунды не придёт.
+        self.repeat_s = float(p.get("repeat_s", 0.0))
+        self._last_alarm: datetime | None = None   # reset() не сбрасывает: переподключение — не повод для тревоги
         cfg = self.scorer.config if self.scorer else {}
         self.window_s = float(cfg.get("window_s", WINDOW_S))
         self.steps = int(cfg.get("steps", STEPS))
@@ -344,6 +348,10 @@ class FallModelRule(Rule):
         for tid, st in list(self._state.items()):
             if now - st.last_seen > self.forget_s:
                 del self._state[tid]
+        if out and self.repeat_s > 0:
+            if self._last_alarm is not None and (ctx.ts - self._last_alarm).total_seconds() <= self.repeat_s:
+                return []
+            self._last_alarm = ctx.ts
         return out
 
     def _is_low(self, st: _State, kpts, bbox, now: float) -> bool:

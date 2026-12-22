@@ -275,3 +275,41 @@ def test_merge_repeats_do_not_extend_window():
     ev, _ = scene(frames, merge_s=12)
     assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
     assert ev[0].episode_id != ev[2].episode_id
+
+
+# --- repeat_s (21.12): после тревоги камера молчит repeat_s секунд — демо-ролики по кругу ---
+
+def test_repeat_off_keeps_old_behaviour():
+    ev, _ = scene(fighting(4) + calm(6) + fighting(4, a=(1400, 3), b=(1500, 4)), repeat_s=0)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
+
+
+def test_repeat_silences_new_fight_anywhere_on_camera():
+    # другое место и другие люди — без repeat_s это новая драка (test_merge_different_place_is_new_fight)
+    ev, _ = scene(fighting(4) + calm(6) + fighting(4, a=(1400, 3), b=(1500, 4)), merge_s=30, repeat_s=60)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"]
+
+
+def test_repeat_alarm_again_after_repeat_s():
+    ev, _ = scene(fighting(4) + calm(12) + fighting(4, a=(1400, 3), b=(1500, 4)), repeat_s=8)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
+    assert ev[0].episode_id != ev[2].episode_id
+
+
+def test_repeat_counts_from_confirmation_not_from_repeats():
+    # повторы в окне молчат и окно не продлевают: третья драка — через 20 с после первой — снова тревога
+    frames = fighting(4) + calm(6) + fighting(4, a=(1400, 3), b=(1500, 4)) + calm(6) + fighting(4, a=(900, 7), b=(1000, 8))
+    ev, _ = scene(frames, repeat_s=12)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
+
+
+def test_repeat_survives_reset():
+    ev, r = scene(fighting(4), repeat_s=60)
+    r.reset()                                   # переподключение камеры — не повод для новой тревоги
+    assert r._last_alarm is not None
+
+
+def test_repeat_needs_confirmation_first():
+    # подозрение без подтверждения окно не открывает
+    ev, _ = scene(fighting(1.5) + calm(6) + fighting(4, a=(1400, 3), b=(1500, 4)), repeat_s=60)
+    assert [e.event_type for e in ev] == ["suspicion", "suspicion", "confirmation"]

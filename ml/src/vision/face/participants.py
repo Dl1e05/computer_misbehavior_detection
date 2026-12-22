@@ -8,11 +8,17 @@
 - для каждого участника собираем кропы из буфера (~5 с до) + следующие after_s секунд,
   затем ОДИН вызов FaceService.best_face -> сообщение участника.
 
+Поиск лица занимает сотни мс. Если задан pool (один поток, общий для всех камер), он идёт там,
+а камеры не ждут: сообщение придёт с одним из следующих кадров. Без pool всё считается на месте.
+
 Сообщение участника (контракт шага 8): event_id, track_id, snapshot_ref,
 snapshot_quality, embedding, embedding_model_version.
 """
 from __future__ import annotations
 
+import logging
+from collections import deque
+from concurrent.futures import Executor, Future
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -21,6 +27,8 @@ import numpy as np
 from vision.face.face_service import NO_USABLE_FACE, FaceService
 from vision.face.storage import SnapshotStorage, snapshot_key
 from vision.face.track_buffer import Crop, TrackBuffer, upper_crop
+
+log = logging.getLogger("faces")
 
 # (incident_type, event_type), после которых считаем лица. Это код, а не настройка — намеренно.
 FACE_EVENTS = frozenset({
@@ -64,17 +72,21 @@ class ParticipantCollector:
     """Один на камеру (как трекер): буфер кропов + ожидающие задачи по участникам."""
 
     def __init__(self, camera_id: str, service: FaceService, storage: SnapshotStorage,
-                 buffer: TrackBuffer | None = None, after_s: float = 2.0):
+                 buffer: TrackBuffer | None = None, after_s: float = 2.0, pool: Executor | None = None):
+        """pool — ровно с одним потоком (FaceService не для параллельных вызовов); создаёт и закрывает его владелец."""
         self.camera_id = camera_id
         self.service = service
         self.storage = storage
         self.buffer = buffer or TrackBuffer()
         self.after_s = after_s
-        self._jobs: list[_Job] = []
+        self.pool = pool
+        self._jobs: list[_Job] = []                              # ещё собирают кропы
+        self._running: deque[Future[ParticipantMessage]] = deque()   # отданы в поток; самих кропов здесь нет
 
     @property
     def pending(self) -> int:
-        return len(self._jobs)
+        """Участники, по которым сообщение ещё не отдано: собирают кропы или считаются в потоке."""
+        return len(self._jobs) + len(self._running)
 
     def on_frame(self, ts: datetime, image: np.ndarray, tracks) -> list[ParticipantMessage]:
         """Каждый кадр: пополнить буфер; дособрать кропы для ожидающих; закрыть созревшие задачи."""
@@ -102,22 +114,46 @@ class ParticipantCollector:
             n += 1
         return n
 
+    def ready(self, wait: bool = False) -> list[ParticipantMessage]:
+        """Сообщения, досчитанные в потоке, в порядке постановки; wait — дождаться всех. Без pool всегда пусто."""
+        out = []
+        while self._running and (wait or self._running[0].done()):
+            out.append(self._running.popleft().result())
+        return out
+
     def flush(self) -> list[ParticipantMessage]:
-        """Конец работы: закрыть все задачи с тем, что успели собрать."""
-        return self._finish(None)
+        """Конец работы: закрыть все задачи с тем, что успели собрать, и дождаться потока."""
+        return self._finish(None) + self.ready(wait=True)
 
     def reset(self) -> list[ParticipantMessage]:
-        """Переподключение камеры: track_id недействительны — закрываем задачи, чистим буфер."""
-        out = self.flush()
+        """Переподключение камеры: track_id недействительны — закрываем задачи, чистим буфер.
+
+        Поток не ждём: недосчитанное придёт через ready() или следующий on_frame().
+        """
+        out = self._finish(None)
         self.buffer.reset()
         return out
 
     def _finish(self, now: datetime | None) -> list[ParticipantMessage]:
-        ready = [j for j in self._jobs if now is None or now >= j.deadline]
-        if not ready:
-            return []
-        self._jobs = [j for j in self._jobs if j not in ready]
-        return [self._process(j) for j in ready]
+        """Закрыть созревшие задачи (now=None — все): посчитать на месте или отдать в поток."""
+        ripe = [j for j in self._jobs if now is None or now >= j.deadline]
+        if ripe:
+            self._jobs = [j for j in self._jobs if j not in ripe]
+        if self.pool is None:
+            return [self._process(j) for j in ripe]
+        for j in ripe:
+            self._running.append(self.pool.submit(self._process_in_pool, j))
+        return self.ready()
+
+    def _process_in_pool(self, job: _Job) -> ParticipantMessage:
+        """Ошибка одного участника не должна остановить узел и остальных: она в логе, участник — без лица."""
+        try:
+            return self._process(job)
+        except Exception as err:  # noqa: BLE001
+            log.exception("лицо не посчитано: камера %s, событие %s, трек %s",
+                          self.camera_id, job.event_id, job.track_id)
+            return ParticipantMessage(job.event_id, self.camera_id, job.track_id, None, NO_USABLE_FACE, None,
+                                      self.service.model_version, f"error: {type(err).__name__}")
 
     def _process(self, job: _Job) -> ParticipantMessage:
         res = self.service.best_face([c.image for c in job.crops])

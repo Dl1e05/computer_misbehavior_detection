@@ -79,6 +79,13 @@ class Rule:
         self.camera_id = camera_id
         self.params = params
 
+    def prepare(self, ctx: RuleContext, stage: int) -> None:
+        """Заранее заявить тяжёлую работу, чтобы посчитать её одной пачкой на все камеры. По умолчанию ничего.
+
+        Конвейер зовёт prepare(ctx, 0) у всех камер пачки, потом у всех prepare(ctx, 1), потом update с тем же ctx.
+        update обязан работать и без prepare, с тем же результатом.
+        """
+
     def update(self, ctx: RuleContext) -> list[Detection]:
         """Вызывается на каждый кадр. Возвращает найденные события (обычно пусто)."""
         raise NotImplementedError

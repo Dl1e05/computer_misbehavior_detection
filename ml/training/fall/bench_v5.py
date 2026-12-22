@@ -12,6 +12,7 @@ import collections
 import json
 import logging
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -31,20 +32,40 @@ from vision.rules import fall_model as fm  # noqa: E402
 from vision.runtime.bus import FrameBus  # noqa: E402
 from vision.runtime.pipeline import Pipeline  # noqa: E402
 
-T = collections.defaultdict(lambda: [0, 0.0])
+T = collections.defaultdict(lambda: [0, 0.0])              # основной поток: из этого складываются мс на кадр
+SIDE = collections.defaultdict(lambda: [0, 0.0])           # другие потоки (лица): идут рядом, кадры их не ждут
+LOCK = threading.Lock()                                    # таймеры пишут оба потока
 
 
 def wrap(obj, name, label):
-    f = getattr(obj, name)
+    """Вложенные вызовы той же метки не считаем: J2 внутри зовёт score модели 1.0.0 — иначе время ступени 2 двоится."""
+    f, inside = getattr(obj, name), threading.local()        # «внутри» — у каждого потока своё
 
     def g(*a, **k):
-        t = time.perf_counter()
-        r = f(*a, **k)
-        x = T[label]
-        x[0] += 1
-        x[1] += time.perf_counter() - t
+        if getattr(inside, "on", False):
+            return f(*a, **k)
+        inside.on, t = True, time.perf_counter()
+        try:
+            r = f(*a, **k)
+        finally:
+            inside.on = False
+        spent = time.perf_counter() - t
+        with LOCK:
+            x = (T if threading.current_thread() is threading.main_thread() else SIDE)[label]
+            x[0] += 1
+            x[1] += spent
         return r
     setattr(obj, name, g)
+
+
+def timers(clear: bool = False) -> tuple[dict, dict]:
+    """Снимок таймеров: (основной поток, другие потоки)."""
+    with LOCK:
+        got = tuple({k: tuple(v) for k, v in d.items()} for d in (T, SIDE))
+        if clear:
+            T.clear()
+            SIDE.clear()
+    return got
 
 
 def memory_mb() -> int:
@@ -60,6 +81,7 @@ def main() -> None:
     p.add_argument("--src", default="")
     p.add_argument("--threads", type=int, default=0, help="torch.set_num_threads; 0 — не менять")
     p.add_argument("--fast", action="store_true", help="детектор и поза через inference/fast.py")
+    p.add_argument("--faces", action="store_true", help="с лицами участников, как на узле (снимки — во временную папку)")
     p.add_argument("--set", action="append", default=[], help="параметр fall_model: key=value")
     a = p.parse_args()
     import yaml
@@ -83,17 +105,28 @@ def main() -> None:
         rules["fall_model"] = {**rules["fall_model"],
                                **{k: yaml.safe_load(v) for k, v in (s.split("=", 1) for s in a.set)}}
     for name in rules:
-        wrap(RULES[name], "update", f"правило {name}")
+        wrap(RULES[name], "prepare", f"правило {name}: prepare")
+        wrap(RULES[name], "update", f"правило {name}: update")
     wrap(CameraTracker, "update", "трекер")
     if "fall_model" in rules:
         wrap(fm.FallModelRule, "_repaired", "  падение: поиск")
         wrap(fm.FallModelRule, "observe", "  падение: окна")
         wrap(fm.FallModelRule, "probs", "  падение: GRU")
+    if "fight" in rules:
+        from vision.analytics.fight_video import VideoFightScorer
+        wrap(VideoFightScorer, "score", "  драка: ступень 2")
+    if a.faces:
+        import tempfile
+
+        from vision.face.participants import ParticipantCollector
+        app["face"]["storage"] = tempfile.mkdtemp(prefix="bench_faces_")
+        wrap(ParticipantCollector, "on_frame", "лица: кропы (без потока — и поиск)")
+        wrap(ParticipantCollector, "_process", "  лица: участник")
     src = [a.src] if a.src else sorted(str(x) for x in (ROOT / "data/demo").glob("cam-*.*"))
     cams = [{"id": f"{Path(src[i % len(src)]).stem}-{i + 1}", "source": src[i % len(src)], "process_fps": 8,
              "realtime": True, "loop": True, "rules": rules} for i in range(a.cams)]
     ev = collections.Counter()
-    node = Pipeline(app, cams, {}, ROOT, faces=False, mqtt=False,
+    node = Pipeline(app, cams, {}, ROOT, faces=a.faces, mqtt=False,
                     on_event=lambda e: ev.update([f"{e.camera_id} {e.incident_type}/{e.event_type}"]))
     bus = FrameBus(node.sources, drop_old=True).start()
     t = time.monotonic()
@@ -101,7 +134,7 @@ def main() -> None:
         node.process(bus.next_batch(timeout=0.5))
     node.metrics.reset()
     mem0 = memory_mb()
-    T.clear()
+    timers(clear=True)
     ev.clear()
     d0, p0, busy, batches, tracks = dict(bus.dropped), dict(bus.produced), 0.0, 0, 0
     t = time.monotonic()
@@ -113,6 +146,7 @@ def main() -> None:
         batches += 1
         tracks += sum(len(o.tracks) for o in outs)
     el = time.monotonic() - t
+    main_t, side_t = timers()                                          # до close(): он дожидается лиц, это уже не замер
     bus.stop()
     node.close()
     m = node.metrics
@@ -129,8 +163,11 @@ def main() -> None:
         "vram_mb": round(torch.cuda.max_memory_allocated() / 2**20), "events": dict(ev)}, ensure_ascii=False))
     print(f"мс на кадр камеры (кадров {n}, пачек {batches}): детектор {sum(m.det_ms) / n:.1f}, поза {sum(m.pose_ms) / n:.1f}, "
           f"огонь {sum(m.fire_ms) / n:.1f}, аналитика {sum(m.analytics_ms) / n:.1f}; нужно всего <= {1000 / 8 / a.cams:.1f}")
-    for k, (c, s) in T.items():
+    for k, (c, s) in main_t.items():
         print(f"  {k:26} {1000 * s / n:6.1f} мс/кадр, вызовов {c}, {1000 * s / max(c, 1):.1f} мс/вызов")
+    for k, (c, s) in side_t.items():
+        print(f"в отдельном потоке (в мс на кадр не входит): {k.strip()} — вызовов {c}, {1000 * s / max(c, 1):.1f} мс/вызов, "
+              f"занят {100 * s / el:.1f}% времени")
 
 
 if __name__ == "__main__":

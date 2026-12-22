@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import logging
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from vision.events.outbox import Outbox
 from vision.events.publisher import Publisher
 from vision.face.participants import FACE_EVENTS, ParticipantCollector
 from vision.inference.detector import PERSON, BatchDetector
+from vision.inference.fast import FastYolo
 from vision.inference.fire import FireDetector
 from vision.inference.objects import ObjectDetector
 from vision.inference.pose import PoseEstimator, attach_poses
@@ -47,16 +49,23 @@ class FrameOut:
     objects: list = field(default_factory=list)    # треки предметов (если камере они нужны)
 
 
+METRICS_KEEP = 100_000                             # последних замеров: узел работает сутками, память не должна расти
+
+
+def _recent():
+    return field(default_factory=lambda: deque(maxlen=METRICS_KEEP))
+
+
 @dataclass
 class Metrics:
-    """Сырые замеры; агрегирует load_test.py."""
-    batch_size: list[int] = field(default_factory=list)
-    det_ms: list[float] = field(default_factory=list)
-    pose_ms: list[float] = field(default_factory=list)
-    fire_ms: list[float] = field(default_factory=list)
-    object_ms: list[float] = field(default_factory=list)
-    analytics_ms: list[float] = field(default_factory=list)     # трекеры + правила + лица, весь батч
-    latency_ms: list[tuple[float, float]] = field(default_factory=list)   # (момент, задержка кадра)
+    """Сырые замеры (последние METRICS_KEEP); агрегирует load_test.py."""
+    batch_size: deque[int] = _recent()
+    det_ms: deque[float] = _recent()
+    pose_ms: deque[float] = _recent()
+    fire_ms: deque[float] = _recent()
+    object_ms: deque[float] = _recent()
+    analytics_ms: deque[float] = _recent()                      # трекеры + правила + кропы, весь батч
+    latency_ms: deque[tuple[float, float]] = _recent()          # (момент, задержка кадра)
     frames: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     events: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     participants: dict[str, dict[str, int]] = field(default_factory=lambda: defaultdict(lambda: defaultdict(int)))
@@ -100,7 +109,7 @@ class Pipeline:
 
         self._init_models(shared)
         self._init_objects(shared)
-        self._init_faces(faces)
+        self._init_faces(faces, shared, threaded=not fast)
         self._init_publisher(mqtt)
         self._sessions: dict[str, int] = {}
 
@@ -198,7 +207,9 @@ class Pipeline:
         self.object_period = 1.0 / hz
         self.object_trackers = {c: CameraTracker.from_config(c, hz, tcfg) for c in self.object_cams}
 
-    def _init_faces(self, enabled: bool) -> None:
+    def _init_faces(self, enabled: bool, shared: "Pipeline | None" = None, threaded: bool = False) -> None:
+        """threaded — лица ищет отдельный поток, один на все камеры: ~0.4 с на участника не задерживают кадры.
+        При оценке по файлам (fast) потока нет: порядок участников должен повторяться от прогона к прогону."""
         from vision.face.face_service import FaceService
         from vision.face.storage import LocalSnapshotStorage
         from vision.face.track_buffer import TrackBuffer
@@ -206,6 +217,8 @@ class Pipeline:
         incidents = {inc for inc, _ in FACE_EVENTS}
         face_cams = {c for c, rs in self.rules.items() if any(r.incident_type in incidents for r in rs)}
         self.collectors: dict[str, ParticipantCollector] = {}
+        self.face_pool: ThreadPoolExecutor | None = None
+        self.face_service = getattr(shared, "face_service", None)      # модель лиц — одна на процесс
         if not face_cams:
             return
         if not enabled:
@@ -213,13 +226,16 @@ class Pipeline:
                 self.status.set_rule(c, "faces", "off: выключено при запуске")
             return
         cfg = dict(self.app["face"])
-        service = FaceService.from_config(cfg)
+        service = self.face_service = self.face_service or FaceService.from_config(cfg)
         storage = LocalSnapshotStorage(self.root / cfg.get("storage", "data/snapshots"))
+        if threaded:
+            self.face_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="faces")
         for c in face_cams:
             buf = TrackBuffer(keep_s=float(cfg.get("buffer_s", 5)), every_n=int(cfg.get("every_n", 3)),
                               upper_frac=float(cfg.get("upper_frac", 0.5)),
                               lost_s=float(self.app["tracker"].get("lost_s", 2.0)))
-            self.collectors[c] = ParticipantCollector(c, service, storage, buf, float(cfg.get("after_s", 2)))
+            self.collectors[c] = ParticipantCollector(c, service, storage, buf, float(cfg.get("after_s", 2)),
+                                                      pool=self.face_pool)
             self.status.set_rule(c, "faces", f"on ({service.model_version})")
 
     def _init_publisher(self, enabled: bool) -> None:
@@ -243,6 +259,8 @@ class Pipeline:
     # ---------- работа ----------
 
     def process(self, batch: list[Frame]) -> list[FrameOut]:
+        for cid, col in self.collectors.items():       # и без новых кадров: камера могла уйти в офлайн, а лицо уже готово
+            self._emit_participants(cid, col.ready())
         if not batch:
             return []
         m = self.metrics
@@ -252,7 +270,9 @@ class Pipeline:
         m.det_ms.append((time.perf_counter() - t0) * 1000)
 
         need = [i for i, f in enumerate(batch) if f.camera_id in self.pose_cams]
-        pose_by_idx = {}
+        pose_by_idx = {i: [] for i in need}
+        if not any((dets[i][:, 5] == PERSON).any() for i in need):     # людей нет ни на одной камере — скелеты не к кому
+            need = []                                                  # привязать; часть пачки не вынимаем: сдвинутся поля
         if need:                                                       # поза — вторым батчем, где нужна
             t0 = time.perf_counter()
             for i, ps in zip(need, self.pose_model([batch[i].image for i in need])):
@@ -283,15 +303,23 @@ class Pipeline:
                 m.object_ms.append((time.perf_counter() - t0) * 1000)
 
         t0 = time.perf_counter()
-        outs = [self._analytics(f, d, pose_by_idx.get(idx), fire_by_idx.get(idx), things_by_idx.get(idx))
+        # Три прохода по пачке, а не камера за камерой: в prepare правила всех камер складывают работу для общей модели,
+        # и она считает одним прогоном. Стадия 0 всех камер — раньше стадии 1 любой из них.
+        ctxs = [self._observe(f, d, pose_by_idx.get(idx), fire_by_idx.get(idx), things_by_idx.get(idx))
                 for idx, (f, d) in enumerate(zip(batch, dets))]
+        for stage in (0, 1):
+            for ctx in ctxs:
+                for r in self.rules[ctx.camera_id]:
+                    r.prepare(ctx, stage)
+        outs = [self._decide(f, ctx) for f, ctx in zip(batch, ctxs)]
         m.analytics_ms.append((time.perf_counter() - t0) * 1000)
         now = time.monotonic()
         for f in batch:
             m.latency_ms.append((now, (now - f.t_read) * 1000))
         return outs
 
-    def _analytics(self, f: Frame, dets, poses_raw, fire, things=None) -> FrameOut:
+    def _observe(self, f: Frame, dets, poses_raw, fire, things=None) -> RuleContext:
+        """Проход 1: трекер, сброс при новой сессии, кропы людей, скелеты -> то, что увидят правила камеры."""
         cid = f.camera_id
         objects = None
         if self.object_model is not None:
@@ -306,10 +334,9 @@ class Pipeline:
             objects = self.object_trackers[cid].update(dets[:0], f.image, session=f.session)
         tracks = self.trackers[cid].update(dets, f.image, session=f.session)
         self.metrics.frames[cid] += 1
-        cam_rules = self.rules[cid]
         col = self.collectors.get(cid)
         if self._sessions.get(cid) not in (None, f.session):
-            for r in cam_rules:
+            for r in self.rules[cid]:
                 r.reset()                                              # после переподключения id недействительны
             if col:
                 self._emit_participants(cid, col.reset())
@@ -319,11 +346,15 @@ class Pipeline:
 
         h, w = f.image.shape[:2]
         poses = attach_poses(tracks, poses_raw, self.match_iou) if poses_raw is not None else None
-        ctx = RuleContext(cid, f.ts, w, h, tracks, session=f.session, poses=poses, image=f.image, fire=fire,
-                          fire_names=self.fire_model.names if self.fire_model else None,
-                          objects=objects, object_names=self.object_names)
+        return RuleContext(cid, f.ts, w, h, tracks, session=f.session, poses=poses, image=f.image, fire=fire,
+                           fire_names=self.fire_model.names if self.fire_model else None,
+                           objects=objects, object_names=self.object_names)
+
+    def _decide(self, f: Frame, ctx: RuleContext) -> FrameOut:
+        """Проход 3: решения правил камеры -> события."""
+        cid, col = f.camera_id, self.collectors.get(f.camera_id)
         events = []
-        for r in cam_rules:
+        for r in self.rules[cid]:
             for d in r.update(ctx):
                 self.metrics.events[cid] += 1
                 e = self._emit_event(r, d)
@@ -331,7 +362,7 @@ class Pipeline:
                     events.append(e)
                     if col:
                         col.on_event(d, str(e.event_id))               # сам проверит, подтверждающее ли
-        return FrameOut(f, tracks, poses, events, cam_rules, objects or [])
+        return FrameOut(f, ctx.tracks, ctx.poses, events, self.rules[cid], ctx.objects or [])
 
     def set_zones(self, zones: dict) -> None:
         """Новые зоны из BE без пересборки: зона с прежней версией состояние не теряет."""
@@ -377,6 +408,17 @@ class Pipeline:
 
     def close(self) -> None:
         for cid, col in self.collectors.items():
-            self._emit_participants(cid, col.flush())
+            self._emit_participants(cid, col.flush())                  # дожидается и тех лиц, что сейчас в потоке
+        if self.face_pool:
+            self.face_pool.shutdown()
+            self.face_pool = None
         if self.publisher:
             self.publisher.stop(flush_timeout=5)
+
+    def release(self) -> None:
+        """После close(): забыть кадры и кропы людей (им положено жить face.buffer_s), оставить только модели.
+
+        Узел отдаёт такой конвейер следующему как shared, поэтому сам объект живёт до новой смены камер.
+        """
+        self.sources, self.trackers, self.rules, self.collectors = [], {}, {}, {}
+        FastYolo.forget()

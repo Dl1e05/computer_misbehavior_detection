@@ -148,3 +148,39 @@ def test_object_rules_use_classes_the_detector_gives():
     used = [r[n] for r in blocks for n in ("abandoned_object", "object_taken", "property_taken") if n in r]
     assert used and all(p.get("classes") and set(p["classes"]) <= known for p in used)
     assert not {"abandoned_object", "object_taken", "property_taken", "camera_tampering"} & set(cfg["backend_rules"])
+
+
+def test_metrics_do_not_grow_forever():
+    from vision.runtime import pipeline as pl
+    m = pl.Metrics()
+    for x in (m.batch_size, m.det_ms, m.pose_ms, m.fire_ms, m.object_ms, m.analytics_ms, m.latency_ms):
+        assert x.maxlen == pl.METRICS_KEEP
+
+
+def _face_pipeline(shared=None):
+    from types import SimpleNamespace
+
+    from vision.runtime.pipeline import Pipeline
+    p = object.__new__(Pipeline)
+    p.app, p.root = {"face": {}, "tracker": {}}, ROOT
+    p.rules = {"cam-01": [SimpleNamespace(incident_type="fight")]}
+    p.status = SimpleNamespace(set_rule=lambda *a: None)
+    p.sources, p.trackers = ["src"], {"cam-01": "tracker"}
+    p._init_faces(True, shared)
+    return p
+
+
+def test_camera_change_keeps_face_model_and_forgets_people(monkeypatch):
+    # сменили камеры в интерфейсе: модель лиц та же, кропы людей из прежнего конвейера в памяти не остаются
+    from types import SimpleNamespace
+
+    from vision.face.face_service import FaceService
+    made = []
+    monkeypatch.setattr(FaceService, "from_config",
+                        classmethod(lambda cls, cfg: made.append(1) or SimpleNamespace(model_version="v")))
+    old = _face_pipeline()
+    assert old.collectors
+    old.release()
+    assert not (old.collectors or old.rules or old.trackers or old.sources)
+    new = _face_pipeline(old)
+    assert new.face_service is old.face_service and new.collectors and len(made) == 1

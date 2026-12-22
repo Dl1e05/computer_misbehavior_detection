@@ -6,6 +6,8 @@
 ## Что работает сейчас
 - `v5_a` (`fall-gru-v5a-exp`): модель по скелету + поиск лежащего, которого потерял детектор. Включена для показа, **приёмку не прошла**.
 - Где: `configs/cameras.yaml` → `backend_rules.fall_model`; версия — `configs/app.yaml` → `backend.rule_versions.fall`. Демо-камера `cam-fall` — на старом правиле 1.0.
+- **`repeat_s` 300** (21.12, решение пользователя): после тревоги камера 5 минут молчит, чтобы ролики по кругу не давали новых инцидентов.
+  Цена: второе падение на этой камере за 5 минут теряется. Выключить — `repeat_s: 0`.
 - Откат на правило 1.0: заменить блок `fall_model:` на `fall:` с порогами `cam-fall` и убрать строку `fall` из `rule_versions`.
 - Скорость (драка K + v5_a, 4 камеры): 7.81 к/с, пропуски 1.2%. Нужны `fast: true` и `torch_threads: 4` (уже в app.yaml). Толпа на всех 4 камерах: 6.15 к/с, 23% — цель ≥ 7.6 к/с не взята.
 
@@ -59,12 +61,3 @@ python training/fall/test_v5.py --role dev --limit 60 --fast --tag <новый> 
 python training/fall/bench_v5.py --rules new --cams 4 --dur 60     # скорость, видеокарта
 ```
 `test_v5.py --role test --final` больше не запускать.
-
-## Не закоммичено (тема «падение»)
-- `src/vision/inference/{fast,detector,pose}.py`, `src/vision/rules/{fall_model,fall_track}.py`, `tests/test_{fall_model,fall_track,fast_yolo}.py`
-- `training/fall/{bench_v5,check_v5,edf_v6,fp_a,sim_a,sim_search,tail_a,test_v5,trace_v5}.py`
-- `data/splits/fall_v6_{edf,meva_check,meva_check2}.csv`, `data/annotations/fall_v6_edf.csv`
-- `reports/eval/`: `FALL_V5.md`, `FALL_V6.md`, `fall_v5_speed_{old,hare,meva}.json`, `fall_v5_v6a_{old,hare}.json`, `fall_v6{a,b}_candidate.json`, `fall_v6{a,b}_meva_check.json`
-- `docs/handoff/fall.md`. Включение v5_a — в общих `configs/app.yaml`, `configs/cameras.yaml`, `scripts/run_node.py` (вносил координатор).
-
-Коммит: `feat(ml): fall v5 speedup for 4 cameras, fall v6 rule experiments and SAFER protocol`

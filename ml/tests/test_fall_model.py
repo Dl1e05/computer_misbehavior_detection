@@ -303,3 +303,226 @@ def test_repeat_second_fall_within_repeat_s_is_silent():
 
 def test_repeat_second_fall_after_repeat_s_is_alarm():
     assert len(play_frames(two_falls(5), **V5, repeat_s=5)) == 2
+
+
+# ---------------- prepare: один прогон на все камеры ----------------
+
+class SumNet:
+    """Вместо GRU: P зависит от окна человека, поэтому перепутанные камеры дали бы другие события."""
+    config: dict = {}
+
+    def __init__(self):
+        from vision.rules.fall_track import SharedBatch
+        self.runs, self.broken = [], False
+        self.batch = SharedBatch(self)
+
+    def __call__(self, x):
+        if not len(x):                                                # как FallScorer: без людей не считает
+            return np.zeros((0, 3), np.float32)
+        self.runs.append(len(x))
+        if self.broken and (len(x) > 1 or x[0, -1, 5] > 1.5):       # 1.5 роста — признак «плохой» камеры
+            raise ValueError("сбой прогона")
+        low = x[:, -1, 5] < 0.6                                       # рамка стала ниже 0.6 от начала окна
+        lying = x[:, -1, 4] > 1.5 * x[:, -1, 5]                       # или шире, чем выше
+        return np.where(low[:, None], FALLING, np.where(lying[:, None], GROUND, OTHER)).astype(np.float32)
+
+    def ask(self, x):
+        return self.batch.add(x)
+
+
+IMG = np.zeros((480, 640, 3), np.uint8)
+CAMS = 3
+
+
+def make(net, find=lambda im, box: [], n=CAMS):
+    from vision.rules.fall_track import TrackRepair
+    rules = [FallModelRule(f"cam-{c}", dict(V5, swap_guard=True)) for c in range(n)]
+    for r in rules:
+        r.scorer, r.repair = net, TrackRepair(find)
+    return rules
+
+
+def scene(c, i):
+    """Камера c, кадр i: человек падает на кадре 10 + 3c, через 4 кадра трекер его теряет; рядом стоит другой."""
+    at, dx = 10 + 3 * c, 5.0 * c
+    box = STAND if i < at else LYING
+    tr = [] if at + 4 <= i < at + 40 else [Track(1, tuple(v + dx * (k % 2 == 0) for k, v in enumerate(box)), 0.9, 0)]
+    if c != 1:
+        tr.append(Track(2, (400.0, 100.0, 460.0, 280.0), 0.8, 0))
+    return RuleContext(f"cam-{c}", T0 + timedelta(seconds=i / FPS), 640, 480, tr, poses={2: kp(430.0)}, image=IMG)
+
+
+def step(rules, i, stages=(0, 1)):
+    ctx = [scene(c, i) for c in range(len(rules))]
+    for s in stages:
+        for r, x in zip(rules, ctx):
+            r.prepare(x, s)
+    return [r.update(x) for r, x in zip(rules, ctx)]
+
+
+def near_floor(im, box):
+    return [((62.0, 231.0, 221.0, 289.0), 0.7, kp())]
+
+
+def memory(rule):
+    """Всё, что правило помнит о треках: окна, фазы, счётчики."""
+    return {tid: repr({k: v for k, v in vars(s).items()}) for tid, s in rule._state.items()}, repr(rule.repair.mem)
+
+
+@pytest.mark.parametrize("stages", [(0, 1), (0,), (1,)])
+def test_prepare_does_not_change_anything(stages):
+    alone, joint = make(SumNet(), near_floor), make(SumNet(), near_floor)
+    total = 0
+    for i in range(90):
+        want, got = step(alone, i, ()), step(joint, i, stages)
+        assert got == want
+        assert [memory(r) for r in joint] == [memory(r) for r in alone]
+        total += sum(map(len, want))
+    assert total == CAMS                                                # падение на каждой камере узнано один раз
+
+
+def test_people_of_all_cameras_go_in_one_run():
+    net = SumNet()
+    rules = make(net)
+    step(rules, 0)
+    assert net.runs == [5]                                              # 2 + 1 + 2 человека
+    net.runs.clear()
+    step(rules, 1, ())
+    assert net.runs == [2, 1, 2]
+
+
+def test_lost_people_of_all_cameras_are_searched_in_one_run():
+    from vision.rules.fall_track import SharedBatch
+
+    class Finder:
+        runs = []
+
+        def __init__(self):
+            self.batch = SharedBatch(lambda x: self.runs.append(len(x)) or [[((62.0, 231.0, 221.0, 289.0), 0.7, kp())]] * len(x))
+
+        def ask(self, im, boxes):
+            job = self.batch.add(np.asarray(boxes))
+            return job.result
+    rules = make(SumNet(), Finder())
+    for i in range(14):
+        for r in rules:                                                 # на всех камерах одно и то же: теряем разом
+            r.update(scene(0, i))
+    ctx = [scene(0, 14) for _ in rules]
+    for s in (0, 1):
+        for r, x in zip(rules, ctx):
+            r.prepare(x, s)
+    assert Finder.runs == [CAMS]
+    for r, x in zip(rules, ctx):
+        r.update(x)
+        assert r._state[1].last_seen == pytest.approx(14 / FPS)         # находка применена на этом же кадре
+    assert Finder.runs == [CAMS]
+
+
+def test_no_people_no_run():
+    net = SumNet()
+    rule = make(net, n=1)[0]
+    ctx = RuleContext("cam-0", T0, 640, 480, [], poses={}, image=IMG)
+    rule.prepare(ctx, 0)
+    rule.prepare(ctx, 1)
+    assert rule.update(ctx) == [] and net.runs == []
+
+
+@pytest.mark.parametrize("stages", [(0,), (0, 1)])
+def test_reset_between_prepare_and_update(stages):
+    net, clean = SumNet(), SumNet()
+    rules, fresh = make(net), make(clean)
+    for i in range(12):
+        step(rules, i)
+        step(fresh[1:], i)                                              # сдвиг камер не важен: ниже сверяем только нулевую
+    ctx = [scene(c, 12) for c in range(CAMS)]
+    for s in stages:
+        for r, x in zip(rules, ctx):
+            r.prepare(x, s)
+    rules[0].reset()
+    net.runs.clear()
+    assert rules[0].update(ctx[0]) == fresh[0].update(ctx[0])           # как первый кадр новой камеры
+    assert memory(rules[0]) == memory(fresh[0])
+    for r, x in zip(rules[1:], ctx[1:]):
+        r.update(x)
+    assert net.runs[0] == 2 and sum(net.runs) == 2 + len(rules[1]._state) + len(rules[2]._state)
+
+
+def test_frame_dropped_before_update_does_not_leak():
+    """Кадр оборвался после prepare (сбой другой камеры): следующий кадр считается по своим трекам."""
+    for stages in ((0,), (0, 1)):
+        net = SumNet()
+        rule = make(net, n=1)[0]
+        old, new = scene(0, 0), scene(0, 1)
+        new.tracks = new.tracks[:1]
+        for s in stages:
+            rule.prepare(old, s)
+        for s in (0, 1):
+            rule.prepare(new, s)
+        rule.update(new)
+        assert net.runs == [1]                                          # окна старого кадра (двое) не считали
+        rule.prepare(old, 0)
+        rule.update(new)                                                # и update чужого кадра идёт обычным путём
+        assert rule._ahead is None and rule.repair.half is None
+
+
+def test_failed_run_hits_only_its_camera():
+    net = SumNet()
+    rules = make(net)[1:2] + make(net)[1:2]                             # две камеры по одному человеку
+    ctx = [scene(1, 0), scene(1, 0)]
+    for r, x in zip(rules, ctx):
+        r.update(x)
+    ctx = [scene(1, 1), scene(1, 1)]
+    ctx[1].tracks = [Track(1, (100.0, 0.0, 160.0, 400.0), 0.9, 0)]      # вдвое выше прежнего
+    net.broken = True
+    for s in (0, 1):
+        for r, x in zip(rules, ctx):
+            r.prepare(x, s)
+    assert rules[0].update(ctx[0]) == []
+    with pytest.raises(ValueError):
+        rules[1].update(ctx[1])
+    net.broken = False
+    ctx = [scene(1, 2), scene(1, 2)]
+    for s in (0, 1):
+        for r, x in zip(rules, ctx):
+            r.prepare(x, s)
+    assert [r.update(x) for r, x in zip(rules, ctx)] == [[], []]        # следующий кадр — как обычно
+
+
+def test_failed_search_raises_in_update_not_in_prepare():
+    def boom(im, box):
+        raise ValueError("сбой поиска")
+    rule = make(SumNet(), boom, n=1)[0]
+    for i in range(14):
+        step([rule], i)
+    ctx = scene(0, 14)                                                  # трек пропал — нужен поиск
+    rule.prepare(ctx, 0)
+    rule.prepare(ctx, 1)
+    with pytest.raises(ValueError):
+        rule.update(ctx)
+    step([rule], 15)
+
+
+def test_own_probs_are_used_after_prepare():
+    script = [OTHER] * 8 + [FALLING] * 3 + [GROUND] * 60
+    rule, out = Scripted(script, fall_thr=0.9, still_s=2.0), []
+    for i in range(len(script)):
+        ctx = RuleContext("cam-test", T0 + timedelta(seconds=i / FPS), 640, 480, [Track(1, BOX, 0.9, 0)], poses={1: kp()})
+        rule.prepare(ctx, 0)
+        rule.prepare(ctx, 1)
+        out += rule.update(ctx)
+    assert len(out) == 1
+
+
+def test_scorer_is_shared_and_joint_answer_is_the_same(tmp_path):
+    import torch
+    from vision.rules.fall_model import FallScorer, make_net
+
+    torch.manual_seed(0)
+    path = tmp_path / "w.pt"
+    torch.save({"state_dicts": [make_net().state_dict() for _ in range(5)], "config": {}}, path)
+    a, b = (FallModelRule(c, {"weights": str(path)}) for c in ("cam-1", "cam-2"))
+    assert a.scorer is b.scorer
+    xs = [np.random.default_rng(i).normal(size=(n, STEPS, FEAT)).astype(np.float32) for i, n in enumerate((1, 4, 2))]
+    jobs = [a.scorer.ask(x) for x in xs]
+    for j, x in zip(jobs, xs):
+        assert np.allclose(j.result(), a.scorer(x), atol=1e-6)

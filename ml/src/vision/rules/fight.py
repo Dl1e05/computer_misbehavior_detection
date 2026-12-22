@@ -29,7 +29,8 @@
      склеенный с последней тревогой (тот же episode_id, без suspicion и confirmation), где бы он ни был в кадре.
      Отсчёт — от подтверждения, повторы его не продлевают: драка всё идёт — новая тревога раз в repeat_s. Нужно для
      демо-роликов по кругу (каждый круг — новые треки и новая «драка»); цена — вторая драка на той же камере в
-     эти repeat_s тоже не придёт. 0 — выключено.
+     эти repeat_s тоже не придёт. Эпизод, открытый ещё до тревоги, с её приходом тоже замолкает (22.12): его
+     suspicion мог уже уйти, confirmation не будет — такое подозрение закроет таймер BE. 0 — выключено.
    Без подтверждения ML больше ничего не шлёт: 10-секундный таймер — задача BE.
 
 Эпизод привязан к людям: группа на следующем кадре продолжает эпизод, если в ней
@@ -174,6 +175,8 @@ class FightRule(Rule):
             ep.last_score = score
             if score >= self.suspect_thr:
                 ep.last_active = now
+            if not ep.confirmed and self._quiet(now):     # открылся до тревоги другого эпизода — тоже молчит
+                ep.confirmed = ep.merged = True
             if ep.confirmed:
                 continue
             if self.confirm_scorer is not None:           # ступень 2: своя оценка, только на эпизоде
@@ -258,11 +261,16 @@ class FightRule(Rule):
             out.append(self._event(CONFIRMATION, ep, sorted(ep.members & set(group)) or group, s2, ctx, confs))
         return out
 
+    def _quiet(self, now: datetime) -> bool:
+        """repeat_s: на камере недавно была тревога."""
+        return bool(self.repeat_s > 0 and self._last_alarm
+                    and (now - self._last_alarm[0]).total_seconds() <= self.repeat_s)
+
     def _merged(self, group: list[int], boxes: dict, now: datetime) -> _Episode | None:
         """merge_s: новый эпизод — продолжение недавней подтверждённой драки (общий участник или рамки групп
         пересекаются)? -> эпизод с её episode_id, уже подтверждённый. Иначе None.
         repeat_s: недавно была тревога на камере — любой новый эпизод молчит так же."""
-        if self.repeat_s > 0 and self._last_alarm and (now - self._last_alarm[0]).total_seconds() <= self.repeat_s:
+        if self._quiet(now):
             return _Episode(self._last_alarm[1], set(group), now, now, confirmed=True, merged=True)
         if self.merge_s <= 0:
             return None

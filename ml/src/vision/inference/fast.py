@@ -2,7 +2,7 @@
 
 Куда уходило время predict() на 4 кадрах (RTX 4060 Laptop, FALL_V5.md): сеть 10.6 мс из 20.4, остальное —
 подготовка кадров (её детектор и поза делали каждый заново) и NMS по одному кадру с ожиданием видеокарты.
-Здесь: TorchScript вместо слоёв на Python, одна подготовка на детектор и позу, одна пересылка с видеокарты
+Здесь: TorchScript вместо слоёв на Python, одна подготовка на детектор, позу и огонь, одна пересылка с видеокарты
 на всю пачку, NMS на CPU. Порядок действий и точность чисел — как у ultralytics: решения правил не меняются.
 """
 from __future__ import annotations
@@ -48,7 +48,7 @@ def traced(backend, shape: tuple[int, int, int, int], warm=(1, 1, 2, 3, 4)):
 class FastYolo:
     """images (BGR) -> [(N, 6 + доп.) float32: x1, y1, x2, y2, conf, cls, ...] в пикселях кадра."""
 
-    _prepared = (None, None, None)       # (ключ, кадры, тензор) последней пачки: поза идёт сразу за детектором
+    _prepared = (None, None, None)       # (ключ, кадры, тензор) последней пачки: поза и огонь идут сразу за детектором
 
     _shared: dict = {}
 
@@ -60,6 +60,11 @@ class FastYolo:
             from ultralytics import YOLO
             cls._shared[key] = cls(YOLO(weights), *args)
         return cls._shared[key]
+
+    @classmethod
+    def forget(cls) -> None:
+        """Не держать последнюю пачку кадров (камеры выключены или меняются)."""
+        cls._prepared = (None, None, None)
 
     def __init__(self, yolo, imgsz: int, conf: float, device, half: bool = True):
         import torch
@@ -79,9 +84,16 @@ class FastYolo:
 
         t, key = self._torch, (self.imgsz, self.stride, str(self.device), self.dtype)
         k, ims, x = FastYolo._prepared
-        if k == key and len(ims) == len(images) and all(a is b for a, b in zip(ims, images)):
-            return x
-        box = LetterBox((self.imgsz, self.imgsz), auto=len({i.shape for i in images}) == 1, stride=self.stride)
+        same = len({i.shape for i in images}) == 1
+        if k == key:
+            at = {id(im): i for i, im in enumerate(ims)}
+            idx = [at.get(id(im)) for im in images]
+            if idx == list(range(len(ims))):
+                return x
+            # часть пачки детектора (огонь смотрит кадры реже): поля вокруг кадра должны выйти теми же
+            if None not in idx and same == (len({i.shape for i in ims}) == 1):
+                return x[idx]
+        box = LetterBox((self.imgsz, self.imgsz), auto=same, stride=self.stride)
         x = t.from_numpy(np.stack([box(image=i) for i in images])).to(self.device)
         x = x.permute(0, 3, 1, 2).contiguous().flip(1).to(self.dtype).div_(255)
         FastYolo._prepared = (key, list(images), x)

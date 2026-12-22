@@ -115,7 +115,7 @@ class FireVerifier:
 class FireDetector:
     def __init__(self, weights: str = "weights/fire_yolo26n.pt", imgsz: int = 640,
                  conf: float = 0.25, device: int | str = 0, half: bool = True,
-                 verifier: str = "", verifier_thr: dict | None = None):
+                 verifier: str = "", verifier_thr: dict | None = None, fast: bool = False):
         self.weights = weights
         self.verifier: FireVerifier | None = None
         self.model = None
@@ -134,6 +134,10 @@ class FireDetector:
         fp16 = half and device != "cpu"
         self.kw = dict(imgsz=imgsz, conf=conf, device=device,
                        quantize=16 if fp16 else None, verbose=False)
+        self.fast = None
+        if fast and device != "cpu":                 # те же рамки без обвязки ultralytics (inference/fast.py)
+            from vision.inference.fast import FastYolo
+            self.fast = FastYolo.shared(weights, imgsz, conf, device, half)
         if verifier:
             self.verifier = FireVerifier(verifier, device, half, verifier_thr)
 
@@ -152,7 +156,8 @@ class FireDetector:
     def __call__(self, images: Sequence[np.ndarray]) -> list[np.ndarray]:
         if not self.available or not images:
             return [np.empty((0, 6), np.float32) for _ in images]
-        out = [boxes_to_array(r.boxes) for r in self.model.predict(list(images), **self.kw)]
+        out = (self.fast(images) if self.fast is not None
+               else [boxes_to_array(r.boxes) for r in self.model.predict(list(images), **self.kw)])
         return self.verifier.filter(images, out, self.names) if self.verifier else out
 
 

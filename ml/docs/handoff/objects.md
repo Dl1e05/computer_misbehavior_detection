@@ -71,18 +71,4 @@
 .venv/Scripts/python.exe training/theft/replay.py --tag x1280 --variants training/theft/variants_dev.json --out dev_new
 ```
 
-Строки для `docs/SOURCES.txt` и `ml/CLAUDE.md` ещё не внесены: текст в отчёте, раздел «Для общих файлов». `training/theft/run_test_v1.sh` больше не запускать.
-
-## Не закоммичено (тема предметов)
-
-- Изменены: `src/vision/analytics/places.py`, `src/vision/inference/objects.py`, `src/vision/rules/objects.py`, `tests/test_objects_training.py`,
-  `tests/test_property_taken.py`, `training/objects/{eval_recall,review}.py`, `training/theft/{replay,trace_objects}.py`,
-  `data/annotations/objects_dev.csv`, `reports/eval/OBJECTS_V1.md`.
-- Новые: `training/objects/visible.py`, `training/theft/run_test_v1.sh`, `training/theft/variants_*.json`,
-  `data/annotations/objects_visible_{dev,test}.csv`, `reports/eval/OBJECTS_V1_shared.patch`, `reports/eval/objects_recall_*.json` и
-  `objects_rules_*.json`, этот файл.
-- Подключение 21.12: `configs/app.yaml`, `configs/cameras.yaml`, `scripts/run_node.py`, `tests/test_node_config.py` (в этих четырёх есть и
-  правки других тем), `src/vision/runtime/pipeline.py`, `src/vision/events/{schema,builder}.py`, `scripts/export_contract.py`,
-  `examples/events/` (2 файла).
-- Свои строки в общих файлах: `reports/eval/test_runs.csv` (3), `reports/experiments.csv` (1).
-- Последний полный pytest — 21.12 после подключения, прошли все 409.
+Строки для `docs/SOURCES.txt` ещё не внесены: текст в отчёте, раздел «Для общих файлов». Итоги уже в `docs/HISTORY.md`. `training/theft/run_test_v1.sh` больше не запускать.

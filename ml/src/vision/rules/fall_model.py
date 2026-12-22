@@ -42,7 +42,7 @@ import numpy as np
 
 from vision.inference.pose import iou
 from vision.rules.base import Detection, Participant, Rule, RuleContext, register
-from vision.rules.fall_track import LyingFinder, TrackRepair
+from vision.rules.fall_track import LyingFinder, SharedBatch, TrackRepair
 
 ROOT = Path(__file__).resolve().parents[3]
 WINDOW_S, STEPS = 2.0, 16
@@ -166,6 +166,17 @@ class _Ensemble:
 class FallScorer:
     """Ансамбль моделей фолдов: среднее softmax."""
 
+    _loaded: dict = {}
+
+    @classmethod
+    def shared(cls, weights: str, device: str = "cpu") -> "FallScorer":
+        """Один на процесс: только так окна разных камер попадают в одну пачку (ask)."""
+        path = Path(weights)
+        key = (str(path if path.is_absolute() else ROOT / path), str(device))
+        if key not in cls._loaded:
+            cls._loaded[key] = cls(weights, device)
+        return cls._loaded[key]
+
     def __init__(self, weights: str, device: str = "cpu"):
         import torch
 
@@ -175,9 +186,14 @@ class FallScorer:
         ck = torch.load(path, map_location="cpu", weights_only=False)
         self.config = ck.get("config", {})
         self.net = _Ensemble(ck["state_dicts"], device)
+        self.batch = SharedBatch(self.net)
 
     def __call__(self, x: np.ndarray) -> np.ndarray:       # (n, T, FEAT) -> (n, 3)
         return self.net(x) if len(x) else np.zeros((0, len(CLASSES)), np.float32)
+
+    def ask(self, x: np.ndarray):
+        """То же одной пачкой на все камеры -> заявка, ответ — result()."""
+        return self.batch.add(x)
 
 
 # ---------------- правило ----------------
@@ -212,6 +228,15 @@ class _State:
     fell_p: float = 0.0
 
 
+@dataclass
+class _Ahead:
+    """Что prepare уже сделал для кадра ctx."""
+    ctx: RuleContext
+    seen: tuple | None = None        # (ctx с продолженными треками, now, треки, признаки) — после этапа 1
+    job: object = None               # заявка в GRU
+    error: Exception | None = None   # бросит update: сбой одной камеры не срывает подготовку остальных
+
+
 @register("fall_model")
 class FallModelRule(Rule):
     incident_type = "fall"
@@ -238,7 +263,7 @@ class FallModelRule(Rule):
         self.recall_s, self.carry_s = float(p.get("recall_s") or 0.0), float(p.get("carry_s") or 0.0)
         self.repair = TrackRepair(LyingFinder(**(p.get("finder") or {})),
                                   delay=bool(p.get("search_delay", False))) if p.get("repair") else None
-        self.scorer = FallScorer(p["weights"], p.get("device", "cpu")) if p.get("weights") else None
+        self.scorer = FallScorer.shared(p["weights"], p.get("device", "cpu")) if p.get("weights") else None
         # repeat_s > 0 (21.12): после тревоги на камере repeat_s секунд новые падения на ней не шлём (демо-ролик по
         # кругу даёт «новое» падение каждый круг). Цена — второе падение на той же камере в эти секунды не придёт.
         self.repeat_s = float(p.get("repeat_s", 0.0))
@@ -248,10 +273,12 @@ class FallModelRule(Rule):
         self.steps = int(cfg.get("steps", STEPS))
         self._state: dict[int, _State] = {}
         self._t0: datetime | None = None
+        self._ahead: _Ahead | None = None
+        self._job = None                           # заявка в GRU для probs текущего update
 
     def reset(self) -> None:
         self._state.clear()
-        self._t0 = None
+        self._t0 = self._ahead = self._job = None  # заявки без хозяина из общих пачек пропадают сами
         if self.repair:
             self.repair.reset()
 
@@ -275,12 +302,39 @@ class FallModelRule(Rule):
     def probs(self, ctx: RuleContext, x: np.ndarray) -> np.ndarray:
         if self.scorer is None:
             raise RuntimeError("fall_model: не заданы weights")
-        return self.scorer(x)
+        job, self._job = self._job, None
+        return job.result() if job is not None else self.scorer(x)
+
+    def prepare(self, ctx: RuleContext, stage: int) -> None:
+        """0 — разобрать треки и заявить поиск пропавших; 1 — применить находки, обновить окна, заявить GRU."""
+        a = self._ahead
+        try:
+            if stage == 0 and (a is None or a.ctx is not ctx):
+                a = self._ahead = _Ahead(ctx)      # прошлый кадр, не доведённый до update, забываем
+                if self.repair:
+                    self.repair.begin(self._now(ctx), ctx.tracks, ctx.poses or {}, ctx.image)
+            elif stage == 1 and a is not None and a.ctx is ctx and a.seen is None and a.error is None:
+                full = self._repaired(ctx) if self.repair else ctx
+                a.seen = (full, *self.observe(full))
+                if len(a.seen[3]) and hasattr(self.scorer, "ask"):
+                    a.job = self.scorer.ask(a.seen[3])
+        except Exception as err:
+            a.error = err
 
     def update(self, ctx: RuleContext) -> list[Detection]:
-        if self.repair:
-            ctx = self._repaired(ctx)
-        now, tracks, x = self.observe(ctx)
+        if self._ahead is not None:
+            self.prepare(ctx, 1)                   # этап 1 могли не позвать
+        a, self._ahead = self._ahead, None
+        if a is not None and a.ctx is ctx:
+            if a.error is not None:
+                raise a.error
+            (ctx, now, tracks, x), self._job = a.seen, a.job
+        else:
+            self._job = None
+            if self.repair:
+                self.repair.half = None
+                ctx = self._repaired(ctx)
+            now, tracks, x = self.observe(ctx)
         probs = self.probs(ctx, x)
         poses = ctx.poses or {}
         out = []
@@ -395,9 +449,15 @@ class FallModelRule(Rule):
                          occurred_at=ctx.ts, confidence=round(conf, 3),
                          participants=[Participant(t.track_id, ctx.norm_bbox(t.bbox), round(float(t.conf), 3))])
 
-    def _repaired(self, ctx: RuleContext) -> RuleContext:
+    def _now(self, ctx: RuleContext) -> float:
         self._t0 = self._t0 or ctx.ts
-        got = self.repair.update((ctx.ts - self._t0).total_seconds(), ctx.tracks, ctx.poses or {}, ctx.image)
+        return (ctx.ts - self._t0).total_seconds()
+
+    def _repaired(self, ctx: RuleContext) -> RuleContext:
+        if self.repair.half is not None:           # этот кадр уже начат в prepare(ctx, 0)
+            got = self.repair.finish()
+        else:
+            got = self.repair.update(self._now(ctx), ctx.tracks, ctx.poses or {}, ctx.image)
         return replace(ctx, tracks=[t for t, _, _ in got], poses={t.track_id: k for t, k, _ in got if k is not None})
 
     @staticmethod

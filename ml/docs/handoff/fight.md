@@ -11,6 +11,8 @@
   + оценка r2plus1d 1.0.0, ансамбль 5 голов; сам подгружает `weights/fight/1.0.0/video.pt`), `confirm_thr` 0.85.
   `suspect2_thr` 0.6 — подозрение уходит, только если ступень 2 ≥ 0.6. **`merge_s` 15** — повторный эпизод той же драки
   (общий участник или та же область, ≤ 15 с после подтверждённого) идёт с тем же `episode_id`, без новых тревог.
+- **`repeat_s` 300** (21.12, решение пользователя): после тревоги камера 5 минут молчит, чтобы ролики по кругу не давали новых инцидентов.
+  Цена: вторая драка на этой камере за 5 минут теряется. Выключить — `repeat_s: 0`.
 - **cam-fight и другие камеры в `cameras.yaml` намеренно на 1.0.0** (`fight: &fight_m2m3`): это база для скриптов оценки.
 - **Откат:** в `backend_rules` заменить блок на `fight: *fight_m2m3` и убрать `fight` из `backend.rule_versions`.
   Только склейку выключить — `merge_s: 0`.
@@ -68,9 +70,3 @@
   (события на демо-ролике), `eval_v9.py` (гейт по трассе), `ucf_windows.py --leaks` (повторы), `train_j2.py`, `sweep_j2.py`.
 - Замер скорости: `runs/fight/v9/bench/run.sh` (через `training/fall/bench_v5.py --fast --threads 4`; перед GPU — `data/GPU_BUSY.txt`).
 - Данные: `data/annotations/ubi_fight_*.csv`, `ucf_*.csv`; списки `data/splits/fight_*`; трассы `data/processed/fight/trace_j/`.
-
-## Не закоммичено (тема драки)
-
-`src/vision/rules/fight.py`, `src/vision/analytics/fight_scorer.py`, `tests/test_fight_rule.py`, `tests/test_fight_skeleton.py`,
-`reports/eval/FIGHT_V9.md`, `training/fight/demo_events.py`, `training/fight/merge_v9.py`, `docs/handoff/fight.md`
-(ступень 1 пачкой, `merge_s`, отчёт 20.12). Остальное V9 — в коммите 8ab3e02.

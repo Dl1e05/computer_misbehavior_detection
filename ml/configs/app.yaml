@@ -25,6 +25,7 @@ fire:                      # только для камер с правилом 
   conf: 0.25
   device: 0
   half: true
+  fast: true               # те же рамки без обвязки ultralytics, кадр готовит детектор (inference/fast.py); только на GPU. Откат: false
 
 tracker:                   # стадия Analytics: свой трекер на КАЖДУЮ камеру
   type: bytetrack          # план Б: botsort (пока не подключён)

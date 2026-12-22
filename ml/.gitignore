@@ -5,6 +5,7 @@ __pycache__/
 runs/
 .env
 CLAUDE.md
+CLAUDE_old_*.txt
 
 #Веса и модели
 weights/*

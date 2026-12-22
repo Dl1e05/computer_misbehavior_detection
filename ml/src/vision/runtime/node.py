@@ -118,4 +118,5 @@ class Node:
                 poller.stop()
                 bus.stop()
                 pipeline.close()
-            shared = pipeline
+            pipeline.release()                      # новому конвейеру — только модели, кадры людей забываем сразу
+            shared, pipeline, bus = pipeline, None, None

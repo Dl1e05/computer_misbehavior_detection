@@ -313,3 +313,13 @@ def test_repeat_needs_confirmation_first():
     # подозрение без подтверждения окно не открывает
     ev, _ = scene(fighting(1.5) + calm(6) + fighting(4, a=(1400, 3), b=(1500, 4)), repeat_s=60)
     assert [e.event_type for e in ev] == ["suspicion", "suspicion", "confirmation"]
+
+
+def test_repeat_silences_episode_opened_before_the_alarm():
+    # две драки сразу в разных местах: вторая началась до первой тревоги, но в тихие минуты молчит и она
+    a, b = fighting(8), fighting(8, a=(1400, 3), b=(1500, 4))
+    frames = [x if i < 0.5 * FPS else {**x, **y} for i, (x, y) in enumerate(zip(a, b))]
+    count = lambda ev: [e.event_type for e in ev].count("confirmation")
+    assert count(scene(frames, repeat_s=0)[0]) == 2
+    ev, r = scene(frames, repeat_s=60)
+    assert count(ev) == 1 and len(r._episodes) == 2

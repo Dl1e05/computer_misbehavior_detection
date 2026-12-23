@@ -59,7 +59,9 @@ def input_args(args, devices: list[str]) -> list[str]:
         if args.url.startswith("rtsp"):
             a += ["-rtsp_transport", "tcp"]
         elif args.url.startswith("http"):
-            a += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "3"]
+            a += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "3",
+                  # В MJPEG нет меток времени: без часов картинка постепенно отстаёт
+                  "-use_wallclock_as_timestamps", "1"]
         return a + ["-i", args.url]
     if sys.platform != "win32":
         return ["-f", "v4l2", "-video_size", args.size, "-i", args.device or "/dev/video0"]

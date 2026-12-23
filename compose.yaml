@@ -170,6 +170,7 @@ services:
       MTX_AUTHINTERNALUSERS_3_PASS: ${CAMERA_PUBLISH_PASSWORD:?set CAMERA_PUBLISH_PASSWORD in .env}
     volumes:
       - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+      - ./mediamtx/phones:/phones:ro
       - ./ml/data/demo:/videos:ro
       - media_recordings:/recordings
     ports:

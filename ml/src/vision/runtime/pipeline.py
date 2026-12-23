@@ -345,6 +345,8 @@ class Pipeline:
             objects = self.object_trackers[cid].update(dets[:0], f.image, session=f.session)
         tracks = self.trackers[cid].update(dets, f.image, session=f.session)
         self.metrics.frames[cid] += 1
+        if self.feedback and self.feedback.clips:                      # датасет из работы: последние секунды — в памяти
+            self.feedback.clips.frame(cid, f.ts, f.image)
         col = self.collectors.get(cid)
         if self._sessions.get(cid) not in (None, f.session):
             for r in self.rules[cid]:

@@ -1,2 +1,5 @@
 # Secrets of the root docker compose (copy of .env.example)
 /.env
+
+# Addresses of the phones used as cameras (copy of phones.example.txt)
+/mediamtx/phones/phones.txt

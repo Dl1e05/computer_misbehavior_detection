@@ -320,7 +320,7 @@ def test_pipeline_held_alarm_goes_nowhere(send):
     log, saved = [], []
     p = make(log, cams=("a",), rules={"a": [HoldRule(log, "a")]}, faces=True)
     p._emit_event = lambda rule, d: SimpleNamespace(event_id="e", incident_type="fall", model_version="m")
-    p.feedback = SimpleNamespace(check=lambda d: Verdict(send), record=lambda d, i, v, m="": saved.append(i))
+    p.feedback = SimpleNamespace(clips=None, check=lambda d: Verdict(send), record=lambda d, i, v, m="": saved.append(i))
     out = p.process([frame("a")])[0]
     assert len(out.events) == send and (("on_event", "a") in log) == send and saved == (["e"] if send else [None])
     assert p.rules["a"][0].held == (None if send else (1, True)) and p.metrics.held["a"] == (not send)
@@ -415,3 +415,4 @@ def test_held_fight_is_checked_again():
 def test_config_is_safe_by_default():
     cfg = yaml.safe_load((ROOT / "configs/app.yaml").read_text(encoding="utf-8"))["feedback"]
     assert cfg["auto_enable"] is False and cfg["learn"] == ["fall"] and cfg["limits"]["min_real"] >= 30
+    assert cfg["clips"]["enabled"] is False and cfg["clips"]["cameras"] == []              # видео людей — только явно

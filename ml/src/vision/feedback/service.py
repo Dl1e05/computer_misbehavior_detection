@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
+from vision.feedback.clips import ClipRecorder
 from vision.feedback.labels import SourceError
 from vision.feedback.learner import checks, train
 from vision.feedback.store import Store
@@ -75,6 +76,8 @@ class Feedback:
         folder = Path(root) / cfg.get("storage", "data/feedback")
         self.store, self.versions = Store(folder / "feedback.sqlite"), Versions(folder)
         self.versions.refresh()
+        clips = cfg.get("clips") or {}                                     # видео — только включено явно и камера названа
+        self.clips = ClipRecorder(clips, folder / "clips") if clips.get("enabled") and clips.get("cameras") else None
         self._held = Counter()
         self._times: OrderedDict[str, float] = OrderedDict()                # эпизод драки -> время подозрения
         self._control: OrderedDict[str, bool] = OrderedDict()              # эпизод -> контрольный ли
@@ -132,10 +135,16 @@ class Feedback:
             self._queue.put_nowait(s)
         except queue.Full:
             log.error("очередь обучения полна — тревога в обучение не попадёт")
+            return
+        if self.clips is not None and event_id is not None:                # придержанную оператор не видел — метки не будет
+            self.clips.alarm({k: s[k] for k in ("id", "incident_type", "camera_id", "occurred_at", "confidence", "model_version")})
 
     # ---------- свой поток ----------
 
     def start(self) -> "Feedback":
+        if self.clips is not None:
+            log.warning("ролики тревог пишутся с камер: %s", ", ".join(sorted(self.clips.cameras)))
+            self.clips.start()
         self._thread = threading.Thread(target=self._run, name="feedback", daemon=True)
         self._thread.start()
         return self
@@ -145,12 +154,17 @@ class Feedback:
         if self._thread is not None:
             self._thread.join(timeout=15)
         self.drain()
+        if self.clips is not None:
+            self.clips.stop()
+            self.clips.write()
 
     def _run(self) -> None:
         due = 0.0
         while not self._stop.is_set():
             try:
                 self.drain(timeout=1.0)
+                if self.clips is not None:
+                    self.clips.write()
                 if time.monotonic() >= due:
                     due = time.monotonic() + self.poll_s
                     self.poll()
@@ -176,6 +190,8 @@ class Feedback:
             n = self.store.label(self.source.fetch(since - 60), time.time())
             if n:
                 log.info("решений оператора получено: %d", n)
+        if self.clips is not None:
+            self.clips.clean(self.store.rows(), time.time())
         for kind in sorted(self.types):
             rows = self.store.rows(kind)
             self._watch(kind, rows)

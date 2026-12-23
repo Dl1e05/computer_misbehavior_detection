@@ -6,6 +6,7 @@
     python -m vision.feedback off fall                  # выключить слой: тревоги как без него
     python -m vision.feedback use fall u002             # вернуть в тень старую версию
     python -m vision.feedback label <event_id> real     # решение вручную: real | false
+    python -m vision.feedback dataset                   # ролики с ответами -> dataset.csv для дообучения самой модели
 
 Запускать из ml/ с PYTHONPATH=src; в контейнере: docker compose exec -e PYTHONPATH=src ml python -m vision.feedback status
 """
@@ -19,6 +20,7 @@ from pathlib import Path
 
 import yaml
 
+from vision.feedback.clips import build_dataset
 from vision.feedback.labels import Decision
 from vision.feedback.learner import checks
 from vision.feedback.service import retrain, shadow_stats
@@ -56,10 +58,18 @@ def report(store: Store, versions: Versions, cfg: dict) -> str:
     return "\n".join(out)
 
 
+def dataset_report(path: Path, count) -> str:
+    waiting = count.pop("без ответа", 0)
+    out = [f"{TITLES.get(k, k)}: {'настоящих' if label == 'positive' else 'ложных'} {n} "
+           f"({'обучение' if split == 'dev' else 'проверка'})" for (k, label, split), n in sorted(count.items())]
+    return "\n".join((out or ["Роликов с ответом оператора ещё нет."]) + [f"ждут ответа: {waiting}", f"список: {path}"])
+
+
 def main(argv=None, root: Path = ROOT) -> int:
     p = argparse.ArgumentParser(description="Обучение на решениях оператора")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
+    sub.add_parser("dataset")
     for name in ("train", "approve", "off", "use"):
         s = sub.add_parser(name)
         s.add_argument("type")
@@ -76,6 +86,8 @@ def main(argv=None, root: Path = ROOT) -> int:
     try:
         if a.cmd == "status":
             print(report(store, versions, cfg))
+        elif a.cmd == "dataset":
+            print(dataset_report(*build_dataset(folder / "clips", store.rows(), root)))
         elif a.cmd == "label":
             n = store.label([Decision(a.answer == "real", a.event_id, source="вручную")], time.time())
             print("записано" if n else "нет такой отправленной тревоги без решения")

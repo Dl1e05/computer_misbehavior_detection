@@ -31,6 +31,14 @@ class Participant:
 
 
 @dataclass
+class Learn:
+    """Числа, по которым модель решила: для обучения на решениях оператора (vision/feedback). В BE не уходят."""
+    space: str                                 # файл весов: признаки разных моделей не смешиваем
+    x: Any                                     # вектор признаков
+    raw: Any = None                            # вход модели (окна скелета)
+
+
+@dataclass
 class Detection:
     """Что нашло правило. Поля совпадают с Event из шага 8."""
     incident_type: str                         # zone_intrusion / fall / fight / fire
@@ -44,6 +52,8 @@ class Detection:
     episode_id: str | None = None
     bbox: tuple[float, float, float, float] | None = None   # доли 0–1; для fire — рамка очага
     extra: dict[str, Any] = field(default_factory=dict)      # поля новых типов: line_id, direction, dwell_s, count, tamper_type
+    learn: Learn | None = field(default=None, compare=False, repr=False)
+    force: bool = field(default=False, compare=False)        # отправить, даже если слой обучения считает тревогу ложной
 
 
 @dataclass
@@ -89,6 +99,10 @@ class Rule:
     def update(self, ctx: RuleContext) -> list[Detection]:
         """Вызывается на каждый кадр. Возвращает найденные события (обычно пусто)."""
         raise NotImplementedError
+
+    def on_held(self, dets: list[Detection], quiet: bool) -> None:
+        """Слой обучения придержал эти тревоги: BE их не увидит. quiet — в этом кадре не ушло ни одной другой,
+        значит, пауза repeat_s после «тревоги» начинаться не должна."""
 
     def set_zones(self, zones: list) -> None:
         """Новые зоны камеры на ходу (из BE). Изменились — состояние правила начинается заново."""

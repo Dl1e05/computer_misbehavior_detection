@@ -130,6 +130,13 @@ def test_phase_and_reset():
     assert r.phase_of(1) is None
 
 
+def test_phase_waits_for_stage2_and_silent_repeat_is_not_a_fight():
+    assert staged(fighting(8), [0.1], suspect2_thr=0.5)[1].phase_of(1) is None
+    assert staged(fighting(8), [0.6], suspect2_thr=0.5)[1].phase_of(1) == "suspicion"
+    ev, r = scene(fighting(4) + calm(8) + fighting(4), repeat_s=300)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] and r.phase_of(1) == "suspicion"
+
+
 def test_scorer_is_pluggable():
     assert isinstance(make_scorer("heuristic"), HeuristicFightScorer)
     with pytest.raises(ValueError):

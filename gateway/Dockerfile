@@ -3,6 +3,7 @@
 #   /app/        operator UI (frontend/, built for /app/)
 #   /api/        backend API, including the realtime WebSocket
 #   /media/      MediaMTX (WebRTC/WHEP)
+#   /live/       ML node: live boxes and model switches
 #
 #   docker build -f gateway/Dockerfile -t crimetor-gateway .
 #
@@ -24,8 +25,9 @@ FROM nginx:1.29-alpine
 # even while an upstream is down.
 ENV API_UPSTREAM=http://api:8000 \
     MEDIA_UPSTREAM=http://mediamtx:8889 \
+    ML_UPSTREAM=http://ml:8090 \
     RESOLVER=127.0.0.11 \
-    NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|MEDIA_UPSTREAM|RESOLVER)$
+    NGINX_ENVSUBST_FILTER=^(API_UPSTREAM|MEDIA_UPSTREAM|ML_UPSTREAM|RESOLVER)$
 
 # Only page files of the landing: never its notes (BILLING.md).
 COPY landing/*.html landing/*.css landing/*.js /usr/share/nginx/html/

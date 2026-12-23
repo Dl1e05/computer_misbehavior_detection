@@ -7,6 +7,10 @@ import { CAMERA_STATUS_DOT } from '@/entities/camera/styles'
 import { useCamera } from '@/entities/camera/use-camera'
 import { useCameraStatus } from '@/entities/camera/use-cameras'
 import { CameraPlayer } from '@/features/camera-player/camera-player'
+import { LiveControls } from '@/features/live-analytics/live-controls'
+import { LiveOverlay } from '@/features/live-analytics/live-overlay'
+import { useLayers } from '@/features/live-analytics/layers'
+import { useLiveAnalytics } from '@/features/live-analytics/use-live-analytics'
 import type { StreamStats } from '@/features/camera-player/use-stream-stats'
 import { ButtonLink } from '@/shared/ui/button-link'
 import { EmptyState } from '@/shared/ui/empty-state'
@@ -55,10 +59,48 @@ function CameraSubtitle({ camera }: { camera: Camera }) {
   )
 }
 
+// The ML node needs this long for a frame: the video waits, and the boxes sit on the people
+const LIVE_DELAY_MS = 350
+
+function CameraWorkspace({ camera }: { camera: Camera }) {
+  const [stats, setStats] = useState<StreamStats | null>(null)
+  const [aspectRatio, setAspectRatio] = useState<number | null>(null)
+  const analytics = useLiveAnalytics(camera.code, camera.enabled)
+  const { layers, toggle } = useLayers()
+
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <CameraPlayer
+        camera={camera}
+        onStatsChange={setStats}
+        onFrameAspectRatioChange={setAspectRatio}
+        delayMs={LIVE_DELAY_MS}
+        liveLayer={
+          aspectRatio ? (
+            <LiveOverlay
+              cameraId={camera.id}
+              analytics={analytics}
+              layers={layers}
+              aspectRatio={aspectRatio}
+            />
+          ) : null
+        }
+        liveControls={<LiveControls analytics={analytics} layers={layers} onToggleLayer={toggle} />}
+      />
+      <CameraAside
+        camera={camera}
+        stats={stats}
+        analytics={analytics}
+        layers={layers}
+        onToggleLayer={toggle}
+      />
+    </div>
+  )
+}
+
 export function CameraPage({ code }: { code: string }) {
   const { data: camera, isPending, isError, refetch } = useCamera(code)
   const status = useCameraStatus(camera?.id, camera !== undefined)
-  const [stats, setStats] = useState<StreamStats | null>(null)
 
   if (isPending) {
     return (
@@ -100,10 +142,7 @@ export function CameraPage({ code }: { code: string }) {
         title={currentCamera.name}
         subtitle={<CameraSubtitle camera={currentCamera} />}
       />
-      <div className="flex flex-wrap items-start gap-6">
-        <CameraPlayer camera={currentCamera} onStatsChange={setStats} />
-        <CameraAside camera={currentCamera} stats={stats} />
-      </div>
+      <CameraWorkspace key={currentCamera.code} camera={currentCamera} />
     </PageFrame>
   )
 }

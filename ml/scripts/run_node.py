@@ -102,6 +102,55 @@ def event_logger(next_log: Path):
     return on_event
 
 
+def load_names(cfg: dict):
+    """Имена в эфире — демонстрация вне узла (scripts/live_names.py), только при live.names.enabled."""
+    if not cfg.get("enabled"):
+        return None, "Имена в эфире выключены: нужно согласие руководителя"
+    try:
+        from live_names import LiveNames
+        return LiveNames.load(ROOT, cfg), ""
+    except ImportError:
+        return None, "Имена работают только у узла, запущенного без Docker"
+    except (OSError, ValueError, KeyError) as e:
+        logging.warning("имена в эфире недоступны: %s", e)
+        return None, "Нет базы лиц или согласий"
+
+
+def start_live(cfg: dict, api_url: str):
+    """Эфир для интерфейса: (hub, server). Порт занят — узел работает без него."""
+    if not cfg.get("enabled", True):
+        return None, None
+    from vision.live.hub import LiveHub
+    from vision.live.server import BackendAuth, LiveServer
+    from vision.live.switches import ModelSwitches
+
+    names, reason = load_names(cfg.get("names") or {})
+    folder = ROOT / cfg.get("storage", "data/live")
+    hub = LiveHub(ModelSwitches(folder / "switches.json", folder / "journal.jsonl"), names, reason)
+    host = os.getenv("ML_LIVE_HOST") or cfg.get("host", "127.0.0.1")
+    port = int(os.getenv("ML_LIVE_PORT") or cfg.get("port", 8090))
+    try:
+        return hub, LiveServer(hub, BackendAuth(api_url), host, port).start()
+    except OSError as e:
+        logging.error("эфир для интерфейса не запущен (%s:%d): %s", host, port, e)
+        return hub, None
+
+
+def start_feedback(cfg: dict, api_url: str, token: str):
+    """Обучение на решениях оператора (docs/FEEDBACK.md). Не запустилось — узел работает без него."""
+    if not cfg.get("enabled", False):
+        return None
+    from vision.feedback.labels import BackendDecisions
+    from vision.feedback.service import Feedback
+
+    source = BackendDecisions(api_url, token, os.getenv("ML_FEEDBACK_LOGIN", ""), os.getenv("ML_FEEDBACK_PASSWORD", ""))
+    try:
+        return Feedback(cfg, ROOT, source).start()
+    except Exception:
+        logging.exception("обучение на решениях оператора не запущено")
+        return None
+
+
 def log_participant(p, reason: str | None = None) -> None:
     msg = json.loads(p.to_bytes())
     if msg.get("embedding"):
@@ -139,15 +188,23 @@ def main() -> None:
         p.error(str(e))
     logging.info("BE %s, видео %s/<camera_id>, MQTT %s:%s", api_url, media_url, mqtt["host"], mqtt["port"])
 
+    live, server = start_live(app.get("live") or {}, api_url)
+    feedback = start_feedback(app.get("feedback") or {}, api_url, os.getenv(be.get("token_env", "ML_SERVICE_TOKEN"), ""))
     node = Node(app, ROOT, registry, rules, media_url=media_url, process_fps=be.get("process_fps", 8),
                 poll_s=float(be.get("poll_s", 30)), faces=not args.no_faces, mqtt=not args.no_mqtt,
-                on_event=event_logger(ROOT / be.get("next_log", "data/next_events.jsonl")), on_participant=log_participant)
+                on_event=event_logger(ROOT / be.get("next_log", "data/next_events.jsonl")), on_participant=log_participant,
+                live=live, feedback=feedback)
     stop = threading.Event()
     try:
         node.run(stop)
     except KeyboardInterrupt:
         logging.info("остановка")
         stop.set()
+    finally:
+        if server is not None:
+            server.stop()
+        if feedback is not None:
+            feedback.stop()
 
 
 if __name__ == "__main__":

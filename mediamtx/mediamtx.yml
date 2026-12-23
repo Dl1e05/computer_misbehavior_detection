@@ -33,6 +33,15 @@ authInternalUsers:
     ips: []
     permissions:
       - action: read
+  # Live cameras pushed from outside the container: the laptop webcam or a
+  # phone, sent by ml/scripts/publish_camera.py (RTSP) or the browser page
+  # /media/<code>/publish (WebRTC). Compose sets this login from .env
+  # (CAMERA_PUBLISH_USER / CAMERA_PUBLISH_PASSWORD).
+  - user: set-by-compose
+    pass: set-by-compose
+    ips: []
+    permissions:
+      - action: publish
 
 rtsp: yes
 rtspTransports: [tcp]
@@ -80,23 +89,25 @@ paths:
   # so the recording (and so the clip of an incident) exists. Re-encoded to
   # baseline H.264 without B-frames for WebRTC. A missing file fails only its
   # own path (ffmpeg is restarted every few seconds).
+  # -threads 1: a decoder with many threads fills up again on every loop, and
+  # the picture stops for about 0.6 s.
   cam-fire:
     runOnInit: >-
-      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /videos/cam-fire.mp4
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -threads 1 -i /videos/cam-fire.mp4
       -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
       -g 15 -bf 0
       -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
     runOnInitRestart: yes
   cam-fall:
     runOnInit: >-
-      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /videos/cam-fall.avi
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -threads 1 -i /videos/cam-fall.mp4
       -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
       -g 15 -bf 0
       -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
     runOnInitRestart: yes
   cam-fight:
     runOnInit: >-
-      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /videos/cam-fight.mp4
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -threads 1 -i /videos/cam-fight.mp4
       -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
       -g 15 -bf 0
       -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
@@ -104,12 +115,22 @@ paths:
   # A crowd without incidents: there must be no alarms.
   cam-hall:
     runOnInit: >-
-      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i /videos/cam-hall.mp4
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -threads 1 -i /videos/cam-hall.mp4
       -an -vf fps=15,scale=1280:-2 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
       -g 15 -bf 0
       -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
     runOnInitRestart: yes
 
-  # Every other path is recorded too once a stream reaches it; only loopback
-  # may publish.
+  # The restricted zone: people come down the stairs, one walks to the doors.
+  # Draw the zone in the UI on the floor in front of the doors.
+  cam-zone:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -threads 1 -i /videos/cam-zone.mp4
+      -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+
+  # Every other path is recorded too once a stream reaches it: live cameras
+  # (cam-laptop, cam-phone, ...) pushed with the camera login above.
   all_others:

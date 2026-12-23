@@ -1,4 +1,4 @@
-# ${API_UPSTREAM}, ${MEDIA_UPSTREAM} and ${RESOLVER} are filled in at start
+# ${API_UPSTREAM}, ${MEDIA_UPSTREAM}, ${ML_UPSTREAM} and ${RESOLVER} are filled in at start
 # (nginx image templates, NGINX_ENVSUBST_FILTER); every other $ is nginx's.
 
 map $http_upgrade $connection_upgrade {
@@ -23,6 +23,7 @@ server {
     # In variables, so nginx resolves them per request (see resolver).
     set $api_upstream ${API_UPSTREAM};
     set $media_upstream ${MEDIA_UPSTREAM};
+    set $ml_upstream ${ML_UPSTREAM};
 
     # This gateway is the edge: the visitor's address is the connection's,
     # never one a client wrote into X-Forwarded-For (it would dodge the
@@ -58,6 +59,16 @@ server {
         rewrite ^/media/(.*)$ /$1 break;
         proxy_pass $media_upstream;
         proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+
+    # ML node: boxes over the live video and per-camera model switches.
+    # The node checks the user's token with the API itself. Without the ml
+    # profile this is a 502 and the UI says the analytics is not running.
+    location /live/ {
+        proxy_pass $ml_upstream;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
         proxy_buffering off;
     }
 

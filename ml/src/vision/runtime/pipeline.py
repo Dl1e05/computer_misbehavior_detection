@@ -47,6 +47,13 @@ class FrameOut:
     events: list                                   # контрактные Event этого кадра
     rules: list                                    # правила камеры (для отрисовки зон/фаз)
     objects: list = field(default_factory=list)    # треки предметов (если камере они нужны)
+    fire: object = None                            # рамки огня; None — на этом кадре огонь не искали
+    fire_names: dict | None = None
+
+    @property
+    def ctx_size(self) -> tuple[int, int]:
+        h, w = self.frame.image.shape[:2]
+        return w, h
 
 
 METRICS_KEEP = 100_000                             # последних замеров: узел работает сутками, память не должна расти
@@ -68,6 +75,7 @@ class Metrics:
     latency_ms: deque[tuple[float, float]] = _recent()          # (момент, задержка кадра)
     frames: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     events: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    held: dict[str, int] = field(default_factory=lambda: defaultdict(int))         # придержал слой обучения
     participants: dict[str, dict[str, int]] = field(default_factory=lambda: defaultdict(lambda: defaultdict(int)))
     local_only: dict[str, int] = field(default_factory=lambda: defaultdict(int))   # не отправлено: тип не согласован
 
@@ -76,15 +84,18 @@ class Metrics:
 
 
 class Pipeline:
+    feedback = None                                # vision.feedback.service.Feedback: обучение на решениях оператора
+    _off: dict = {}                                # камера -> модели (incident_type), выключенные в интерфейсе
+
     def __init__(self, app: dict, cams: list[dict], zones: dict, root: Path, *, fast: bool = False,
                  fps: float | None = None, faces: bool = True, mqtt: bool = True,
-                 on_event=None, on_participant=None, shared: "Pipeline | None" = None):
+                 on_event=None, on_participant=None, shared: "Pipeline | None" = None, feedback=None):
         """app — app.yaml; cams — камеры (как в cameras.yaml); fast — файлы без ожидания и без loop.
 
         shared — взять уже загруженные модели у другого Pipeline (оценка пачками роликов).
         """
         self.app, self.cams, self.root = app, cams, root
-        self.on_event, self.on_participant = on_event, on_participant
+        self.on_event, self.on_participant, self.feedback = on_event, on_participant, feedback
         self.status = NodeStatus(node_id=app.get("node", {}).get("node_id", "ml-node-1"))
         self.metrics = Metrics()
         self.sources, self.trackers, self.rules = [], {}, {}
@@ -269,7 +280,7 @@ class Pipeline:
         dets = self.detector([f.image for f in batch], classes=self.det_classes)   # ОДИН прогон на все камеры
         m.det_ms.append((time.perf_counter() - t0) * 1000)
 
-        need = [i for i, f in enumerate(batch) if f.camera_id in self.pose_cams]
+        need = [i for i, f in enumerate(batch) if f.camera_id in self.pose_cams and self._needs(f.camera_id, "poses")]
         pose_by_idx = {i: [] for i in need}
         if not any((dets[i][:, 5] == PERSON).any() for i in need):     # людей нет ни на одной камере — скелеты не к кому
             need = []                                                  # привязать; часть пачки не вынимаем: сдвинутся поля
@@ -279,7 +290,7 @@ class Pipeline:
                 pose_by_idx[i] = ps
             m.pose_ms.append((time.perf_counter() - t0) * 1000)
 
-        due = [i for i, f in enumerate(batch) if f.camera_id in self.fire_cams and (
+        due = [i for i, f in enumerate(batch) if f.camera_id in self.fire_cams and self._needs(f.camera_id, "fire") and (
             f.camera_id not in self._last_fire
             or (f.ts - self._last_fire[f.camera_id]).total_seconds() >= self.fire_period)]
         fire_by_idx = {}
@@ -292,7 +303,7 @@ class Pipeline:
 
         things_by_idx = {}
         if self.object_model is not None:                              # предметы — четвёртым, run_hz раз в секунду
-            due = [i for i, f in enumerate(batch) if f.camera_id in self.object_cams and (
+            due = [i for i, f in enumerate(batch) if f.camera_id in self.object_cams and self._needs(f.camera_id, "objects") and (
                 f.camera_id not in self._last_objects
                 or (f.ts - self._last_objects[f.camera_id]).total_seconds() >= self.object_period - 0.01)]
             if due:
@@ -309,7 +320,7 @@ class Pipeline:
                 for idx, (f, d) in enumerate(zip(batch, dets))]
         for stage in (0, 1):
             for ctx in ctxs:
-                for r in self.rules[ctx.camera_id]:
+                for r in self._active(ctx.camera_id):
                     r.prepare(ctx, stage)
         outs = [self._decide(f, ctx) for f, ctx in zip(batch, ctxs)]
         m.analytics_ms.append((time.perf_counter() - t0) * 1000)
@@ -354,15 +365,59 @@ class Pipeline:
         """Проход 3: решения правил камеры -> события."""
         cid, col = f.camera_id, self.collectors.get(f.camera_id)
         events = []
-        for r in self.rules[cid]:
+        active = self._active(cid)
+        for r in active:
+            held, sent = [], 0
             for d in r.update(ctx):
+                v = self.feedback.check(d) if self.feedback else None
+                if v is not None and not v.send:                       # слой обучения: похоже на прежние ложные
+                    held.append(d)
+                    self.metrics.held[cid] += 1
+                    self.feedback.record(d, None, v)
+                    log.info("придержано %s на %s (%s)", d.incident_type, cid, v.on_version)
+                    continue
                 self.metrics.events[cid] += 1
                 e = self._emit_event(r, d)
                 if e is not None:
+                    sent += d.event_type != "suspicion"
                     events.append(e)
+                    if v is not None and is_agreed(e.incident_type):
+                        self.feedback.record(d, str(e.event_id), v, e.model_version)
                     if col:
                         col.on_event(d, str(e.event_id))               # сам проверит, подтверждающее ли
-        return FrameOut(f, ctx.tracks, ctx.poses, events, self.rules[cid], ctx.objects or [])
+            if held:
+                r.on_held(held, quiet=not sent)
+        return FrameOut(f, ctx.tracks, ctx.poses, events, active, ctx.objects or [], ctx.fire, ctx.fire_names)
+
+    def _active(self, cid: str) -> list:
+        off = self._off.get(cid)
+        return [r for r in self.rules[cid] if r.incident_type not in off] if off else self.rules[cid]
+
+    def _needs(self, cid: str, what: str) -> bool:
+        return cid not in self._off or any(what in r.requires for r in self._active(cid))
+
+    def models(self) -> dict[str, list[tuple[str, str | None]]]:
+        """Модели камер для интерфейса: (incident_type, почему недоступна | None)."""
+        out = {}
+        for cam in self.status.snapshot()["cameras"]:
+            cid = cam["camera_id"]
+            ready = {r.incident_type for r in self.rules.get(cid, [])}
+            out[cid] = [(m, None if m in ready else state.removeprefix("off: "))
+                        for m, state in cam["rules"].items() if m != "faces"]
+        return out
+
+    def set_off(self, off: dict) -> None:
+        """Выключенные модели {камера: {incident_type}} — на ходу, без пересборки. Звать из потока process().
+
+        Переключённое правило начинает с нуля: старое подозрение не должно сработать после включения.
+        """
+        for cid, cam_rules in self.rules.items():
+            old, new = self._off.get(cid, frozenset()), off.get(cid, frozenset())
+            for r in cam_rules:
+                if (r.incident_type in old) != (r.incident_type in new):
+                    r.reset()
+                    self.status.set_rule(cid, r.incident_type, "off: выключено в интерфейсе" if r.incident_type in new else "on")
+        self._off = {c: frozenset(m) for c, m in off.items() if m}
 
     def set_zones(self, zones: dict) -> None:
         """Новые зоны из BE без пересборки: зона с прежней версией состояние не теряет."""

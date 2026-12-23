@@ -20,6 +20,8 @@
 # incident clip out of its recording. Demo cameras loop clips from
 # ml/data/demo (cam-fire, cam-fall, cam-fight, cam-hall; see
 # mediamtx/mediamtx.yml); add a camera with the same code in the UI.
+# Live cameras (the laptop webcam, a phone) are pushed in from the host with
+# ml/scripts/publish_camera.py (cam-laptop, cam-phone).
 
 name: crimetor
 
@@ -79,6 +81,8 @@ x-ml: &ml
     # Its own broker login (mqtt-config adds it when set).
     MQTT_USER: ${ML_MQTT_USERNAME:-ml-node}
     MQTT_PASS: ${ML_MQTT_PASSWORD:-}
+    # Live boxes for the UI: reached only through the gateway (/live/).
+    ML_LIVE_HOST: 0.0.0.0
   volumes:
     - ./ml/weights:/ml/weights:ro
     # Outbox (events not yet acknowledged survive a restart) and face snapshots.
@@ -161,6 +165,9 @@ services:
     environment:
       MTX_AUTHINTERNALUSERS_1_USER: ${MEDIA_SERVER_USER:-backend}
       MTX_AUTHINTERNALUSERS_1_PASS: ${MEDIA_SERVER_PASSWORD:?set MEDIA_SERVER_PASSWORD in .env}
+      # Who may push a live camera (ml/scripts/publish_camera.py).
+      MTX_AUTHINTERNALUSERS_3_USER: ${CAMERA_PUBLISH_USER:-camera}
+      MTX_AUTHINTERNALUSERS_3_PASS: ${CAMERA_PUBLISH_PASSWORD:?set CAMERA_PUBLISH_PASSWORD in .env}
     volumes:
       - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
       - ./ml/data/demo:/videos:ro
@@ -302,7 +309,12 @@ services:
       MQTT_PORT: "1883"
       MQTT_USER: ${ML_MQTT_USERNAME:-ml-node}
       MQTT_PASS: ${ML_MQTT_PASSWORD:-}
+      ML_LIVE_HOST: 0.0.0.0
       ML_DEVICE: cpu
+    networks:
+      default:
+        # The gateway knows the node as "ml".
+        aliases: [ml]
 
 volumes:
   postgres_data:

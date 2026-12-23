@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 
 from vision.inference.pose import iou
-from vision.rules.base import Detection, Participant, Rule, RuleContext, register
+from vision.rules.base import Detection, Learn, Participant, Rule, RuleContext, register
 from vision.rules.fall_track import LyingFinder, SharedBatch, TrackRepair
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -51,6 +51,7 @@ FEAT = 2 + 5 + N_KPT * 3                    # присутствие, скеле
 CLASSES = ("other", "falling", "ground")
 FLIP_PAIRS = [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)]
 UPRIGHT, ON_GROUND = "upright", "on_ground"
+SHOW_FOUND_S = 1.0                          # эфир: лежащего ищут раз в 0.25 с и не всегда находят — рамку держим между поисками
 
 
 # ---------------- признаки ----------------
@@ -142,7 +143,8 @@ class _Ensemble:
         self.wx = both(b, "gru.bias_ih_l0"), both(w, "gru.weight_ih_l0")
         self.wh = both(b, "gru.bias_hh_l0"), both(w, "gru.weight_hh_l0")
 
-    def __call__(self, x: np.ndarray) -> np.ndarray:                       # (n, T, FEAT) -> (n, 3)
+    def __call__(self, x: np.ndarray, hidden: bool = False) -> np.ndarray:  # (n, T, FEAT) -> (n, 3)
+        """hidden — вместо ответа признаки перед последним слоем всех фолдов: (n, фолдов * 2 * hid)."""
         t = self._torch
         with t.inference_mode():
             xb = t.from_numpy(np.ascontiguousarray(x, np.float32)).to(self.device)
@@ -159,7 +161,10 @@ class _Ensemble:
                 g = t.sigmoid(a[..., :2 * hid] + c[..., :2 * hid])         # reset, update
                 h = t.lerp(t.tanh(a[..., 2 * hid:] + g[..., :hid] * c[..., 2 * hid:]), h, g[..., hid:])
                 acc += h
-            y = t.baddbmm(self.head[0], t.cat([acc[:k], acc[k:]], 2) / steps, self.head[1])
+            mean = t.cat([acc[:k], acc[k:]], 2) / steps
+            if hidden:
+                return mean.transpose(0, 1).reshape(n, -1).cpu().numpy()
+            y = t.baddbmm(self.head[0], mean, self.head[1])
             return t.softmax(y, 2).mean(0).cpu().numpy()
 
 
@@ -184,12 +189,17 @@ class FallScorer:
         if not path.is_absolute():
             path = ROOT / path
         ck = torch.load(path, map_location="cpu", weights_only=False)
-        self.config = ck.get("config", {})
+        self.config, self.space = ck.get("config", {}), path.stem
         self.net = _Ensemble(ck["state_dicts"], device)
         self.batch = SharedBatch(self.net)
 
     def __call__(self, x: np.ndarray) -> np.ndarray:       # (n, T, FEAT) -> (n, 3)
         return self.net(x) if len(x) else np.zeros((0, len(CLASSES)), np.float32)
+
+    def learn(self, fell: np.ndarray, now: np.ndarray) -> Learn:
+        """Признаки тревоги для vision/feedback: окно в миг падения и окно в миг тревоги."""
+        raw = np.stack([fell, now])
+        return Learn(self.space, self.net(raw, hidden=True).reshape(-1), raw)
 
     def ask(self, x: np.ndarray):
         """То же одной пачкой на все камеры -> заявка, ответ — result()."""
@@ -226,6 +236,9 @@ class _State:
     heights: deque = field(default_factory=deque)       # (t_s, высота рамки) за последние 3 с
     fell_t: float = -1e9             # последний раз P(падает) >= fall_thr, и с какой уверенностью
     fell_p: float = 0.0
+    fell_x: np.ndarray | None = None # окно модели в миг fall_t
+    held_t: float | None = None      # слой обучения придержал тревогу
+    lying: bool = False              # только для эфира: уверенно на полу и поза лежачая, даже если падения не видели
 
 
 @dataclass
@@ -267,6 +280,8 @@ class FallModelRule(Rule):
         # repeat_s > 0 (21.12): после тревоги на камере repeat_s секунд новые падения на ней не шлём (демо-ролик по
         # кругу даёт «новое» падение каждый круг). Цена — второе падение на той же камере в эти секунды не придёт.
         self.repeat_s = float(p.get("repeat_s", 0.0))
+        self.held_max_s = float(p.get("held_max_s", 15.0))   # придержали, а человек всё лежит — тревога уходит всё равно
+        self._alarm_before: datetime | None = None
         self._last_alarm: datetime | None = None   # reset() не сбрасывает: переподключение — не повод для тревоги
         cfg = self.scorer.config if self.scorer else {}
         self.window_s = float(cfg.get("window_s", WINDOW_S))
@@ -275,12 +290,34 @@ class FallModelRule(Rule):
         self._t0: datetime | None = None
         self._ahead: _Ahead | None = None
         self._job = None                           # заявка в GRU для probs текущего update
+        self._found: dict[int, tuple] = {}         # для эфира: id -> (когда, трек, скелет) найденных поиском
+        self._live: tuple[float, list] = (0.0, [])  # время и рамки обычных треков последнего кадра
 
     def reset(self) -> None:
         self._state.clear()
         self._t0 = self._ahead = self._job = None  # заявки без хозяина из общих пачек пропадают сами
+        self._found, self._live = {}, (0.0, [])
         if self.repair:
             self.repair.reset()
+
+    def phase_of(self, track_id: int) -> str | None:
+        """Для отрисовки: upright / lying (лежит, падения не засчитано) / on_ground / alerted (падение засчитано)."""
+        st = self._state.get(self.repair.alias.get(track_id, track_id) if self.repair else track_id)
+        if st is None:
+            return None
+        if st.phase == ON_GROUND:
+            return "alerted" if st.alerted else ON_GROUND
+        return "lying" if st.lying else st.phase
+
+    def found_people(self) -> list[tuple]:
+        """Для отрисовки: [(трек, скелет)] лежащих, которых обычный детектор потерял, а поиск нашёл. На тревоги не влияет."""
+        now, boxes = self._live
+        out = []
+        for at, t, k in sorted(self._found.values(), key=lambda f: -f[0]):
+            if now - at <= SHOW_FOUND_S and all(iou(t.bbox, b) < 0.4 for b in boxes):
+                out.append((t, k))
+                boxes = [*boxes, t.bbox]
+        return out
 
     def observe(self, ctx: RuleContext) -> tuple[float, list, np.ndarray]:
         """Обновить окна треков кадром -> (t_s, треки, признаки (n, T, FEAT)). Обучение зовёт только это."""
@@ -338,8 +375,9 @@ class FallModelRule(Rule):
         probs = self.probs(ctx, x)
         poses = ctx.poses or {}
         out = []
-        for t, p in zip(tracks, probs):
+        for i, (t, p) in enumerate(zip(tracks, probs)):
             st = self._state[t.track_id]
+            win = None if x is None else x[i]
             st.born = now if st.born is None else st.born
             kpts = poses.get(t.track_id)
             down = float(p[1] + p[2]) >= self.ground_thr
@@ -363,11 +401,14 @@ class FallModelRule(Rule):
                 st.ground_since = None
                 if self.hold_iou and st.phase == ON_GROUND and st.down_box is not None:
                     down = down or iou(st.down_box, t.bbox) >= self.hold_iou
+            st.lying = (ground and st.ground_since is not None and now - st.ground_since >= self.ground_s
+                        and self._lying_pose(kpts, t.bbox))
             if st.phase == UPRIGHT:
                 fell = float(p[1]) if p[1] >= self.fall_thr else self._fell_before(st, t, tracks, now) if on_floor else 0.0
                 if fell and not mixed:
                     st.phase, st.still_since, st.upright_since, st.p_fall = ON_GROUND, now, None, fell
                     st.fall_t, st.n_after, st.n_down, st.n_low = now, 0, 0, 0
+                    st.fell_x, st.held_t = None if win is None else win.copy(), None
                     if p[1] >= self.fall_thr:
                         st.down_box = None                     # якорь — только из этого падения
             else:
@@ -379,6 +420,7 @@ class FallModelRule(Rule):
                     st.upright_since = st.upright_since if st.upright_since is not None else now
                     if now - st.upright_since >= self.get_up_s:
                         st.phase, st.alerted, st.down_box = UPRIGHT, False, None      # встал — события нет
+                        st.held_t = None
                 else:
                     st.upright_since = None
                     m = self._motion(st, kpts, t.bbox)
@@ -389,7 +431,10 @@ class FallModelRule(Rule):
                               and st.n_down >= self.down_share * st.n_after)
                     if not st.alerted and (still or not_up) and st.n_low >= self.need_low * st.n_after:
                         st.alerted = True
-                        out.append(self._event(ctx, t, min(float(t.conf), st.p_fall)))
+                        out.append(self._event(ctx, t, min(float(t.conf), st.p_fall), st, win))
+                    elif st.held_t is not None and now - st.held_t >= self.held_max_s:
+                        st.held_t = None
+                        out.append(self._event(ctx, t, min(float(t.conf), st.p_fall), st, win, force=True))
             st.last_down, st.track = down, t
             st.prev_kpts = kpts
             st.prev_center = ((t.bbox[0] + t.bbox[2]) / 2, (t.bbox[1] + t.bbox[3]) / 2)
@@ -405,7 +450,7 @@ class FallModelRule(Rule):
         if out and self.repeat_s > 0:
             if self._last_alarm is not None and (ctx.ts - self._last_alarm).total_seconds() <= self.repeat_s:
                 return []
-            self._last_alarm = ctx.ts
+            self._alarm_before, self._last_alarm = self._last_alarm, ctx.ts
         return out
 
     def _is_low(self, st: _State, kpts, bbox, now: float) -> bool:
@@ -416,7 +461,11 @@ class FallModelRule(Rule):
             st.heights.popleft()
         if st.phase == UPRIGHT or not st.stand_h:
             st.stand_h = max(x for _, x in st.heights)
-        if h <= self.low_ratio * st.stand_h or bbox[2] - bbox[0] >= 1.2 * h:
+        return h <= self.low_ratio * st.stand_h or self._lying_pose(kpts, bbox)
+
+    def _lying_pose(self, kpts, bbox) -> bool:
+        """Рамка шире своей высоты или торс отклонён от вертикали."""
+        if bbox[2] - bbox[0] >= 1.2 * (bbox[3] - bbox[1]):
             return True
         if kpts is None:
             return False
@@ -444,9 +493,21 @@ class FallModelRule(Rule):
                 return o.fell_p
         return 0.0
 
-    def _event(self, ctx: RuleContext, t, conf: float) -> Detection:
+    def on_held(self, dets: list[Detection], quiet: bool) -> None:
+        if quiet and self.repeat_s > 0:
+            self._last_alarm = self._alarm_before
+        for d in dets:
+            st = self._state.get(d.participants[0].track_id)
+            if st is not None:
+                st.held_t = (d.occurred_at - self._t0).total_seconds()
+
+    def _event(self, ctx: RuleContext, t, conf: float, st: _State | None = None, win=None, force: bool = False) -> Detection:
+        """st, win — состояние и окно человека: из них признаки для обучения (пропавшего из виду не учим)."""
+        learn = None
+        if st is not None and st.fell_x is not None and win is not None and hasattr(self.scorer, "learn"):
+            learn = self.scorer.learn(st.fell_x, win)
         return Detection(incident_type=self.incident_type, event_type="detection", camera_id=self.camera_id,
-                         occurred_at=ctx.ts, confidence=round(conf, 3),
+                         occurred_at=ctx.ts, confidence=round(conf, 3), learn=learn, force=force,
                          participants=[Participant(t.track_id, ctx.norm_bbox(t.bbox), round(float(t.conf), 3))])
 
     def _now(self, ctx: RuleContext) -> float:
@@ -458,6 +519,14 @@ class FallModelRule(Rule):
             got = self.repair.finish()
         else:
             got = self.repair.update(self._now(ctx), ctx.tracks, ctx.poses or {}, ctx.image)
+        now = self._now(ctx)
+        self._live = now, [t.bbox for t, _, found in got if not found]
+        for t, k, found in got:
+            if found:
+                self._found[t.track_id] = now, t, k
+            else:
+                self._found.pop(t.track_id, None)
+        self._found = {i: f for i, f in self._found.items() if now - f[0] <= SHOW_FOUND_S}
         return replace(ctx, tracks=[t for t, _, _ in got], poses={t.track_id: k for t, k, _ in got if k is not None})
 
     @staticmethod

@@ -158,6 +158,39 @@ def test_repair_keeps_lost_lying_person():
     assert len(out) == 1 and out[0].participants[0].track_id == 1
 
 
+def test_found_lying_person_is_visible_between_searches():
+    """Трекер потерял лежащего, поиск находит: эфир видит его и после пустого поиска, но не дольше SHOW_FOUND_S."""
+    from vision.rules.fall_track import TrackRepair
+
+    rule = Scripted([GROUND], fall_thr=0.9)
+    answers = [[(BOX, 0.7, kp())]]
+    rule.repair = TrackRepair(lambda im, box: answers[0])
+    ctx = lambda i, tr: RuleContext("cam-test", T0 + timedelta(seconds=i / FPS), 640, 480, tr,  # noqa: E731
+                                    poses={1: kp()} if tr else {}, image=IMG)
+    for i in range(8):
+        rule.update(ctx(i, [Track(1, BOX, 0.9, 0)]))
+    assert rule.found_people() == []
+    for i in range(8, 13):
+        rule.update(ctx(i, []))
+    assert [t.track_id for t, _ in rule.found_people()] == [1]
+    answers[0] = []
+    rule.update(ctx(13, []))
+    assert len(rule.found_people()) == 1
+    for i in range(14, 24):
+        rule.update(ctx(i, []))
+    assert rule.found_people() == []
+
+
+def test_lying_without_seen_fall_is_shown_but_no_event():
+    rule = Scripted([GROUND], fall_thr=0.9)
+    ev = []
+    for i in range(40):
+        ev += rule.update(RuleContext("cam-test", T0 + timedelta(seconds=i / FPS), 640, 480,
+                                      [Track(1, (60.0, 230.0, 220.0, 290.0), 0.9, 0)], poses={}))
+    assert rule.phase_of(1) == "lying" and ev == []
+    assert run(sit := Scripted([GROUND], fall_thr=0.9), 40) == [] and sit.phase_of(1) == "upright"
+
+
 def run_tracks(rule, frames):
     """frames: [[(id, рамка), ...], ...] — кадры с частотой FPS."""
     out = []

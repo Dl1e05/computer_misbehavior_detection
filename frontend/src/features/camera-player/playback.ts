@@ -20,6 +20,7 @@ export interface Playback {
 interface PlaybackOptions {
   code: string
   video: HTMLVideoElement
+  delayMs?: number
   onState: (state: PlayerState) => void
 }
 
@@ -27,6 +28,8 @@ const NO_SOURCE_RETRY_MS = 10_000
 const BACKOFF_BASE_MS = 1000
 const BACKOFF_MAX_MS = 30_000
 const ATTEMPT_TIMEOUT_MS = 15_000
+// With a delay the first frame stands still until the browser's buffer fills up
+const BUFFER_MARGIN_MS = 150
 
 function backoffDelay(failures: number) {
   return Math.min(BACKOFF_BASE_MS * 2 ** (failures - 1), BACKOFF_MAX_MS)
@@ -36,7 +39,7 @@ function toStreamError(error: unknown) {
   return error instanceof StreamError ? error : new StreamError('failed', { cause: error })
 }
 
-export function createPlayback({ code, video, onState }: PlaybackOptions): Playback {
+export function createPlayback({ code, video, delayMs, onState }: PlaybackOptions): Playback {
   let controller: AbortController | null = null
   let source: StreamSource | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -94,6 +97,7 @@ export function createPlayback({ code, video, onState }: PlaybackOptions): Playb
       }
       return
     }
+    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs + BUFFER_MARGIN_MS))
     if (!signal.aborted) markPlaying(false)
   }
 
@@ -104,6 +108,7 @@ export function createPlayback({ code, video, onState }: PlaybackOptions): Playb
     const { signal } = attemptController
     const attemptSource = createStreamSource({
       path: code,
+      delayMs,
       onLost: (error) => {
         if (!signal.aborted) fail(error)
       },

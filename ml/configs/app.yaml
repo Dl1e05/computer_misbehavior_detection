@@ -68,7 +68,29 @@ backend:                   # узел в составе системы: scripts/
   rule_versions:                          # версии правил из backend_rules, если они новее, чем у камер cameras.yaml
     fight: fight-m2m3-1.1.0               # K (FIGHT_V9.md)
     fall: fall-gru-v5a-exp                # v5_a, приёмку не прошла (FALL_V5.md)
+    fire: fire-mofn-0.2.1                 # 0.2.0 + person_mask (handoff/fire.md, 23.12)
   next_log: data/next_events.jsonl        # куда их писать; env ML_NEXT_RULES=1 — включить без правки файла
+
+live:                      # рамки поверх видео и выключатели моделей в интерфейсе (docs/LIVE.md)
+  enabled: true
+  host: 127.0.0.1          # env ML_LIVE_HOST (в контейнере — 0.0.0.0); наружу порт отдаёт только шлюз, путь /live/
+  port: 8090               # env ML_LIVE_PORT
+  storage: data/live       # switches.json — что выключено, journal.jsonl — кто и когда переключал
+  names:                   # ДЕМО: имя человека в эфире. Включать только с согласия руководителя и BE (scripts/live_names.py)
+    enabled: false
+    cameras: [cam-laptop]
+
+feedback:                  # обучение на решениях оператора «Подтвердить / Ложная тревога» (docs/FEEDBACK.md)
+  enabled: true            # копить тревоги и решения, учить слой, новую версию — в тень: на тревоги не влияет
+  auto_enable: false       # true — версия, прошедшая все проверки, включается сама; false — включает человек
+  learn: [fall]            # где слой учится. Драка: только копим — на dev слой почти не помог (FEEDBACK_V1.md); огонь и зоны — статистика
+  poll_s: 60               # как часто спрашивать решения
+  min_new: 20              # новая версия — после стольких новых решений
+  control_every: 5         # каждая пятая придержанная тревога всё равно уходит оператору — контроль слоя
+  keep_days: 180           # хранить числовые признаки (кадров и лиц там нет)
+  storage: data/feedback
+  reference: weights/feedback   # эталон: настоящие случаи из датасетов
+  limits: {min_false: 20, min_real: 30, min_removed: 0.2, max_lost: 0.05, min_shadow: 10}   # без этого не включить
 
 mqtt:                      # контракт ML -> BE; брокер в разработке — локальный Mosquitto 2
   enabled: true            # false или --no-mqtt — только лог

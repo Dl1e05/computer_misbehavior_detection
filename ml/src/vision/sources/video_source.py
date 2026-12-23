@@ -117,6 +117,9 @@ class VideoSource:
             cap = cv2.VideoCapture(src, cv2.CAP_FFMPEG, [
                 cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, self.timeout_ms,
                 cv2.CAP_PROP_READ_TIMEOUT_MSEC, self.timeout_ms,
+                # Один поток декодера: многопоточный держит у себя по кадру на поток. При 15 к/с это была
+                # лишняя секунда задержки (замер 22.12), и на неё же опаздывали тревоги.
+                cv2.CAP_PROP_N_THREADS, 1,
             ])
         else:
             cap = cv2.VideoCapture(src, cv2.CAP_FFMPEG)

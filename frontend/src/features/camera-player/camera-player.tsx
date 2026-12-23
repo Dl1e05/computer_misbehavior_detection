@@ -16,6 +16,12 @@ interface CameraPlayerProps {
   camera: Pick<Camera, 'code' | 'enabled'>
   onStatsChange?: (stats: StreamStats | null) => void
   frameOverlay?: ReactNode
+  /** Drawn over the playing video, in fullscreen too */
+  liveLayer?: ReactNode
+  /** Buttons in the bottom right corner of the playing video */
+  liveControls?: ReactNode
+  /** Shows the video a little later, so an overlay computed from it keeps up */
+  delayMs?: number
   frameAspectRatio?: number | null
   onFrameAspectRatioChange?: (ratio: number | null) => void
 }
@@ -25,6 +31,9 @@ interface PlayerSessionProps {
   enabled: boolean
   onStatsChange?: (stats: StreamStats | null) => void
   frameOverlay?: ReactNode
+  liveLayer?: ReactNode
+  liveControls?: ReactNode
+  delayMs?: number
   frameAspectRatio?: number | null
   onFrameAspectRatioChange?: (ratio: number | null) => void
 }
@@ -45,6 +54,9 @@ function PlayerSession({
   enabled,
   onStatsChange,
   frameOverlay,
+  liveLayer,
+  liveControls,
+  delayMs,
   frameAspectRatio,
   onFrameAspectRatioChange,
 }: PlayerSessionProps) {
@@ -52,7 +64,7 @@ function PlayerSession({
   const videoRef = useRef<HTMLVideoElement>(null)
   const archiveId = useId()
   const archiveNoteId = useId()
-  const { state, retry, resume } = useCameraPlayback(code, enabled, videoRef)
+  const { state, retry, resume } = useCameraPlayback(code, enabled, videoRef, delayMs)
   const fullscreen = useFullscreen(frameRef)
 
   const updateFrameAspectRatio = () => {
@@ -97,6 +109,7 @@ function PlayerSession({
         {frameOverlay !== undefined && frameOverlay !== null ? (
           <div className="pointer-events-none absolute inset-0">{frameOverlay}</div>
         ) : null}
+        {hasFrames ? liveLayer : null}
         <PlayerOverlay state={state} onRetry={retry} onResume={resume} />
 
         <span className={clsx(CHIP_CLASS, 'top-3 left-3 tracking-[.04em] text-ink')}>{code}</span>
@@ -111,6 +124,9 @@ function PlayerSession({
         </span>
         {isPlaying ? (
           <LiveClock className={clsx(CHIP_CLASS, 'bottom-3 left-3 text-ink-soft tabular-nums')} />
+        ) : null}
+        {hasFrames && liveControls ? (
+          <div className="absolute right-3 bottom-3">{liveControls}</div>
         ) : null}
       </div>
 
@@ -162,6 +178,9 @@ export function CameraPlayer({
   camera,
   onStatsChange,
   frameOverlay,
+  liveLayer,
+  liveControls,
+  delayMs,
   frameAspectRatio,
   onFrameAspectRatioChange,
 }: CameraPlayerProps) {
@@ -173,6 +192,9 @@ export function CameraPlayer({
       enabled={camera.enabled}
       onStatsChange={onStatsChange}
       frameOverlay={frameOverlay}
+      liveLayer={liveLayer}
+      liveControls={liveControls}
+      delayMs={delayMs}
       frameAspectRatio={frameAspectRatio}
       onFrameAspectRatioChange={onFrameAspectRatioChange}
     />

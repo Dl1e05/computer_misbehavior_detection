@@ -99,12 +99,11 @@ class FireRule(Rule):
             return []
         names = getattr(ctx, "fire_names", None) or {0: "smoke", 1: "fire"}
         boxes, bright = [], []
-        people = [t.bbox for t in (ctx.tracks or [])] if self.person_mask else []
         gray = cv2.cvtColor(ctx.image, cv2.COLOR_BGR2GRAY) if self.flicker and ctx.image is not None else None
         for x1, y1, x2, y2, conf, cls in np.asarray(ctx.fire).reshape(-1, 6):
             if conf < self.min_conf or names.get(int(cls), str(int(cls))) not in self.classes:
                 continue
-            if any(ioa((x1, y1, x2, y2), pb) >= self.person_ioa for pb in people):
+            if self.on_person((x1, y1, x2, y2), ctx.tracks):
                 continue                           # огонь «на человеке» — одежда, не очаг
             nb = ctx.norm_bbox((x1, y1, x2, y2))
             boxes.append((*nb, float(conf)))
@@ -152,6 +151,14 @@ class FireRule(Rule):
             occurred_at=ctx.ts, confidence=round(conf, 3), participants=[],
             bbox=tuple(round(v, 4) for v in ref[:4]),
         )]
+
+    def on_person(self, box, tracks) -> bool:
+        """Рамка лежит на человеке, правило её не считает (person_mask)."""
+        return self.person_mask and any(ioa(box, t.bbox) >= self.person_ioa for t in tracks or [])
+
+    def confirmed(self, box) -> bool:
+        """Для отрисовки: об очаге в этом месте (доли кадра) уже сообщили, и он ещё не считается потухшим."""
+        return any(self._same_focus(box, f) for f in self._foci)
 
     def _same_focus(self, box, focus: _Focus) -> bool:
         return not self.per_place or same_place(box[:4], focus.box, center_k=self.focus_k)

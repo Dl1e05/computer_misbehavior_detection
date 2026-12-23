@@ -7,6 +7,7 @@ export function useCameraPlayback(
   code: string,
   enabled: boolean,
   videoRef: RefObject<HTMLVideoElement | null>,
+  delayMs?: number,
 ) {
   const [sessionState, setSessionState] = useState<PlayerState>({ kind: 'connecting' })
   const playbackRef = useRef<Playback | null>(null)
@@ -15,13 +16,13 @@ export function useCameraPlayback(
     const video = videoRef.current
     if (!enabled || !video) return
 
-    const playback = createPlayback({ code, video, onState: setSessionState })
+    const playback = createPlayback({ code, video, delayMs, onState: setSessionState })
     playbackRef.current = playback
     return () => {
       playback.destroy()
       playbackRef.current = null
     }
-  }, [code, enabled, videoRef])
+  }, [code, enabled, videoRef, delayMs])
 
   return {
     state: enabled ? sessionState : DISABLED,

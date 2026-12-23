@@ -5,16 +5,26 @@ import type { Camera } from '@/entities/camera/model'
 import { useCameraZones } from '@/entities/camera/use-camera-zones'
 import { useSession } from '@/app/session'
 import { can } from '@/entities/user/permissions'
+import { AnalyticsPanel } from '@/features/live-analytics/analytics-panel'
+import type { Layers } from '@/features/live-analytics/layers'
+import type { LiveAnalytics } from '@/features/live-analytics/use-live-analytics'
 import type { StreamStats } from '@/features/camera-player/use-stream-stats'
 import { EmptyState } from '@/shared/ui/empty-state'
 import { LoadingState } from '@/shared/ui/loading-state'
 
-interface CameraAsideProps {
+interface CameraInfoProps {
   camera: Camera
   stats: StreamStats | null
 }
 
+interface CameraAsideProps extends CameraInfoProps {
+  analytics: LiveAnalytics
+  layers: Layers
+  onToggleLayer: (id: keyof Layers) => void
+}
+
 const TABS = [
+  { id: 'analytics', label: 'Аналитика' },
   { id: 'info', label: 'Сведения' },
   { id: 'zones', label: 'Зоны' },
   { id: 'events', label: 'События' },
@@ -43,7 +53,7 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function CameraInfo({ camera, stats }: CameraAsideProps) {
+function CameraInfo({ camera, stats }: CameraInfoProps) {
   return (
     <dl className="flex flex-col">
       <InfoRow label="Код">{camera.code}</InfoRow>
@@ -59,8 +69,8 @@ function CameraInfo({ camera, stats }: CameraAsideProps) {
   )
 }
 
-export function CameraAside({ camera, stats }: CameraAsideProps) {
-  const [tab, setTab] = useState<TabId>('info')
+export function CameraAside({ camera, stats, analytics, layers, onToggleLayer }: CameraAsideProps) {
+  const [tab, setTab] = useState<TabId>('analytics')
   const session = useSession()
   const canViewZones = session !== null && can(session.user, 'zones.view')
   const zones = useCameraZones(camera.id, canViewZones && tab === 'zones')
@@ -70,11 +80,7 @@ export function CameraAside({ camera, stats }: CameraAsideProps) {
       aria-label="Сведения о камере"
       className="max-w-[440px] min-w-0 flex-[1_1_340px] border border-line bg-card"
     >
-      <div
-        role="group"
-        aria-label="Разделы"
-        className="flex flex-wrap gap-x-1 border-b border-line px-2"
-      >
+      <div role="group" aria-label="Разделы" className="flex flex-wrap border-b border-line px-3">
         {TABS.map(({ id, label }) => (
           <button
             key={id}
@@ -82,7 +88,7 @@ export function CameraAside({ camera, stats }: CameraAsideProps) {
             aria-pressed={tab === id}
             onClick={() => setTab(id)}
             className={clsx(
-              '-mb-px inline-flex min-h-11 cursor-pointer items-center border-b-2 bg-transparent px-3 text-[14px]',
+              '-mb-px inline-flex min-h-11 cursor-pointer items-center border-b-2 bg-transparent px-2 text-[14px]',
               tab === id
                 ? 'border-accent font-semibold text-ink'
                 : 'border-transparent font-medium text-nav',
@@ -94,7 +100,14 @@ export function CameraAside({ camera, stats }: CameraAsideProps) {
       </div>
 
       <div className="px-5 pt-1 pb-5">
-        {tab === 'info' ? (
+        {tab === 'analytics' ? (
+          <AnalyticsPanel
+            enabled={camera.enabled}
+            analytics={analytics}
+            layers={layers}
+            onToggleLayer={onToggleLayer}
+          />
+        ) : tab === 'info' ? (
           <CameraInfo camera={camera} stats={stats} />
         ) : tab === 'zones' ? (
           !canViewZones ? (

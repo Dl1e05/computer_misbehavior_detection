@@ -46,7 +46,7 @@ from itertools import count
 import cv2
 
 from vision.analytics.fight_scorer import FrameObs, candidate_groups, make_scorer, score_groups
-from vision.rules.base import Detection, Participant, Rule, RuleContext, register
+from vision.rules.base import Detection, Learn, Participant, Rule, RuleContext, register
 
 SUSPICION, CONFIRMATION = "suspicion", "confirmation"
 
@@ -112,6 +112,7 @@ class FightRule(Rule):
         self._confirmed: dict[str, _Confirmed] = {}
         self.repeat_s = float(p.get("repeat_s", 0.0))            # 0 — тревога на каждую подтверждённую драку
         self._last_alarm: tuple[datetime, str] | None = None     # (когда, episode_id) последнего confirmation
+        self._alarm_before = None                                # то же до него: on_held возвращает
         self.scan_every_s = float(p.get("scan_every_s", 0.0))  # 0 — ступень 2 только на эпизодах (1.0.0)
         self.scan_groups = int(p.get("scan_groups", 2))         # сколько групп на камеру за один проход
         self.scan_full = bool(p.get("scan_full", False))         # сканировать и весь кадр
@@ -132,11 +133,25 @@ class FightRule(Rule):
         self._last_scan = None
         self._full_hits = 0
 
-    def phase_of(self, track_id: int) -> str | None:
-        """Для отрисовки: suspicion / confirmation, если человек в активном эпизоде."""
+    def on_held(self, dets: list[Detection], quiet: bool) -> None:
+        """Подтверждение придержано: эпизод снова не подтверждён, ступень 2 проверит его ещё раз через confirm_every_s."""
+        if quiet:
+            self._last_alarm = self._alarm_before
+        held = {d.episode_id for d in dets}
         for e in self._episodes:
-            if track_id in e.members:
-                return CONFIRMATION if e.confirmed else SUSPICION
+            if e.episode_id in held and not e.merged:
+                e.confirmed, e.hits2, e.confirm_since = False, 0, None
+        for i in held:
+            self._confirmed.pop(i, None)
+
+    def phase_of(self, track_id: int) -> str | None:
+        """Для отрисовки: suspicion / confirmation, если человек в активном эпизоде.
+
+        Эпизод, с которым ступень 2 ещё не согласилась, не показываем: события по нему тоже нет. Молчащий
+        повтор (merge_s, repeat_s) ступень 2 не проверяла — это только подозрение."""
+        for e in self._episodes:
+            if track_id in e.members and e.announced:
+                return CONFIRMATION if e.confirmed and not e.merged else SUSPICION
         return None
 
     def update(self, ctx: RuleContext) -> list[Detection]:
@@ -312,12 +327,17 @@ class FightRule(Rule):
 
     def _event(self, kind: str, ep: _Episode, group, score, ctx: RuleContext, confs) -> Detection:
         tracks = {t.track_id: t for t in ctx.tracks}
+        learn = None
         if kind == CONFIRMATION:
+            if self._last_alarm is None or self._last_alarm[0] != ctx.ts:
+                self._alarm_before = self._last_alarm
             self._last_alarm = (ctx.ts, ep.episode_id)
+            x = getattr(self.confirm_scorer, "last_features", None)      # только что считала эту группу
+            learn = None if x is None else Learn(self.confirm_scorer.space, x)
         return Detection(
             incident_type=self.incident_type, event_type=kind, camera_id=self.camera_id,
             occurred_at=ctx.ts, confidence=round(float(score), 3),
             participants=[Participant(tid, ctx.norm_bbox(tracks[tid].bbox), round(confs[tid], 3))
                           for tid in group if tid in tracks],
-            episode_id=ep.episode_id,
+            episode_id=ep.episode_id, learn=learn,
         )

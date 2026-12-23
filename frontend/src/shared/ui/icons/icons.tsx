@@ -217,3 +217,13 @@ export function FallIcon(props: IconProps) {
     </IconBase>
   )
 }
+
+export function PersonFrameIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+      <circle cx="12" cy="10" r="2.5" />
+      <path d="M7.5 17c.6-2.4 2.3-3.6 4.5-3.6s3.9 1.2 4.5 3.6" />
+    </IconBase>
+  )
+}

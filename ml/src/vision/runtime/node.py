@@ -6,6 +6,7 @@
 - включили / выключили / добавили камеру -> конвейер собирается заново (модели — те же,
   уже загруженные; run_id новый, BE это понимает);
 - поменяли только зоны -> правила получают новые зоны на ходу, без перезапуска видео;
+- выключили модель на камере в интерфейсе (vision/live) -> правило перестаёт работать со следующего кадра;
 - BE недоступен -> работаем со старым списком камер и пробуем снова.
 """
 from __future__ import annotations
@@ -67,7 +68,10 @@ class SnapshotPoller:
 class Node:
     def __init__(self, app: dict, root: Path, registry: BackendRegistry, rules: dict, *,
                  media_url: str, process_fps: float = 8, poll_s: float = 30.0,
-                 faces: bool = True, mqtt: bool = True, on_event=None, on_participant=None):
+                 faces: bool = True, mqtt: bool = True, on_event=None, on_participant=None, live=None,
+                 feedback=None):
+        self.feedback = feedback                    # vision.feedback.service.Feedback: обучение на решениях оператора
+        self.live = live                            # vision.live.hub.LiveHub: рамки для интерфейса и выключатели моделей
         self.app, self.root, self.registry, self.rules = app, root, registry, rules
         self.media_url, self.process_fps, self.poll_s = media_url, process_fps, poll_s
         self.faces, self.mqtt = faces, mqtt
@@ -85,6 +89,14 @@ class Node:
                 backoff = min(backoff * 2, 30.0)
         return None
 
+    def _apply_switches(self, pipeline: Pipeline, seen: int | None) -> int | None:
+        """Выключатели моделей из интерфейса; seen — версия, которая уже применена."""
+        if self.live is None or self.live.switches.version == seen:
+            return seen
+        version = self.live.switches.version        # до чтения: переключат между строками — применим ещё раз
+        pipeline.set_off(self.live.switches.off())
+        return version
+
     def run(self, stop: threading.Event) -> None:
         snap = self._fetch(stop)
         shared: Pipeline | None = None
@@ -97,13 +109,20 @@ class Node:
             cams = cameras_from(snap, self.rules, self.media_url, self.process_fps)
             log.info("камеры из BE: %s; правила %s", ", ".join(snap.cameras), sorted(self.rules))
             pipeline = Pipeline(self.app, cams, dict(snap.zones), self.root, faces=self.faces, mqtt=self.mqtt,
-                                on_event=self.on_event, on_participant=self.on_participant, shared=shared)
+                                on_event=self.on_event, on_participant=self.on_participant, shared=shared,
+                                feedback=self.feedback)
+            switched = self._apply_switches(pipeline, None)
+            if self.live is not None:
+                self.live.set_cameras(pipeline.models(), pipeline.face_service)
             log.info("статус узла:\n%s", pipeline.status.describe())
             bus = FrameBus(pipeline.sources).start()
             poller = SnapshotPoller(self.registry, self.poll_s, snap).start()
             try:
                 while not stop.is_set():
-                    pipeline.process(bus.next_batch(timeout=1.0))
+                    switched = self._apply_switches(pipeline, switched)
+                    for out in pipeline.process(bus.next_batch(timeout=1.0)):
+                        if self.live is not None:
+                            self.live.on_frame(out)
                     new = poller.take()
                     if new is not None and new.cameras == snap.cameras:
                         pipeline.set_zones(new.zones)

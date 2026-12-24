@@ -242,9 +242,10 @@ class Pipeline:
         if threaded:
             self.face_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="faces")
         for c in face_cams:
-            buf = TrackBuffer(keep_s=float(cfg.get("buffer_s", 5)), every_n=int(cfg.get("every_n", 3)),
-                              upper_frac=float(cfg.get("upper_frac", 0.5)),
-                              lost_s=float(self.app["tracker"].get("lost_s", 2.0)))
+            keep_s = float(cfg.get("buffer_s", 5))
+            # пропавшего помним столько же: участником драки бывает и тот, кого закрыли (fight.partner_s)
+            buf = TrackBuffer(keep_s=keep_s, every_n=int(cfg.get("every_n", 3)),
+                              upper_frac=float(cfg.get("upper_frac", 0.5)), lost_s=keep_s)
             self.collectors[c] = ParticipantCollector(c, service, storage, buf, float(cfg.get("after_s", 2)),
                                                       pool=self.face_pool)
             self.status.set_rule(c, "faces", f"on ({service.model_version})")

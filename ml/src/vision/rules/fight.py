@@ -31,6 +31,10 @@
      демо-роликов по кругу (каждый круг — новые треки и новая «драка»); цена — вторая драка на той же камере в
      эти repeat_s тоже не придёт. Эпизод, открытый ещё до тревоги, с её приходом тоже замолкает (22.12): его
      suspicion мог уже уйти, confirmation не будет — такое подозрение закроет таймер BE. 0 — выключено.
+   - partner_s > 0 (24.12): тревога по одиночке, а рядом partner_s секунд назад пропал из вида человек, чья рамка
+     перекрывалась с его рамкой, — сцепились, один закрыл другого. Пропавший идёт в участники с последней своей
+     рамкой: иначе его лицо не ищут. Не больше одного. Когда и какие тревоги приходят, от этого не меняется.
+     Цена — вместо него может попасть прохожий, которого дерущийся заслонил. 0 — как раньше.
    Без подтверждения ML больше ничего не шлёт: 10-секундный таймер — задача BE.
 
 Эпизод привязан к людям: группа на следующем кадре продолжает эпизод, если в ней
@@ -49,6 +53,7 @@ from vision.analytics.fight_scorer import FrameObs, candidate_groups, make_score
 from vision.rules.base import Detection, Learn, Participant, Rule, RuleContext, register
 
 SUSPICION, CONFIRMATION = "suspicion", "confirmation"
+PARTNER_OVERLAP = 0.2      # partner_s: общая часть рамок, доля меньшей из двух
 
 
 @dataclass
@@ -76,6 +81,15 @@ class _Confirmed:
     last: datetime
 
 
+@dataclass
+class _Seen:
+    """Последний раз, когда человека было видно (partner_s): beside — чьи рамки тогда перекрывались с его."""
+    ts: datetime
+    box: tuple[float, float, float, float]
+    conf: float
+    beside: set[int]
+
+
 def _group_box(group, boxes) -> tuple[float, float, float, float] | None:
     bx = [boxes[t] for t in group if t in boxes]
     if not bx:
@@ -85,6 +99,13 @@ def _group_box(group, boxes) -> tuple[float, float, float, float] | None:
 
 def _overlap(a, b) -> bool:
     return a is not None and b is not None and a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _shared(a, b) -> float:
+    """Общая часть двух рамок как доля меньшей из них."""
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return w * h / small if w > 0 and h > 0 and small > 0 else 0.0
 
 
 @register("fight")
@@ -113,6 +134,8 @@ class FightRule(Rule):
         self.repeat_s = float(p.get("repeat_s", 0.0))            # 0 — тревога на каждую подтверждённую драку
         self._last_alarm: tuple[datetime, str] | None = None     # (когда, episode_id) последнего confirmation
         self._alarm_before = None                                # то же до него: on_held возвращает
+        self.partner_s = float(p.get("partner_s", 0.0))          # 0 — участники только те, кто виден в миг тревоги
+        self._seen: dict[int, _Seen] = {}
         self.scan_every_s = float(p.get("scan_every_s", 0.0))  # 0 — ступень 2 только на эпизодах (1.0.0)
         self.scan_groups = int(p.get("scan_groups", 2))         # сколько групп на камеру за один проход
         self.scan_full = bool(p.get("scan_full", False))         # сканировать и весь кадр
@@ -129,6 +152,7 @@ class FightRule(Rule):
         self._window.clear()
         self._episodes.clear()
         self._confirmed.clear()
+        self._seen.clear()
         # _last_alarm не сбрасываем: после переподключения камеры тревога не должна приходить заново
         self._last_scan = None
         self._full_hits = 0
@@ -158,6 +182,8 @@ class FightRule(Rule):
         now = ctx.ts
         boxes = {t.track_id: t.bbox for t in ctx.tracks}
         confs = {t.track_id: t.conf for t in ctx.tracks}
+        if self.partner_s > 0:
+            self._notice(boxes, confs, now)
         image, scale = None, 1.0
         if self.needs_images and ctx.image is not None:
             h, w = ctx.image.shape[:2]
@@ -316,6 +342,22 @@ class FightRule(Rule):
         self._confirmed = {k: c for k, c in self._confirmed.items()
                            if (now - c.last).total_seconds() <= self.merge_s}
 
+    def _notice(self, boxes: dict, confs: dict, now: datetime) -> None:
+        for tid, box in boxes.items():
+            beside = {o for o, b in boxes.items() if o != tid and _shared(box, b) >= PARTNER_OVERLAP}
+            self._seen[tid] = _Seen(now, box, confs[tid], beside)
+        self._seen = {t: s for t, s in self._seen.items() if (now - s.ts).total_seconds() <= self.partner_s}
+
+    def _hidden_partner(self, group, boxes: dict) -> int | None:
+        """partner_s: кого закрыл собой одиночка. Он и пропавший были в кадре одновременно, значит, это разные люди,
+        а не один человек, которому трекер сменил номер."""
+        if len(group) != 1 or group[0] not in boxes:
+            return None
+        me = group[0]
+        gone = [t for t, s in self._seen.items()
+                if t not in boxes and me in s.beside and _shared(s.box, boxes[me]) >= PARTNER_OVERLAP]
+        return max(gone, key=lambda t: self._seen[t].ts, default=None)
+
     def _episode_for(self, group: list[int]) -> _Episode | None:
         for e in self._episodes:
             if e.members & set(group):
@@ -334,10 +376,14 @@ class FightRule(Rule):
             self._last_alarm = (ctx.ts, ep.episode_id)
             x = getattr(self.confirm_scorer, "last_features", None)      # только что считала эту группу
             learn = None if x is None else Learn(self.confirm_scorer.space, x)
+        people = [Participant(tid, ctx.norm_bbox(tracks[tid].bbox), round(confs[tid], 3))
+                  for tid in group if tid in tracks]
+        hidden = self._hidden_partner(group, {i: t.bbox for i, t in tracks.items()})
+        if hidden is not None:
+            s = self._seen[hidden]
+            people.append(Participant(hidden, ctx.norm_bbox(s.box), round(s.conf, 3)))
         return Detection(
             incident_type=self.incident_type, event_type=kind, camera_id=self.camera_id,
-            occurred_at=ctx.ts, confidence=round(float(score), 3),
-            participants=[Participant(tid, ctx.norm_bbox(tracks[tid].bbox), round(confs[tid], 3))
-                          for tid in group if tid in tracks],
+            occurred_at=ctx.ts, confidence=round(float(score), 3), participants=people,
             episode_id=ep.episode_id, learn=learn,
         )

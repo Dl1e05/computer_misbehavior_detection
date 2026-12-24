@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { CAMERA_STATUS_LABEL } from '@/entities/camera/labels'
@@ -18,6 +18,8 @@ import { ErrorState } from '@/shared/ui/error-state'
 import { LoadingState } from '@/shared/ui/loading-state'
 import { PageHeader } from '@/shared/ui/page-header'
 import { CameraAside } from './camera-aside'
+import { FightCandidateCard } from './fight-candidate-card'
+import { useFightCandidate } from './use-fight-candidate'
 
 function PageFrame({ code, children }: { code: string; children: ReactNode }) {
   return (
@@ -67,23 +69,35 @@ function CameraWorkspace({ camera }: { camera: Camera }) {
   const [aspectRatio, setAspectRatio] = useState<number | null>(null)
   const analytics = useLiveAnalytics(camera.code, camera.enabled)
   const { layers, toggle } = useLayers()
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const fight = useFightCandidate(camera.id, analytics.subscribe, videoRef)
 
   return (
     <div className="flex flex-wrap items-start gap-6">
       <CameraPlayer
         camera={camera}
+        videoRef={videoRef}
         onStatsChange={setStats}
         onFrameAspectRatioChange={setAspectRatio}
         delayMs={LIVE_DELAY_MS}
         liveLayer={
-          aspectRatio ? (
-            <LiveOverlay
-              cameraId={camera.id}
-              analytics={analytics}
-              layers={layers}
-              aspectRatio={aspectRatio}
-            />
-          ) : null
+          <>
+            {aspectRatio ? (
+              <LiveOverlay
+                cameraId={camera.id}
+                analytics={analytics}
+                layers={layers}
+                aspectRatio={aspectRatio}
+              />
+            ) : null}
+            {fight.candidate ? (
+              <FightCandidateCard
+                key={fight.candidate.participantId}
+                candidate={fight.candidate}
+                onClose={fight.close}
+              />
+            ) : null}
+          </>
         }
         liveControls={<LiveControls analytics={analytics} layers={layers} onToggleLayer={toggle} />}
       />

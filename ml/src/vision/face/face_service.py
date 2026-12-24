@@ -118,7 +118,7 @@ class FaceService:
                    float(cfg.get("same_person_sim", 0.35)), float(cfg.get("mixed_ratio", 0.7)),
                    int(cfg.get("average_top", 5)))
 
-    def best_face(self, images: Iterable[np.ndarray]) -> FaceResult:
+    def best_face(self, images: Iterable[np.ndarray], others: Iterable[np.ndarray] = ()) -> FaceResult:
         """Лицо ОДНОГО участника из кропов его трека.
 
         В кроп попадают и соседи (драка, толпа), поэтому «самое качественное лицо» может быть чужим.
@@ -126,6 +126,8 @@ class FaceService:
         чаще и ближе к середине кропа (рамка построена вокруг участника). Две группы почти наравне —
         mixed_faces: лучше без лица, чем искать в Базе не того человека.
         Вектор — среднее лучших кадров группы (устойчивее одного кадра), снимок — лучший кадр.
+
+        others — уже найденные лица других участников того же события: на этих кадрах они точно чужие.
         """
         images = [im for im in images if im is not None and im.size]
         if not images:
@@ -154,6 +156,11 @@ class FaceService:
         if not seen:
             reason = max(rejected, key=rejected.get) if rejected else "no_face"
             return FaceResult(NO_USABLE_FACE, reason=reason, checked=len(images), rejected=rejected)
+        others = [np.asarray(o, dtype=np.float32).reshape(-1) for o in others]
+        if others:
+            seen = [s for s in seen if max(float(s.emb @ o) for o in others) < self.same_person_sim]
+            if not seen:
+                return FaceResult(NO_USABLE_FACE, reason="mixed_faces", checked=len(images), rejected=rejected)
         own, mixed = _own_group(seen, self.same_person_sim, self.mixed_ratio)
         if mixed:
             rejected["mixed_faces"] = len(seen)

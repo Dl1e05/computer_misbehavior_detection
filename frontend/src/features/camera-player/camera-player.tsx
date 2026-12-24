@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode, type RefObject } from 'react'
 import clsx from 'clsx'
 import type { Camera } from '@/entities/camera/model'
 import { useFullscreen } from '@/shared/lib/use-fullscreen'
@@ -14,6 +14,8 @@ import { useStreamStats, type StreamStats } from './use-stream-stats'
 
 interface CameraPlayerProps {
   camera: Pick<Camera, 'code' | 'enabled'>
+  /** For a caller that needs the picture itself */
+  videoRef?: RefObject<HTMLVideoElement | null>
   onStatsChange?: (stats: StreamStats | null) => void
   frameOverlay?: ReactNode
   /** Drawn over the playing video, in fullscreen too */
@@ -29,6 +31,8 @@ interface CameraPlayerProps {
 interface PlayerSessionProps {
   code: string
   enabled: boolean
+  /** For a caller that needs the picture itself */
+  videoRef?: RefObject<HTMLVideoElement | null>
   onStatsChange?: (stats: StreamStats | null) => void
   frameOverlay?: ReactNode
   liveLayer?: ReactNode
@@ -52,6 +56,7 @@ const STATUS_CHIP = {
 function PlayerSession({
   code,
   enabled,
+  videoRef: outerRef,
   onStatsChange,
   frameOverlay,
   liveLayer,
@@ -61,7 +66,8 @@ function PlayerSession({
   onFrameAspectRatioChange,
 }: PlayerSessionProps) {
   const frameRef = useRef<HTMLDivElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
+  const ownRef = useRef<HTMLVideoElement>(null)
+  const videoRef = outerRef ?? ownRef
   const archiveId = useId()
   const archiveNoteId = useId()
   const { state, retry, resume } = useCameraPlayback(code, enabled, videoRef, delayMs)
@@ -176,6 +182,7 @@ function PlayerSession({
 
 export function CameraPlayer({
   camera,
+  videoRef,
   onStatsChange,
   frameOverlay,
   liveLayer,
@@ -190,6 +197,7 @@ export function CameraPlayer({
       key={`${camera.code}:${camera.enabled}`}
       code={camera.code}
       enabled={camera.enabled}
+      videoRef={videoRef}
       onStatsChange={onStatsChange}
       frameOverlay={frameOverlay}
       liveLayer={liveLayer}

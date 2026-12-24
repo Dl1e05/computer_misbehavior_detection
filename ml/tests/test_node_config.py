@@ -60,7 +60,7 @@ def test_backend_rules_versions_in_events():
     _run_node().apply_rule_versions(app)
     v = ModelVersions(app["versions"])
     assert "fall_model" in rules and "fall" not in rules           # два правила падения сразу дали бы двойные события
-    assert v.for_incident("fight", {"persons", "poses"}).endswith("/fight-m2m3-1.1.0")
+    assert v.for_incident("fight", {"persons", "poses"}).endswith("/fight-m2m3-1.1.1")
     assert v.for_incident("fall", {"persons", "poses"}).endswith("/fall-gru-v5a-exp")
 
 

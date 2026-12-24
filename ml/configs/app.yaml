@@ -66,7 +66,7 @@ backend:                   # узел в составе системы: scripts/
   torch_threads: 4                        # потоков CPU у torch: больше — потоки камер мешают друг другу (FALL_V5.md, «Скорость»)
   next_rules: false                       # считать и типы, которых BE ещё не принимает (backend_rules_next): только в журнал
   rule_versions:                          # версии правил из backend_rules, если они новее, чем у камер cameras.yaml
-    fight: fight-m2m3-1.1.0               # K (FIGHT_V9.md)
+    fight: fight-m2m3-1.1.1               # K (FIGHT_V9.md) + partner_s: закрытый участник (24.12)
     fall: fall-gru-v5a-exp                # v5_a, приёмку не прошла (FALL_V5.md)
     fire: fire-mofn-0.2.1                 # 0.2.0 + person_mask (handoff/fire.md, 23.12)
   next_log: data/next_events.jsonl        # куда их писать; env ML_NEXT_RULES=1 — включить без правки файла

@@ -47,7 +47,8 @@ export function createRealtimeCache(queryClient: QueryClient): RealtimeCache {
 
   return {
     apply(message) {
-      if (isIncidentMessage(message)) incidentIds.add(message.incidentId)
+      if (isIncidentMessage(message) || message.type === 'identification.updated')
+        incidentIds.add(message.incidentId)
       else if (message.type === 'camera.status_changed') cameras = true
       else analytics = true
       schedule()

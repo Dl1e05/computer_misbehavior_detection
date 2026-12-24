@@ -27,6 +27,7 @@ import { Panel } from '@/shared/ui/panel'
 import { SeverityIcon } from '@/shared/ui/severity-icon'
 import { StatusBadge } from '@/shared/ui/status-badge'
 import { ClipPlayer } from './clip-player'
+import { ParticipantIdentity } from './participant-identity'
 
 type IncidentCard = components['schemas']['IncidentCard']
 type IncidentAction = 'take_into_work' | 'confirm' | 'reject'
@@ -438,7 +439,18 @@ export function IncidentDetail({ incidentId }: { incidentId: string }) {
                 key={participant.id}
                 className="flex flex-wrap justify-between gap-2 border-b border-line-faint py-2 text-[14px]"
               >
-                <span>Трек {participant.track_id}</span>
+                <span className="flex flex-col gap-1">
+                  {participant.identification_status &&
+                  session &&
+                  can(session.user, 'identification.candidate.view') ? (
+                    <ParticipantIdentity
+                      incidentId={incident.id}
+                      participantId={participant.id}
+                      status={participant.identification_status}
+                    />
+                  ) : null}
+                  <span>Трек {participant.track_id}</span>
+                </span>
                 <span className="text-secondary">
                   Уверенность: {Math.round(participant.confidence * 100)}%
                 </span>

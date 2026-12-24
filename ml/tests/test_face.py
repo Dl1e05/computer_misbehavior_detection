@@ -505,3 +505,76 @@ def test_real_insightface_vector_shape_and_enroll_rules():
     assert group.quality == NO_USABLE_FACE and group.reason == "several_faces"
     assert service.enroll(get_image("t1"), pick="center").usable          # калибровка: лицо у центра
     assert service.enroll(np.zeros((480, 640, 3), np.uint8)).reason == "no_face"
+
+
+def test_buffer_keeps_crops_of_hidden_person_until_lost_s():
+    """Участника драки закрыли: его последние кропы живут lost_s после пропажи, потом стираются."""
+    img = np.zeros((400, 400, 3), np.uint8)
+    t0 = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    b = TrackBuffer(keep_s=5, every_n=1, lost_s=5)
+    for i in range(9):
+        b.update(t0 + timedelta(seconds=i), img, [Track(1, (100, 100, 200, 300), 0.9, 0)])
+    assert len(b.take(1)) == 6                                   # 3..8 с
+    b.update(t0 + timedelta(seconds=13), img, [])
+    assert len(b.take(1)) == 6
+    b.update(t0 + timedelta(seconds=13.5), img, [])
+    assert b.take(1) == [] and len(b) == 0
+
+
+def test_collector_uses_given_buffer():
+    b = TrackBuffer(keep_s=5, lost_s=5)                          # пустой, len 0
+    assert ParticipantCollector("cam-01", None, None, b).buffer is b
+
+
+# ---------- сцепившиеся: лицо второго без лица первого (24.12) ----------
+
+BOTH = [(0, 60, 0.9), (1, 160, 0.9)]                    # оба лица почти наравне
+
+
+def test_known_face_of_other_participant_is_excluded():
+    a, b = unit(person_vec(0)), unit(person_vec(1))
+    assert FaceService(ScriptApp([BOTH] * 6)).best_face(CROPS[:6]).reason == "mixed_faces"
+    r = FaceService(ScriptApp([BOTH] * 6)).best_face(CROPS[:6], others=[a])
+    assert r.usable and float(r.embedding @ b) > 0.99
+    only_other = FaceService(ScriptApp([[(0, 10, 0.9)]] * 6)).best_face(CROPS[:6], others=[a])
+    assert not only_other.usable and only_other.embedding is None     # своего лица нет — чужое не отдаём
+
+
+class _Service:
+    """Участник 1 виден чисто; у участника 2 в кропах оба лица, пока не названо лицо первого."""
+    model_version = "v"
+
+    def __init__(self, first_ok=True):
+        self.first_ok, self.asked = first_ok, []
+
+    def best_face(self, images, others=()):
+        others = list(others)
+        self.asked.append(len(others))
+        from vision.face.face_service import FaceResult
+        if len(self.asked) == 1 and self.first_ok:
+            return FaceResult(0.9, unit(person_vec(0)), b"jpg")
+        return FaceResult(0.8, unit(person_vec(1)), b"jpg") if others else FaceResult(NO_USABLE_FACE, reason="mixed_faces")
+
+
+@pytest.mark.parametrize("threaded", [False, True])
+def test_participants_of_one_event_help_each_other(tmp_path, threaded):
+    pool = ThreadPoolExecutor(1) if threaded else None
+    col = ParticipantCollector("cam-01", _Service(), LocalSnapshotStorage(tmp_path), after_s=0.0, pool=pool)
+    stream(col, 8)
+    assert col.on_event(detection("fight", "confirmation", [1, 2]), "ev") == 2
+    assert col.pending == 2
+    out = col.flush()
+    assert [m.track_id for m in out] == [1, 2] and col.pending == 0
+    assert all(m.embedding for m in out) and col.service.asked == [0, 0, 1]
+
+
+def test_other_events_do_not_help_and_unknown_stays_unknown(tmp_path):
+    col = ParticipantCollector("cam-01", _Service(), LocalSnapshotStorage(tmp_path), after_s=0.0)
+    stream(col, 8)
+    col.on_event(detection("fight", "confirmation", [1]), "ev1")
+    col.on_event(detection("fall", "detection", [2]), "ev2")
+    assert [m.embedding is not None for m in col.flush()] == [True, False]     # разные события — разные люди не связаны
+    col = ParticipantCollector("cam-01", _Service(first_ok=False), LocalSnapshotStorage(tmp_path), after_s=0.0)
+    stream(col, 8)
+    col.on_event(detection("fight", "confirmation", [1, 2]), "ev3")
+    assert [m.reason for m in col.flush()] == ["mixed_faces"] * 2

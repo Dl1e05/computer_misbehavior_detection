@@ -28,9 +28,18 @@ function rings(message: IncidentMessage): boolean {
 }
 
 const cache = createRealtimeCache(queryClient)
+const messageListeners = new Set<(message: RealtimeMessage) => void>()
+
+export function subscribeMessages(listener: (message: RealtimeMessage) => void): () => void {
+  messageListeners.add(listener)
+  return () => {
+    messageListeners.delete(listener)
+  }
+}
 
 function handleMessage(message: RealtimeMessage) {
   cache.apply(message)
+  messageListeners.forEach((notify) => notify(message))
   if (!isIncidentMessage(message)) return
 
   if (message.type === 'incident.created' || message.type === 'escalation.raised') {

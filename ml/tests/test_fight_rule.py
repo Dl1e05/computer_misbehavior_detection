@@ -330,3 +330,73 @@ def test_repeat_silences_episode_opened_before_the_alarm():
     assert count(scene(frames, repeat_s=0)[0]) == 2
     ev, r = scene(frames, repeat_s=60)
     assert count(ev) == 1 and len(r._episodes) == 2
+
+
+# --- partner_s (24.12): сцепились, один закрыл другого — в участники идут оба ---
+
+def clinch(hidden_s, near=560, extra=None):
+    """2 с стоят вплотную, потом второго не видно hidden_s секунд, и только тогда первый «дерётся»."""
+    extra = extra or {}
+    n = round(hidden_s * FPS)
+    return ([{1: (500, 0, 0), 2: (near, 0, 0), **extra} for _ in range(2 * FPS)]
+            + [{1: (500, 0, 0), **extra} for _ in range(n)])
+
+
+class _From:
+    """Ступень 1: группа с человеком 1 «дерётся», начиная с заданного момента."""
+    needs_images = False
+
+    def __init__(self, start):
+        self.start = T0 + timedelta(seconds=start)
+
+    def score(self, window, group, window_s=None):
+        return 0.95 if 1 in group and window[-1].ts >= self.start else 0.0
+
+
+def alarm_people(frames, start, **params):
+    r = RULES["fight"]("cam-01", {"solo": True, "confirm_s": 0.0, **params})
+    r.scorer = _From(start)
+    ev = []
+    for i, people in enumerate(frames):
+        tracks = [Track(t, person(cx)[0], 0.9, 0) for t, (cx, _, _) in people.items()]
+        ev += r.update(RuleContext("cam-01", T0 + timedelta(seconds=i / FPS), 1920, 1080, tracks, poses={}))
+    return [(e.event_type, e.occurred_at, [p.track_id for p in e.participants]) for e in ev]
+
+
+def test_partner_off_keeps_old_behaviour():
+    assert [p for _, _, p in alarm_people(clinch(4), 5)] == [[1], [1]]
+
+
+def test_partner_hidden_in_clinch_is_participant():
+    old, new = alarm_people(clinch(4), 5), alarm_people(clinch(4), 5, partner_s=5)
+    assert [p for _, _, p in new] == [[1, 2], [1, 2]]
+    assert [e[:2] for e in new] == [e[:2] for e in old]          # сами тревоги и их время те же
+
+
+def test_partner_gone_too_long_is_not_participant():
+    assert [p for _, _, p in alarm_people(clinch(8), 9.5, partner_s=5)] == [[1], [1]]
+
+
+def test_partner_must_have_overlapped():
+    """Стоял рядом (группа есть), но рамки не перекрывались: просто ушёл."""
+    assert [p for _, _, p in alarm_people(clinch(4, near=650), 5, partner_s=5)] == [[1], [1]]
+
+
+def test_partner_is_not_the_same_person_under_new_id():
+    """Трекер сменил номер: 7 и 1 никогда не были в кадре вместе — это один человек."""
+    frames = [{7: (500, 0, 0)}] * (2 * FPS) + [{1: (500, 0, 0)}] * (3 * FPS)
+    assert [p for _, _, p in alarm_people(frames, 4, partner_s=5)] == [[1], [1]]
+
+
+def test_partner_not_added_when_both_are_seen():
+    """Дерутся двое видимых; третий, пропавший рядом, в участники не идёт."""
+    frames = [{1: (500, 0, 0), 2: (560, 0, 0), 3: (450, 0, 0)}] * FPS + [{1: (500, 0, 0), 2: (560, 0, 0)}] * (3 * FPS)
+    assert [p for _, _, p in alarm_people(frames, 3, partner_s=5)] == [[1, 2], [1, 2]]
+
+
+def test_partner_forgotten_after_reset():
+    r = RULES["fight"]("cam-01", {"solo": True, "partner_s": 5})
+    r.update(RuleContext("cam-01", T0, 1920, 1080, [Track(1, person(500)[0], 0.9, 0), Track(2, person(560)[0], 0.9, 0)], poses={}))
+    assert r._seen
+    r.reset()
+    assert not r._seen

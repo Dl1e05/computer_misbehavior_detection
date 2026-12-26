@@ -150,7 +150,8 @@ class MlEvent(BaseModel):
     model_version: str = Field(min_length=1, max_length=128)
     # Confidence of the whole event; not an identity score.
     confidence: float | None = Field(default=None, ge=0, le=1)
-    # Where the fire is. Other types have boxes on their participants.
+    # Where the fire is or the taken thing lay. Other types have boxes on their
+    # participants.
     bbox: NormalizedBox | None = None
     participants: list[Participant] = Field(default_factory=list)
     sent_at: AwareDatetime | None = None

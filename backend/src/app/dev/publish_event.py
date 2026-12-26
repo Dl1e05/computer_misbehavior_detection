@@ -4,6 +4,7 @@ Examples (from backend/, with the dev broker running):
 
     uv run python -m app.dev.publish_event fall
     uv run python -m app.dev.publish_event fire --camera cam-02
+    uv run python -m app.dev.publish_event object_taken --camera cam-theft
     uv run python -m app.dev.publish_event zone_intrusion --zone <zone uuid>
     uv run python -m app.dev.publish_event suspicion --episode ep-7
     uv run python -m app.dev.publish_event confirmation --episode ep-7
@@ -32,6 +33,7 @@ from app.config import get_settings
 KINDS = {
     "fall": ("detection", "fall"),
     "fire": ("detection", "fire"),
+    "object_taken": ("detection", "object_taken"),
     "zone_intrusion": ("detection", "zone_intrusion"),
     "suspicion": ("suspicion", "fight"),
     "confirmation": ("confirmation", "fight"),
@@ -93,6 +95,10 @@ def build_event(
     if incident_type == "fire":
         event["participants"] = []
         event["bbox"] = [0.4, 0.4, 0.6, 0.7]
+    if incident_type == "object_taken":
+        event["schema_version"] = "1.1"
+        event["bbox"] = [0.43, 0.5, 0.5, 0.53]
+        event["details"] = {"object_class": "laptop"}
     if incident_type == "fight":
         event["episode_id"] = episode
     if zone is not None:

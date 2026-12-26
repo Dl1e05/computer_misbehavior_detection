@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/shared/api/schema.gen'
-import type { FeedFilters } from '@/entities/incident/feed-filters'
+import { useSession } from '@/app/session'
+import { defaultStatuses, type FeedFilters } from '@/entities/incident/feed-filters'
 import { apiClient } from '@/shared/api/client'
 import { ApiResponseError, retryServerErrors } from '@/shared/api/request-error'
 
@@ -13,7 +14,7 @@ async function fetchIncidentPage(
   signal: AbortSignal,
 ): Promise<FeedPage> {
   const result = await apiClient.GET('/api/v1/incidents', {
-    params: { query: { ...filters, cursor } },
+    params: { query: { ...filters, sort: filters.sort ?? 'newest', cursor } },
     signal,
   })
   if (!result.response.ok || result.data === undefined) {
@@ -32,7 +33,9 @@ function isInvalidCursorError(error: unknown): boolean {
 
 // The filters are part of the key: a change starts a new feed from the first page. The root
 // stays ['incidents'], so invalidating all incidents also refreshes the feed
-export function useIncidentFeed(filters: FeedFilters, enabled: boolean) {
+export function useIncidentFeed(chosen: FeedFilters, enabled: boolean) {
+  const session = useSession()
+  const filters = { ...chosen, status: chosen.status ?? defaultStatuses(session?.user) }
   const queryClient = useQueryClient()
   const queryKey = ['incidents', 'feed', filters]
   const filtersKey = JSON.stringify(filters)

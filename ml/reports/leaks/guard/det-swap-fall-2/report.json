@@ -1,0 +1,19 @@
+{
+ "name": "det-swap-fall-2",
+ "kind": "dev",
+ "ok": false,
+ "when": "2026-12-25T15:55:07",
+ "sizes": {
+  "train": 3152,
+  "select": 0,
+  "check": 53
+ },
+ "blocks": {
+  "обучение ↔ проверка": 1
+ },
+ "notes": [],
+ "unknown": [
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены"
+ ],
+ "lost": []
+}

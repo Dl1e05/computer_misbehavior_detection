@@ -1420,6 +1420,11 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * FeedSort
+         * @enum {string}
+         */
+        FeedSort: "severity" | "newest";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1577,7 +1582,7 @@ export interface components {
          * IncidentType
          * @enum {string}
          */
-        IncidentType: "zone_intrusion" | "fall" | "fight" | "fire";
+        IncidentType: "zone_intrusion" | "fall" | "fight" | "fire" | "object_taken";
         /**
          * IncidentZoneOut
          * @description The zone an incident is in (the zones API has the full ZoneOut).
@@ -2098,6 +2103,7 @@ export interface operations {
                 to?: string | null;
                 limit?: number;
                 cursor?: string | null;
+                sort?: components["schemas"]["FeedSort"];
             };
             header?: never;
             path?: never;

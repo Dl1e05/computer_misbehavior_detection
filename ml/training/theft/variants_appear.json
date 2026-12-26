@@ -1,0 +1,68 @@
+[
+ {
+  "name": "old_0.3.0",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "confirm_s": 2,
+   "known_s": 60,
+   "known_owner_s": 20,
+   "same_look": 0.2,
+   "reid": {
+    "weights": "weights/reid/1.0.0/model.pt",
+    "thr": 0.674
+   }
+  }
+ },
+ {
+  "name": "appear",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "confirm_s": 2,
+   "known_s": 60,
+   "known_owner_s": 20,
+   "same_look": 0.2,
+   "reid": {
+    "weights": "weights/reid/1.0.0/model.pt",
+    "thr": 0.674
+   },
+   "appear_s": 10
+  }
+ },
+ {
+  "name": "appear_handover",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "confirm_s": 2,
+   "known_s": 60,
+   "known_owner_s": 20,
+   "same_look": 0.2,
+   "reid": {
+    "weights": "weights/reid/1.0.0/model.pt",
+    "thr": 0.674
+   },
+   "appear_s": 10,
+   "handover_s": 10
+  }
+ }
+]

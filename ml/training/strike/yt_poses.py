@@ -19,6 +19,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="dev", choices=["dev", "test"])
     ap.add_argument("--ucf", action="store_true")
+    ap.add_argument("--burglary", action="store_true", help="ролики Burglary с разметкой ударов (dev)")
     args = ap.parse_args()
     from eval_events import load_yaml
     from vision.runtime.bus import FrameBus
@@ -34,6 +35,10 @@ if __name__ == "__main__":
         OUT.mkdir(parents=True, exist_ok=True)
         rows = [{"clip_id": f"ucf-V{n:03d}", "file": f"data/raw/ucf_crime/UCF_Crimes/Videos/Vandalism/Vandalism{n:03d}_x264.mp4"}
                 for n in UCF]
+    if args.burglary:
+        OUT = ROOT / "data/processed/strike/ucf"
+        rows = [{"clip_id": f"ucf-B{n:03d}", "file": f"data/raw/ucf_crime/UCF_Crimes/Videos/Burglary/Burglary{n:03d}_x264.mp4"}
+                for n in (77, 46, 9)]
     app, shared = load_yaml("app.yaml"), None
     for r in rows:
         if (OUT / f"{r['clip_id']}.npz").exists():

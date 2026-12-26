@@ -40,6 +40,7 @@ from app.services.incident_queries import (
     CameraRef,
     CardData,
     FeedFilters,
+    FeedSort,
 )
 from app.services.paging import DEFAULT_LIMIT, MAX_LIMIT, InvalidCursor
 
@@ -165,8 +166,13 @@ async def feed(
     occurred_to: Annotated[AwareDatetime | None, Query(alias="to")] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
+    sort: FeedSort = FeedSort.SEVERITY,
 ) -> FeedPage:
-    """The feed: Critical first, then newest first (BE-FR-20)."""
+    """The feed: Critical first, then newest first (BE-FR-20).
+
+    sort=newest: newest first, whatever the severity. A cursor is only good
+    for the order it came from.
+    """
     filters = FeedFilters(
         statuses=frozenset(status) if status else None,
         incident_types=frozenset(incident_type) if incident_type else None,
@@ -175,7 +181,9 @@ async def feed(
         occurred_to=occurred_to,
     )
     try:
-        page = await incident_queries.feed(session, filters, limit=limit, cursor=cursor)
+        page = await incident_queries.feed(
+            session, filters, limit=limit, cursor=cursor, sort=sort
+        )
     except InvalidCursor:
         raise validation_error(["query.cursor"]) from None
     return FeedPage(

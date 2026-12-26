@@ -173,10 +173,14 @@ export class Scene {
         if (layers.labels) {
           const lines = [
             { text: fire.text, color: COLOR.alarm, strong: true },
-            {
-              text: missed ? 'Уточняется' : `Уверенность ${Math.round(fire.conf * 100)}%`,
-              color: COLOR.alarm,
-            },
+            ...(fire.conf === null
+              ? []
+              : [
+                  {
+                    text: missed ? 'Уточняется' : `Уверенность ${Math.round(fire.conf * 100)}%`,
+                    color: COLOR.alarm,
+                  },
+                ]),
           ]
           plate(ctx, view, r, lines, placed)
         }

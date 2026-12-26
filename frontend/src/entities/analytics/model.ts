@@ -37,7 +37,8 @@ export interface LiveFire {
   model: string
   text: string
   box: Box
-  conf: number
+  // null: a number would mislead (a taken thing), only the text is shown
+  conf: number | null
   // How long ago the model last saw it: a confirmed fire stays on screen through short misses
   seen_ms?: number
 }

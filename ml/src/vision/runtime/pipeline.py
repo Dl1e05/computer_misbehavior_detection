@@ -257,6 +257,7 @@ class Pipeline:
         if cfg.get("dropped_log"):
             cfg["dropped_log"] = str(self.root / cfg["dropped_log"])
         self.send_proposed = bool(cfg.get("send_proposed", False))
+        self.send_types = set(cfg.get("send_types") or ())             # новые типы, которые BE уже принимает
         self.publisher = None
         if enabled and cfg.get("enabled", True):
             outbox = Outbox(self.root / cfg.get("outbox", "data/outbox.sqlite"))
@@ -386,7 +387,7 @@ class Pipeline:
                     events.append(e)
                     if v is not None and is_agreed(e.incident_type):
                         self.feedback.record(d, str(e.event_id), v, e.model_version)
-                    if col:
+                    if col and d.faces:
                         col.on_event(d, str(e.event_id))               # сам проверит, подтверждающее ли
             if held:
                 r.on_held(held, quiet=not sent)
@@ -438,12 +439,12 @@ class Pipeline:
 
     def _emit_event(self, rule, d):
         try:
-            e = event_from_detection(d, self.run_id, self.versions.for_incident(d.incident_type, rule.requires))
+            e = event_from_detection(d, self.run_id, self.versions.for_incident(d.version_of or d.incident_type, rule.requires))
         except ValueError as err:
             log.error("событие %s/%s не по контракту, не отправлено: %s", d.incident_type, d.event_type, err)
             return None
         if self.publisher:
-            if is_agreed(e.incident_type) or self.send_proposed:
+            if is_agreed(e.incident_type) or self.send_proposed or e.incident_type in self.send_types:
                 self.publisher.submit_event(e)
             else:                                                      # тип ещё не согласован с BE
                 self.metrics.local_only[e.incident_type] += 1

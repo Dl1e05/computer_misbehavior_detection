@@ -54,6 +54,8 @@ class Detection:
     extra: dict[str, Any] = field(default_factory=dict)      # поля новых типов: line_id, direction, dwell_s, count, tamper_type
     learn: Learn | None = field(default=None, compare=False, repr=False)
     force: bool = field(default=False, compare=False)        # отправить, даже если слой обучения считает тревогу ложной
+    faces: bool = field(default=True, compare=False)         # False — лица участников не снимать, даже если тип в FACE_EVENTS
+    version_of: str | None = field(default=None, compare=False)   # чья версия правила пойдёт в model_version; None — incident_type
 
 
 @dataclass

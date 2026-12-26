@@ -87,7 +87,7 @@ def collect(rows, segs, repaired, seed=0):
     return np.concatenate(X), np.concatenate(y), np.concatenate(vid)
 
 
-def train(X, y, src, a, seed, device):
+def train(X, y, src, a, seed, device, boost=None):
     import torch
 
     torch.manual_seed(seed)
@@ -98,6 +98,8 @@ def train(X, y, src, a, seed, device):
     key = np.asarray([f"{s}{m}" for s, m in zip(src, y)])           # баланс по источнику и метке
     u, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
     w = (1.0 / np.sqrt(cnt))[inv]
+    if boost is not None:                                           # train_safer.py: вес отдельных окон
+        w = w * boost
     w /= w.sum()
     per_ep = min(len(X), a.per_epoch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, a.lr, total_steps=a.epochs * (per_ep // a.batch))

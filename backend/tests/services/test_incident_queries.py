@@ -11,6 +11,7 @@ from app.db.models import Camera, Incident
 from app.domain.incident import IncidentStatus, IncidentType, severity_for
 from app.services.incident_queries import (
     FeedFilters,
+    FeedSort,
     feed,
 )
 from app.services.paging import InvalidCursor
@@ -73,6 +74,20 @@ async def test_critical_first_then_newest(db_session: AsyncSession, make: Make) 
     new_fight = await make(IncidentType.FIGHT, 3)
 
     assert await ids(db_session) == [new_fight.id, old_fire.id, fall.id, zone.id]
+
+
+async def test_newest_order_ignores_severity(
+    db_session: AsyncSession, make: Make
+) -> None:
+    fire = await make(IncidentType.FIRE, 1)
+    zone = await make(IncidentType.ZONE_INTRUSION, 9)
+    taken = await make(IncidentType.OBJECT_TAKEN, 7)
+    fall = await make(IncidentType.FALL, 5)
+
+    result = await feed(db_session, ALL, limit=200, sort=FeedSort.NEWEST)
+
+    shown = [row.incident.id for row in result.rows]
+    assert shown == [zone.id, taken.id, fall.id, fire.id]
 
 
 async def test_newest_means_received_last_not_happened_last(
@@ -217,6 +232,44 @@ async def test_page_boundary_inside_a_same_moment_group_skips_nothing(
     assert [len(page) for page in pages] == [2, 2, 1]
     shown = [i for page in pages for i in page]
     assert shown == sorted((incident.id for incident in same), reverse=True)
+
+
+async def test_newest_pages_together_are_the_whole_feed(
+    db_session: AsyncSession, make: Make
+) -> None:
+    for minutes, incident_type in enumerate(
+        [IncidentType.FALL, IncidentType.FIRE, IncidentType.ZONE_INTRUSION] * 2
+    ):
+        await make(incident_type, minutes)
+    # Three at one moment and of different severity, across page boundaries.
+    await make(IncidentType.FIRE, 3)
+    await make(IncidentType.ZONE_INTRUSION, 3)
+    whole = await feed(db_session, ALL, limit=200, sort=FeedSort.NEWEST)
+
+    shown: list[uuid.UUID] = []
+    cursor = None
+    while True:
+        page = await feed(db_session, ALL, limit=2, cursor=cursor, sort=FeedSort.NEWEST)
+        shown += [row.incident.id for row in page.rows]
+        cursor = page.next_cursor
+        if cursor is None:
+            break
+
+    assert shown == [row.incident.id for row in whole.rows]
+    assert len(shown) == 8
+
+
+@pytest.mark.parametrize("made_for", list(FeedSort))
+async def test_cursor_of_another_order_is_refused(
+    db_session: AsyncSession, make: Make, made_for: FeedSort
+) -> None:
+    for minutes in range(3):
+        await make(IncidentType.FALL, minutes)
+    (other,) = set(FeedSort) - {made_for}
+    page = await feed(db_session, ALL, limit=2, sort=made_for)
+
+    with pytest.raises(InvalidCursor):
+        await feed(db_session, ALL, limit=2, cursor=page.next_cursor, sort=other)
 
 
 async def test_full_last_page_needs_no_empty_extra_page(

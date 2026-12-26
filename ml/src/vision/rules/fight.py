@@ -13,6 +13,8 @@
      scan_groups групп без открытого эпизода (по score ступени 1) — так ловятся драки, где ступень 1 молчит.
      Оценка >= confirm_thr у группы без эпизода -> новый эпизод: suspicion и (при confirm_hits 1) сразу
      confirmation; у подтверждённого эпизода — продлевает его (не шлёт повторов). scan_every_s 0 = как 1.0.0;
+   - scan_pairs (25.12, FIGHT_SCAN_PAIRS.md): сканирование смотрит только группы из 2+ близких людей без открытого
+     эпизода — одиночек и уже подтверждённые драки не проверяет. Пока камера молчит (repeat_s), не сканирует;
    - scan_full (M3 v3): при сканировании ступень 2 смотрит ещё и весь кадр — участники события = люди кадра
      (до 10); confirm_hits раз подряд >= confirm_thr -> confirmation. Людей в кадре нет — события нет (контракт);
    - confirm_hits > 1: пока ступень 2 даёт >= confirm_thr, эпизод не гаснет, даже если ступень 1 молчит;
@@ -31,6 +33,10 @@
      демо-роликов по кругу (каждый круг — новые треки и новая «драка»); цена — вторая драка на той же камере в
      эти repeat_s тоже не придёт. Эпизод, открытый ещё до тревоги, с её приходом тоже замолкает (22.12): его
      suspicion мог уже уйти, confirmation не будет — такое подозрение закроет таймер BE. 0 — выключено.
+   - suspect_repeat_s > 0 (26.12): после подозрения камера suspect_repeat_s секунд не шлёт новых подозрений, пока их не
+     подтвердит ступень 2. Подтверждённая драка приходит сразу и в то же время, что и раньше: её suspicion уходит
+     прямо перед confirmation. Отсчёт — от последнего отправленного подозрения, промолчавшие его не продлевают.
+     Нужно, чтобы одно и то же ложное подозрение не приходило каждую минуту. 0 — как раньше.
    - partner_s > 0 (24.12): тревога по одиночке, а рядом partner_s секунд назад пропал из вида человек, чья рамка
      перекрывалась с его рамкой, — сцепились, один закрыл другого. Пропавший идёт в участники с последней своей
      рамкой: иначе его лицо не ищут. Не больше одного. Когда и какие тревоги приходят, от этого не меняется.
@@ -132,12 +138,15 @@ class FightRule(Rule):
         self.merge_s = float(p.get("merge_s", 0.0))              # 0 — каждый эпизод со своими событиями
         self._confirmed: dict[str, _Confirmed] = {}
         self.repeat_s = float(p.get("repeat_s", 0.0))            # 0 — тревога на каждую подтверждённую драку
+        self.suspect_repeat_s = float(p.get("suspect_repeat_s", 0.0))   # 0 — каждое подозрение отправляется
+        self._last_suspicion: datetime | None = None
         self._last_alarm: tuple[datetime, str] | None = None     # (когда, episode_id) последнего confirmation
         self._alarm_before = None                                # то же до него: on_held возвращает
         self.partner_s = float(p.get("partner_s", 0.0))          # 0 — участники только те, кто виден в миг тревоги
         self._seen: dict[int, _Seen] = {}
         self.scan_every_s = float(p.get("scan_every_s", 0.0))  # 0 — ступень 2 только на эпизодах (1.0.0)
         self.scan_groups = int(p.get("scan_groups", 2))         # сколько групп на камеру за один проход
+        self.scan_pairs = bool(p.get("scan_pairs", False))       # только близкие люди без открытого эпизода
         self.scan_full = bool(p.get("scan_full", False))         # сканировать и весь кадр
         self.full_max_people = int(p.get("full_max_people", 10))
         self._last_scan: datetime | None = None
@@ -153,7 +162,7 @@ class FightRule(Rule):
         self._episodes.clear()
         self._confirmed.clear()
         self._seen.clear()
-        # _last_alarm не сбрасываем: после переподключения камеры тревога не должна приходить заново
+        # _last_alarm и _last_suspicion не сбрасываем: после переподключения камеры тревога не должна приходить заново
         self._last_scan = None
         self._full_hits = 0
 
@@ -207,7 +216,7 @@ class FightRule(Rule):
                 ep = self._merged(group, boxes, now)                # повтор подтверждённой драки — без событий
                 if ep is None:
                     ep = _Episode(self._new_id(now), set(group), now, now)
-                    if self.suspect2_thr > 0 and self.confirm_scorer is not None:
+                    if (self.suspect2_thr > 0 and self.confirm_scorer is not None) or self._hushed(now):
                         ep.announced = False                 # suspicion — когда ступень 2 согласится
                     else:
                         out.append(self._event(SUSPICION, ep, group, score, ctx, confs))
@@ -224,7 +233,8 @@ class FightRule(Rule):
                 if ep.last_check is None or (now - ep.last_check).total_seconds() >= self.confirm_every_s:
                     ep.last_check = now
                     s2 = self.confirm_scorer.score(window, group, self.window_s)
-                    if not ep.announced and (s2 >= self.suspect2_thr or s2 >= self.confirm_thr):
+                    if not ep.announced and (s2 >= self.confirm_thr or (
+                            s2 >= self.suspect2_thr and not self._hushed(now))):
                         ep.announced = True                  # suspicion всегда раньше confirmation
                         out.append(self._event(SUSPICION, ep, group, score, ctx, confs))
                     ep.hits2 = ep.hits2 + 1 if s2 >= self.confirm_thr else 0
@@ -238,11 +248,15 @@ class FightRule(Rule):
                 ep.confirm_since = ep.confirm_since or now
                 if (now - ep.confirm_since).total_seconds() >= self.confirm_s:
                     ep.confirmed = True
+                    if not ep.announced:                     # промолчавшее подозрение (suspect_repeat_s)
+                        ep.announced = True
+                        out.append(self._event(SUSPICION, ep, group, score, ctx, confs))
                     out.append(self._event(CONFIRMATION, ep, group, score, ctx, confs))
             else:
                 ep.confirm_since = None
 
-        if self.scan_every_s > 0 and self.confirm_scorer is not None and boxes and (
+        if self.scan_every_s > 0 and self.confirm_scorer is not None and boxes and not (
+                self.scan_pairs and self._quiet(now)) and (
                 self._last_scan is None or (now - self._last_scan).total_seconds() >= self.scan_every_s):
             self._last_scan = now
             out += self._scan(scores, window, now, ctx, confs)
@@ -261,7 +275,10 @@ class FightRule(Rule):
         """Ступень 2 на top scan_groups групп по score ступени 1 (кроме неподтверждённых эпизодов — их
         проверяет ступень 2 эпизода)."""
         out: list[Detection] = []
-        todo = [(s, g) for s, g in scores if not ((ep := self._episode_for(g)) and not ep.confirmed)]
+        if self.scan_pairs:
+            todo = [(s, g) for s, g in scores if len(g) > 1 and self._episode_for(g) is None]
+        else:
+            todo = [(s, g) for s, g in scores if not ((ep := self._episode_for(g)) and not ep.confirmed)]
         for _, group in sorted(todo, key=lambda x: -x[0])[:self.scan_groups]:
             s2 = self.confirm_scorer.score(window, group, self.window_s)
             if s2 < self.confirm_thr:
@@ -306,6 +323,11 @@ class FightRule(Rule):
         """repeat_s: на камере недавно была тревога."""
         return bool(self.repeat_s > 0 and self._last_alarm
                     and (now - self._last_alarm[0]).total_seconds() <= self.repeat_s)
+
+    def _hushed(self, now: datetime) -> bool:
+        """suspect_repeat_s: на камере недавно уже было подозрение."""
+        return bool(self.suspect_repeat_s > 0 and self._last_suspicion
+                    and (now - self._last_suspicion).total_seconds() <= self.suspect_repeat_s)
 
     def _merged(self, group: list[int], boxes: dict, now: datetime) -> _Episode | None:
         """merge_s: новый эпизод — продолжение недавней подтверждённой драки (общий участник или рамки групп
@@ -370,6 +392,8 @@ class FightRule(Rule):
     def _event(self, kind: str, ep: _Episode, group, score, ctx: RuleContext, confs) -> Detection:
         tracks = {t.track_id: t for t in ctx.tracks}
         learn = None
+        if kind == SUSPICION:
+            self._last_suspicion = ctx.ts
         if kind == CONFIRMATION:
             if self._last_alarm is None or self._last_alarm[0] != ctx.ts:
                 self._alarm_before = self._last_alarm

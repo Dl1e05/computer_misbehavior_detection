@@ -1,0 +1,19 @@
+{
+ "name": "det-swap-fall-hare",
+ "kind": "dev",
+ "ok": false,
+ "when": "2026-12-25T15:55:04",
+ "sizes": {
+  "train": 581,
+  "select": 0,
+  "check": 1233
+ },
+ "blocks": {
+  "обучение ↔ проверка": 40
+ },
+ "notes": [],
+ "unknown": [
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены"
+ ],
+ "lost": []
+}

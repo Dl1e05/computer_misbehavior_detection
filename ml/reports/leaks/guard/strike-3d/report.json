@@ -1,0 +1,17 @@
+{
+ "name": "strike-3d",
+ "kind": "dev",
+ "ok": true,
+ "when": "2026-12-26T08:20:55",
+ "sizes": {
+  "train": 832,
+  "select": 69,
+  "check": 1613
+ },
+ "blocks": {},
+ "notes": [],
+ "unknown": [
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены"
+ ],
+ "lost": []
+}

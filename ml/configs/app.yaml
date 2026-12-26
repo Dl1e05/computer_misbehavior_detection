@@ -66,9 +66,10 @@ backend:                   # узел в составе системы: scripts/
   torch_threads: 4                        # потоков CPU у torch: больше — потоки камер мешают друг другу (FALL_V5.md, «Скорость»)
   next_rules: false                       # считать и типы, которых BE ещё не принимает (backend_rules_next): только в журнал
   rule_versions:                          # версии правил из backend_rules, если они новее, чем у камер cameras.yaml
-    fight: fight-m2m3-1.1.1               # K (FIGHT_V9.md) + partner_s: закрытый участник (24.12)
+    fight: fight-m2m3-1.2.1-exp           # 1.2.0 + пауза подозрений (suspect_repeat_s); 1.2.0 = 1.1.1 + ступень 2 сама смотрит пары, приёмку не прошла (FIGHT_SCAN_PAIRS.md)
     fall: fall-gru-v5a-exp                # v5_a, приёмку не прошла (FALL_V5.md)
-    fire: fire-mofn-0.2.1                 # 0.2.0 + person_mask (handoff/fire.md, 23.12)
+    fall_floor: fall-floor-0.1.0-exp      # «лежит на полу» в коридорах, приёмку не прошло (FALL_FLOOR.md)
+    fire: fire-mofn-0.2.2                 # 0.2.0 + person_mask (23.12) + flicker (25.12, FIRE_V9.md)
   next_log: data/next_events.jsonl        # куда их писать; env ML_NEXT_RULES=1 — включить без правки файла
 
 live:                      # рамки поверх видео и выключатели моделей в интерфейсе (docs/LIVE.md)
@@ -111,6 +112,7 @@ mqtt:                      # контракт ML -> BE; брокер в разр
   heartbeat_s: 5
   outbox: data/outbox.sqlite
   send_proposed: false     # типы событий, ещё не согласованные с BE (schema 1.1), — только в лог
+  send_types: [object_taken]   # из них BE уже принимает (26.12, решение пользователя); правило есть только у cam-theft
   max_age_s: 600           # событие/участник старше (брокер был недоступен) — не отправляем, а в журнал ниже
   dropped_log: data/outbox_dropped.jsonl
 
@@ -133,8 +135,8 @@ versions:                  # model_version события = ml + модели, �
     running: run-0.1.0
     lying_motionless: lying-0.1.0
     camera_tampering: tamper-0.2.0
-    abandoned_object: objects-0.1.0
-    object_taken: objects-0.2.0
+    abandoned_object: objects-0.1.1       # x.x.1 — пауза при порче камеры (OBJECTS_V2.md)
+    object_taken: objects-0.4.0           # + узнавание хозяина моделью (REID_V1.md), охрана сразу после хозяина (OBJECTS_V3.md)
     scene_change: scene-0.1.0
 
 objects:                   # предметы ищет отдельный детектор, только на камерах с правилами предметов (OBJECTS_V1.md)

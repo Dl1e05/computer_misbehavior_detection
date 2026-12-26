@@ -1,0 +1,5 @@
+{
+  "1.0.0": {"model": "v2", "det": 0.25, "rule": {"person_mask": true}},
+  "1.0.0+flicker": {"model": "v2", "det": 0.25, "rule": {"person_mask": true, "flicker": true}},
+  "v9": {"model": "v7", "det": 0.25, "cls": {"fire": 0.3, "smoke": 0.99}, "fuse": false, "rule": {"person_mask": true, "flicker": true}}
+}

@@ -15,6 +15,7 @@ export const TYPE_LABEL = {
   fall: 'Падение',
   fight: 'Драка',
   fire: 'Пожар / задымление',
+  object_taken: 'Кража вещи',
 } as const satisfies Record<IncidentType, string>
 
 export const SEVERITY_LABEL = {

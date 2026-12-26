@@ -1,7 +1,9 @@
 """Reading incidents for the API: feed, card, history, escalations (§8.4).
 
-The feed is sorted by severity (Critical first), then newest first, then by
-id, so two incidents at the same moment still have a fixed order. "Newest"
+By default the feed is sorted by severity (Critical first, BE-FR-20), then
+newest first, then by id, so two incidents at the same moment still have a
+fixed order. FeedSort.NEWEST leaves the severity out: with many critical
+incidents the others would never be on the first page. "Newest"
 is the time BE received the event, not the ML clock's occurred_at: BE's
 clock is the authority (SRS §6.1), and a late or skewed event must not push
 a fresh alarm off the first page. Pages use
@@ -16,6 +18,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import Select, and_, case, or_, select
@@ -42,6 +45,11 @@ from app.domain.incident import (
     TimerState,
 )
 from app.services.paging import InvalidCursor
+
+
+class FeedSort(StrEnum):
+    SEVERITY = "severity"  # Critical first, then newest (BE-FR-20)
+    NEWEST = "newest"  # newest first, whatever the severity
 
 
 @dataclass(frozen=True)
@@ -99,16 +107,19 @@ async def feed(
     *,
     limit: int,
     cursor: str | None = None,
+    sort: FeedSort = FeedSort.SEVERITY,
 ) -> FeedResult:
     """One page of the feed. Raises InvalidCursor for a cursor not ours."""
     statement = _filtered(filters)
     if cursor is not None:
-        statement = statement.where(_after(_decode(cursor)))
+        statement = statement.where(_after(_decode(cursor, sort), sort))
     # One more than asked for: if it exists, there is a next page.
     found = (
         await session.execute(
             statement.order_by(
-                _RANK, Incident.created_received_at.desc(), Incident.id.desc()
+                *([_RANK] if sort is FeedSort.SEVERITY else []),
+                Incident.created_received_at.desc(),
+                Incident.id.desc(),
             ).limit(limit + 1)
         )
     ).all()
@@ -119,7 +130,7 @@ async def feed(
     if len(rows) <= limit:
         return FeedResult(rows=rows, next_cursor=None)
     rows = rows[:limit]
-    return FeedResult(rows=rows, next_cursor=_encode(rows[-1].incident))
+    return FeedResult(rows=rows, next_cursor=_encode(rows[-1].incident, sort))
 
 
 def _filtered(filters: FeedFilters) -> Select[Incident, uuid.UUID, str, str]:
@@ -148,11 +159,16 @@ class _Position:
     id: uuid.UUID
 
 
-def _after(position: _Position) -> Any:
+def _after(position: _Position, sort: FeedSort) -> Any:
     # "After" in the feed order: a higher rank (less severe); or the same
     # rank and older; or the same rank and moment and a smaller id. Spelled
     # out, because the order mixes ascending and descending.
     received = Incident.created_received_at
+    if sort is FeedSort.NEWEST:
+        return or_(
+            received < position.received_at,
+            and_(received == position.received_at, Incident.id < position.id),
+        )
     return or_(
         _RANK > position.rank,
         and_(_RANK == position.rank, received < position.received_at),
@@ -164,8 +180,9 @@ def _after(position: _Position) -> Any:
     )
 
 
-def _encode(incident: Incident) -> str:
+def _encode(incident: Incident, sort: FeedSort) -> str:
     position = {
+        "sort": sort.value,
         "rank": SEVERITY_RANK[incident.severity],
         "received_at": incident.created_received_at.isoformat(),
         "id": str(incident.id),
@@ -173,7 +190,7 @@ def _encode(incident: Incident) -> str:
     return base64.urlsafe_b64encode(json.dumps(position).encode()).decode()
 
 
-def _decode(cursor: str) -> _Position:
+def _decode(cursor: str, sort: FeedSort) -> _Position:
     # The cursor comes back from the client, so it is untrusted: anything
     # that is not exactly what _encode makes is refused, not guessed at.
     try:
@@ -185,6 +202,10 @@ def _decode(cursor: str) -> _Position:
     # every way a wrong type can fail.
     if not isinstance(loaded, dict):
         raise InvalidCursor("cursor is not valid")
+    # A place in one order means nothing in the other: going on from it would
+    # skip incidents. Cursors made before there was a choice have no "sort".
+    if loaded.get("sort", FeedSort.SEVERITY.value) != sort.value:
+        raise InvalidCursor("cursor is for another order")
     rank, received, id_ = (
         loaded.get("rank"),
         loaded.get("received_at"),

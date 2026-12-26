@@ -164,6 +164,21 @@ def test_invalid_event_bbox_is_rejected(bbox: list[Any]) -> None:
     assert error.value.errors()[0]["loc"][0] == "bbox"
 
 
+def test_taken_thing_as_ml_sends_it() -> None:
+    # Schema 1.1; details is a field BE does not know, so it is ignored.
+    box = [0.43, 0.5, 0.5, 0.53]
+    event = parse(
+        detection(
+            "object_taken",
+            schema_version="1.1",
+            bbox=box,
+            details={"object_class": "laptop"},
+        )
+    )
+    assert event.incident_type is IncidentType.OBJECT_TAKEN
+    assert event.bbox == box
+
+
 def test_event_details_are_kept() -> None:
     event = parse(
         detection(
@@ -292,6 +307,7 @@ def test_event_id_must_be_uuid_v4() -> None:
         ("confirmation", "fight"),
         ("detection", "fall"),
         ("detection", "fire"),
+        ("detection", "object_taken"),
     ],
 )
 def test_allowed_stage_type_pairs(event_type: str, incident_type: str) -> None:
@@ -305,6 +321,7 @@ def test_allowed_stage_type_pairs(event_type: str, incident_type: str) -> None:
         ("detection", "fight"),
         ("suspicion", "fall"),
         ("confirmation", "fire"),
+        ("suspicion", "object_taken"),
         ("suspicion", "zone_intrusion"),
     ],
 )
@@ -354,6 +371,7 @@ def test_track_ids_are_unique_within_an_event() -> None:
     "payload",
     [
         pytest.param(detection("fall", participants=[]), id="fall"),
+        pytest.param(detection("object_taken", participants=[]), id="object taken"),
         pytest.param(srs_sample() | {"participants": []}, id="fight confirmation"),
     ],
 )

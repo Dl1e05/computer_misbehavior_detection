@@ -69,7 +69,9 @@ class Node:
     def __init__(self, app: dict, root: Path, registry: BackendRegistry, rules: dict, *,
                  media_url: str, process_fps: float = 8, poll_s: float = 30.0,
                  faces: bool = True, mqtt: bool = True, on_event=None, on_participant=None, live=None,
-                 feedback=None):
+                 feedback=None, extra_rules: dict | None = None, own_rules: dict | None = None):
+        self.own_rules = own_rules or {}            # {код камеры: правила только для неё} — демо-камера кражи
+        self.extra_rules = extra_rules or {}        # {код камеры: добавка к правилам} — коридоры
         self.feedback = feedback                    # vision.feedback.service.Feedback: обучение на решениях оператора
         self.live = live                            # vision.live.hub.LiveHub: рамки для интерфейса и выключатели моделей
         self.app, self.root, self.registry, self.rules = app, root, registry, rules
@@ -106,7 +108,7 @@ class Node:
                 stop.wait(self.poll_s)
                 snap = self._fetch(stop)
                 continue
-            cams = cameras_from(snap, self.rules, self.media_url, self.process_fps)
+            cams = cameras_from(snap, self.rules, self.media_url, self.process_fps, self.extra_rules, self.own_rules)
             log.info("камеры из BE: %s; правила %s", ", ".join(snap.cameras), sorted(self.rules))
             pipeline = Pipeline(self.app, cams, dict(snap.zones), self.root, faces=self.faces, mqtt=self.mqtt,
                                 on_event=self.on_event, on_participant=self.on_participant, shared=shared,

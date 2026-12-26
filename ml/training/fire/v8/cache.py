@@ -109,7 +109,9 @@ def main() -> None:
                         g = ims[j][max(0, y1):y2 + 1, max(0, x1):x2 + 1]
                         br = float(cv2.cvtColor(g, cv2.COLOR_BGR2GRAY).mean()) / 255 if g.size else 0.0
                         boxes.append([base + j, mi, *b, c, k, br])
-                        crops.append(crop_square(ims[j], b, CROP) if mi == 1 else None)
+                        # сразу в JPEG: на часовой записи несжатые вырезки занимали больше 1 ГБ
+                        crops.append(cv2.imencode(".jpg", crop_square(ims[j], b, CROP), [cv2.IMWRITE_JPEG_QUALITY, 92])[1].ravel()
+                                     if mi == 1 else None)
         buf = []
         for t, im in fire_frames(path):
             ts.append(t)
@@ -121,7 +123,7 @@ def main() -> None:
         if buf:
             flush(buf)
         keep = [k for k, c in enumerate(crops) if c is not None]
-        enc = [cv2.imencode(".jpg", crops[k], [cv2.IMWRITE_JPEG_QUALITY, 92])[1].ravel() for k in keep]
+        enc = [crops[k] for k in keep]
         off = np.cumsum([0] + [len(e) for e in enc])
         tmp = CACHE / f"{v['video_id']}.part.npz"
         np.savez_compressed(tmp, ts=np.array(ts), hw=np.array(size), dur=dur,
@@ -130,7 +132,7 @@ def main() -> None:
                             crop_of=np.array(keep, np.int64), crop_off=off,
                             crop_jpg=np.concatenate(enc) if enc else np.zeros(0, np.uint8))
         tmp.replace(CACHE / f"{v['video_id']}.npz")
-        if i % 20 == 0 or i == len(todo):
+        if i % 20 == 0 or i == len(todo) or len(todo) < 40:
             print(f"  {i}/{len(todo)}  {time.time() - t0:.0f} с", flush=True)
     print("готово", flush=True)
 

@@ -1,0 +1,84 @@
+variant,part,file,t,clock,x1,y1,x2,y2,cause
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000014000100.mp4,1088.64,08 10:09:52,0.6594,0.2497,0.7078,0.4705,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000014000100.mp4,1164.76,08 10:11:08,0.6586,0.1944,0.7133,0.4062,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000014000100.mp4,1192.16,08 10:11:36,0.6508,0.0917,0.7227,0.4528,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1227.76,08 14:28:35,0.6352,0.2778,0.7055,0.4118,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1366.52,08 14:30:54,0.6391,0.259,0.7031,0.4056,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1405.16,08 14:31:33,0.6391,0.2576,0.7062,0.4049,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1445.64,08 14:32:13,0.6441,0.2734,0.7051,0.4042,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1815.0,08 14:38:23,0.6492,0.3104,0.7023,0.3882,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,2292.76,08 14:46:20,0.632,0.2865,0.7023,0.3906,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3107.28,10 14:12:52,0.6523,0.2495,0.7133,0.434,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3131.28,10 14:13:16,0.6504,0.2523,0.7137,0.4299,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3267.76,10 14:15:32,0.6461,0.3882,0.6883,0.4312,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3453.4,10 14:18:38,0.6453,0.3903,0.6891,0.4264,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3483.76,10 14:19:08,0.6461,0.3903,0.6898,0.4299,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3525.76,10 14:19:50,0.6457,0.3889,0.691,0.4278,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3567.4,10 14:20:32,0.6461,0.3868,0.6906,0.4229,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3587.28,10 14:20:52,0.6465,0.3882,0.6902,0.4215,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3633.0,10 14:21:38,0.6445,0.3576,0.6945,0.4312,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3658.88,10 14:22:03,0.6469,0.3889,0.6906,0.4257,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3702.76,10 14:22:47,0.6355,0.2821,0.7059,0.4389,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3721.16,10 14:23:06,0.6305,0.3517,0.6977,0.4448,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3789.4,10 14:24:14,0.6289,0.3365,0.6977,0.4434,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4073.28,10 14:28:58,0.6359,0.2318,0.7078,0.4528,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4090.88,10 14:29:15,0.6664,0.303,0.7039,0.4264,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4113.76,10 14:29:38,0.6695,0.3095,0.7039,0.3903,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4137.4,10 14:30:02,0.6723,0.3007,0.7043,0.3861,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4183.16,10 14:30:48,0.6359,0.2316,0.7094,0.4531,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4236.0,10 14:31:41,0.6375,0.2733,0.7094,0.4531,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4254.76,10 14:31:59,0.6438,0.2241,0.7125,0.4507,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4275.76,10 14:32:20,0.6496,0.2007,0.716,0.4385,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,2027.28,10 15:27:12,0.6477,0.3347,0.6977,0.3979,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,2067.76,10 15:27:52,0.6492,0.3285,0.6992,0.3944,солнце на двери
+1.0.0,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,2091.76,10 15:28:16,0.65,0.3061,0.7016,0.3938,солнце на двери
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P02_Camera_02.mp4,28.52,,0.2275,0.7479,0.3025,0.9938,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P02_Camera_02.mp4,213.76,,0.2266,0.7472,0.3039,0.9931,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P02_Camera_02.mp4,229.52,,0.2273,0.7514,0.3039,0.9945,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P02_Camera_02.mp4,291.0,,0.227,0.7465,0.3043,0.9938,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P02_Camera_02.mp4,312.0,,0.2273,0.7472,0.3039,0.9931,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P02_Camera_02.mp4,375.76,,0.2275,0.7472,0.3041,0.9931,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P02_Camera_02.mp4,441.76,,0.2266,0.7459,0.3047,0.9945,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P03_Camera_03.mp4,177.0,,0.1747,0.3292,0.234,0.4736,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/day_normal_p05_cam7.mp4,30.76,,0.2492,0.433,0.3199,0.808,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/day_normal_p05_cam7.mp4,58.88,,0.25,0.433,0.3195,0.7997,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/day_normal_p05_cam7.mp4,133.16,,0.25,0.4337,0.318,0.8039,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/day_normal_p05_cam7.mp4,183.0,,0.2496,0.4337,0.3191,0.799,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/day_normal_p05_cam7.mp4,201.0,,0.25,0.4323,0.3188,0.8108,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/day_normal_p05_cam7.mp4,232.52,,0.2496,0.4344,0.3176,0.808,красные стулья
+1.0.0,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/day_normal_p05_cam8.mp4,1.16,,0.2625,0.1526,0.3477,0.5228,красные стулья
+1.0.0,ucf_normal,data/raw/ucf_crime/UCF_Crimes/Videos/Testing_Normal_Videos_Anomaly/Normal_Videos_911_x264.mp4,1.13,,0.0001,0.2737,0.0226,0.3164,светофор
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000014000100.mp4,1088.64,08 10:09:52,0.6594,0.2497,0.7078,0.4705,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1445.64,08 14:32:13,0.6441,0.2734,0.7051,0.4042,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3453.76,10 14:18:38,0.6453,0.3896,0.6906,0.4299,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3483.76,10 14:19:08,0.6461,0.3903,0.6898,0.4299,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3531.4,10 14:19:56,0.6461,0.391,0.6898,0.4257,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3633.0,10 14:21:38,0.6445,0.3576,0.6945,0.4312,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3658.88,10 14:22:03,0.6469,0.3889,0.6906,0.4257,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3742.16,10 14:23:27,0.6301,0.3486,0.6973,0.4431,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3792.0,10 14:24:17,0.6344,0.3354,0.6984,0.4361,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4090.88,10 14:29:15,0.6664,0.303,0.7039,0.4264,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4116.0,10 14:29:41,0.6352,0.3122,0.7047,0.4517,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4254.76,10 14:31:59,0.6438,0.2241,0.7125,0.4507,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4276.52,10 14:32:21,0.6484,0.222,0.7109,0.4472,солнце на двери
+1.0.0+flicker,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,2091.76,10 15:28:16,0.65,0.3061,0.7016,0.3938,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000014000100.mp4,1011.76,08 10:08:35,0.6562,0.2082,0.7203,0.4597,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1188.76,08 14:27:56,0.6547,0.1993,0.7141,0.3812,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1257.0,08 14:29:05,0.6348,0.2184,0.7051,0.3896,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1316.64,08 14:30:04,0.6348,0.2476,0.7059,0.3882,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000016000000.mp4,1809.76,08 14:38:17,0.6516,0.2958,0.7031,0.3882,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000020000000.mp4,1250.28,10 10:24:24,0.6641,0.0569,0.7234,0.4378,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3366.4,10 14:17:11,0.6469,0.3931,0.6891,0.4292,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,3553.16,10 14:20:18,0.6477,0.3927,0.6898,0.4247,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4257.4,10 14:32:02,0.643,0.226,0.7086,0.4302,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000022000000.mp4,4276.16,10 14:32:21,0.6551,0.2165,0.7137,0.4361,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,1297.52,10 15:15:02,0.6531,0.0591,0.7258,0.3938,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,1442.28,10 15:17:27,0.6609,0.0618,0.7219,0.4462,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,1505.64,10 15:18:30,0.7094,0.1251,0.725,0.1931,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,1543.88,10 15:19:08,0.6617,0.3875,0.6891,0.4486,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,1561.16,10 15:19:26,0.6562,0.384,0.6875,0.4201,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,1954.52,10 15:25:59,0.65,0.3556,0.6938,0.4097,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,2058.76,10 15:27:43,0.6648,0.3222,0.6992,0.3986,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,2119.16,10 15:28:44,0.6531,0.0441,0.725,0.433,солнце на двери
+v9,mmodal,data\raw\mmodalfire\x\orig\Video\Downtest_ch01_00000000023000000.mp4,2229.4,10 15:30:34,0.6617,0.0465,0.7227,0.4417,солнце на двери
+v9,safer_test,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/Day_02_P01_Camera_02.mp4,472.88,,0.2344,0.7493,0.3023,0.9924,красные стулья

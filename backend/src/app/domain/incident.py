@@ -16,6 +16,9 @@ class IncidentType(StrEnum):
     FALL = "fall"
     FIGHT = "fight"
     FIRE = "fire"
+    # Proposed, not in the SRS (ML schema 1.1): someone other than the owner took
+    # a thing. A signal to check, not proof of a theft.
+    OBJECT_TAKEN = "object_taken"
 
 
 class Severity(StrEnum):
@@ -65,6 +68,7 @@ SEVERITY_BY_TYPE: dict[IncidentType, Severity] = {
     IncidentType.FALL: Severity.HIGH,
     IncidentType.FIGHT: Severity.CRITICAL,
     IncidentType.FIRE: Severity.CRITICAL,
+    IncidentType.OBJECT_TAKEN: Severity.MEDIUM,
 }
 
 

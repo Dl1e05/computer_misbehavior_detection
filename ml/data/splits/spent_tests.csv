@@ -1,0 +1,23 @@
+name,spec,date,model,note
+fight_test_v1,data/splits/fight_test_v1.txt,2026-12-02,1.0.0,«Что нельзя» в handoff/fight.md
+fight_test_v2,data/splits/fight_test_v2.txt,2026-12-03,1.0.0 и F,«Что нельзя» в handoff/fight.md
+fight_test_v3,data/splits/fight_test_v3.txt,2026-12-06,1.0.0 и J,«Что нельзя» в handoff/fight.md
+fight_test_v4,data/raw/meva/selection_fight_test.csv,2026-12-07,1.0.0 и J2,«Что нельзя» в handoff/fight.md
+fight_test_v5,data/splits/fight_test_v5.txt,2026-12-19,1.0.0 и K,«Что нельзя» в handoff/fight.md
+fall_test_v2,data/splits/fall_test_v2.txt,2026-12-08,"1.0, 1.1, v3",«Что нельзя» в handoff/fall.md; потом вошёл в обучение v5_a
+fall_test_v3,data/splits/fall_v5_videos.csv[role=test],2026-12-20,"1.0, v3, v5_a",«Что нельзя» в handoff/fall.md
+fall_v6_meva_check,data/splits/fall_v6_meva_check.csv,до 2026-12-21,"v5_a, А, Б",«Что нельзя» в handoff/fall.md
+fall_v6_meva_check2,data/splits/fall_v6_meva_check2.csv,до 2026-12-21,"v5_a, А, Б",«Что нельзя» в handoff/fall.md
+safer_home,data/raw/safer/raw/SAFER-Activites-Test-Dataset/Videos/*.mp4,2026-12-24,"1.0, v5_a, v6b; огонь v9",«Что нельзя» в handoff/fall.md и fire.md
+fire_test_v1,data/splits/fire_test_v1.txt,2026-11-29,1.0.0,«Что нельзя» в handoff/fire.md
+fire_test_v2,data/splits/fire_test_v2.txt,2026-11-29,1.0.0,«Что нельзя» в handoff/fire.md
+fire_test_v3,data/splits/fire_test_v3.txt,2026-12-01,1.0.0 и v4,«Что нельзя» в handoff/fire.md
+fire_test_v4,data/splits/fire_test_v4.txt,2026-12-20,1.0.0 и v8,«Что нельзя» в handoff/fire.md
+homefire_test,data/processed/fire/v5/homefire/test.txt,2026-12-20,1.0.0 и v8,«Что нельзя» в handoff/fire.md
+hold8_ubi,training/fire/v8/videos_ubi.csv[set=hold8],2026-12-20,1.0.0 и v8,«Что нельзя» в handoff/fire.md
+mmodal_aug8_10_a,data/raw/mmodalfire/x/orig/Video/*_0000000001[6-9]*.mp4,2026-12-25,1.0.0 и v9,«Что нельзя» в handoff/fire.md
+mmodal_aug8_10_b,data/raw/mmodalfire/x/orig/Video/*_0000000002*.mp4,2026-12-25,1.0.0 и v9,«Что нельзя» в handoff/fire.md
+fire_ucf_normal,data/splits/fire_test_v9_ucf.txt,2026-12-25,1.0.0 и v9,«Что нельзя» в handoff/fire.md
+mmodal_aug8_10_c,data/raw/mmodalfire/x/orig/Video/*_00000000014000100.mp4,2026-12-25,1.0.0 и v9,«Что нельзя» в handoff/fire.md
+yt_theft_test,"data/annotations/yt_segments.csv[split=test,type=theft]",2026-12-20,objects-0.2.0,«Что нельзя» в handoff/objects.md
+own-theft-v1,data/splits/own_theft_videos.csv[role=test],2026-12-25,"osnet-msmt17, yolo-coco",записал leak_guard.py run

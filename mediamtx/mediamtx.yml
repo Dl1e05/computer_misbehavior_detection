@@ -131,6 +131,26 @@ paths:
       -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
     runOnInitRestart: yes
 
+  # A staged theft of a laptop (own clip, stabilised). A showcase only: the ML
+  # node has the theft rule on for this camera alone (backend_camera_rules).
+  cam-theft:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -threads 1 -i /videos/cam-theft.mp4
+      -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+
+  # A staged fall (CaucaFall FallLeftS9, CC BY 4.0): a man stays on the floor. Shows the ML rule
+  # "lies on the floor in a corridor" (backend_corridors in ml/configs/cameras.yaml).
+  cam-corridor:
+    runOnInit: >-
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -threads 1 -i /videos/cam-corridor.mp4
+      -an -vf fps=15 -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p
+      -g 15 -bf 0
+      -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: yes
+
   # Phones as cameras over Wi-Fi (and any IP camera): phones/pull.sh takes the
   # picture from the address in phones/phones.txt. No address: offline.
   cam-phone:

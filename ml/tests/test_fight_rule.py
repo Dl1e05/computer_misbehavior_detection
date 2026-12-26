@@ -400,3 +400,106 @@ def test_partner_forgotten_after_reset():
     assert r._seen
     r.reset()
     assert not r._seen
+
+
+# --- scan_pairs (FIGHT_SCAN_PAIRS.md): ступень 2 раз в секунду смотрит близкие пары, даже если ступень 1 молчит ---
+
+SCAN = {"scan_every_s": 1, "scan_groups": 2, "scan_pairs": True, "suspect_thr": 2.0}     # ступень 1 молчит всегда
+ALONE = [{1: (500, 0, 0)}]
+
+
+def test_scan_pairs_off_stage2_not_asked():
+    ev, r = staged(calm(4), [1.0], suspect_thr=2.0)
+    assert ev == [] and r.confirm_scorer.calls == 0
+
+
+def test_scan_pairs_finds_fight_stage1_missed():
+    ev, r = staged(calm(4), [0.1, 0.95], **SCAN, merge_s=15, repeat_s=300)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] and ev[0].episode_id == ev[1].episode_id
+    assert [p.track_id for p in ev[1].participants] == [1, 2]
+    assert r.confirm_scorer.calls == 2                       # после тревоги камера молчит — ступень 2 не тратим
+
+
+def test_scan_pairs_asks_once_a_second_and_keeps_silent_below_thr():
+    ev, r = staged(calm(4), [0.8], **SCAN)
+    assert ev == [] and r.confirm_scorer.calls == 4
+
+
+def test_scan_pairs_skips_loners():
+    ev, r = staged(ALONE * (4 * FPS), [1.0], **SCAN, solo=True)
+    assert ev == [] and r.confirm_scorer.calls == 0
+
+
+def test_scan_pairs_leaves_open_episode_to_stage2_of_the_episode():
+    """Эпизод уже открыт ступенью 1: сканирование его не проверяет второй раз."""
+    on = staged(fighting(5), [0.1], scan_every_s=1, scan_pairs=True)[1].confirm_scorer.calls
+    off = staged(fighting(5), [0.1])[1].confirm_scorer.calls
+    assert off and on - off <= 2                              # разница — до открытия эпизода
+
+
+def test_scan_pairs_long_fight_alarms():
+    """Ступень 1 молчит всю драку. Рабочие настройки (repeat_s 300) — одна тревога; без repeat_s — ещё одна после merge_s."""
+    kinds = lambda **p: [e.event_type for e in staged(calm(18), [0.95], **SCAN, merge_s=15, **p)[0]]  # noqa: E731
+    assert kinds(repeat_s=300) == ["suspicion", "confirmation"]
+    assert kinds() == ["suspicion", "confirmation"] * 2
+
+
+# suspect_repeat_s: неподтверждённые подозрения не чаще раза в N секунд, подтверждённые драки не страдают
+
+TWO = fighting(6) + calm(10) + fighting(6, a=(1200, 3), b=(1300, 4))
+
+
+class _Stage2ByPair:
+    """Ступень 2: своя оценка для первой пары (люди 1, 2) и второй (3, 4)."""
+    needs_images = False
+
+    def __init__(self, first, second):
+        self.first, self.second = first, second
+
+    def score(self, window, group, window_s=None):
+        return self.second if set(group) & {3, 4} else self.first
+
+
+def two_fights(first, second, **params):
+    r = RULES["fight"]("cam-01", {"confirm_thr": 0.9, "suspect2_thr": 0.5, **params})
+    r.confirm_scorer = _Stage2ByPair(first, second)
+    ev = []
+    for i, people in enumerate(TWO):
+        got = {tid: person(*p) for tid, p in people.items()}
+        ev += r.update(RuleContext("cam-01", T0 + timedelta(seconds=i / FPS), 1920, 1080,
+                                   [Track(tid, b, 0.9, 0) for tid, (b, _) in got.items()],
+                                   poses={tid: k for tid, (_, k) in got.items()}))
+    return ev
+
+
+def test_suspect_repeat_off_keeps_old_behaviour():
+    assert [e.event_type for e in two_fights(0.6, 0.6)] == ["suspicion", "suspicion"]
+
+
+def test_suspect_repeat_silences_second_lone_suspicion():
+    assert [e.event_type for e in two_fights(0.6, 0.6, suspect_repeat_s=300)] == ["suspicion"]
+
+
+def test_suspect_repeat_sends_again_after_pause():
+    assert [e.event_type for e in two_fights(0.6, 0.6, suspect_repeat_s=10)] == ["suspicion", "suspicion"]
+
+
+def test_suspect_repeat_never_delays_confirmed_fight():
+    old, new = two_fights(0.6, 0.95), two_fights(0.6, 0.95, suspect_repeat_s=300)
+    assert [e.event_type for e in new] == ["suspicion", "suspicion", "confirmation"]
+    assert new[1].episode_id == new[2].episode_id != new[0].episode_id
+    conf = lambda ev: [e.occurred_at for e in ev if e.event_type == "confirmation"]  # noqa: E731
+    assert conf(old) == conf(new)
+
+
+def test_suspect_repeat_without_stage2_confirmation_has_its_suspicion():
+    ev, _ = scene(TWO, suspect_repeat_s=300)
+    assert [e.event_type for e in ev] == ["suspicion", "confirmation"] * 2
+    assert ev[2].episode_id == ev[3].episode_id
+
+
+def test_suspect_repeat_survives_reset():
+    r = RULES["fight"]("cam-01", {"suspect_repeat_s": 300})
+    r._last_suspicion = T0
+    r.reset()
+    assert r._hushed(T0 + timedelta(seconds=299)) and not r._hushed(T0 + timedelta(seconds=301))

@@ -83,6 +83,7 @@ def main() -> None:
     p.add_argument("--fast", action="store_true", help="детектор и поза через inference/fast.py")
     p.add_argument("--faces", action="store_true", help="с лицами участников, как на узле (снимки — во временную папку)")
     p.add_argument("--set", action="append", default=[], help="параметр fall_model: key=value")
+    p.add_argument("--set-fight", action="append", default=[], help="параметр fight: key=value")
     a = p.parse_args()
     import yaml
     if a.threads:
@@ -104,6 +105,8 @@ def main() -> None:
     if "fall_model" in rules and a.set:
         rules["fall_model"] = {**rules["fall_model"],
                                **{k: yaml.safe_load(v) for k, v in (s.split("=", 1) for s in a.set)}}
+    if "fight" in rules and a.set_fight:
+        rules["fight"] = {**rules["fight"], **{k: yaml.safe_load(v) for k, v in (s.split("=", 1) for s in a.set_fight)}}
     for name in rules:
         wrap(RULES[name], "prepare", f"правило {name}: prepare")
         wrap(RULES[name], "update", f"правило {name}: update")

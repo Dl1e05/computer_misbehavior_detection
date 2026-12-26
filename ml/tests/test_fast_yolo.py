@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-CLIP = ROOT / "data/demo/cam-fight.mp4"
+CLIP = ROOT / "data/demo/cam-hall.mp4"
 FIRE_CLIP = ROOT / "data/demo/cam-fire.mp4"
 
 

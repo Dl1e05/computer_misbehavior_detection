@@ -85,6 +85,17 @@ def backend_rules(cams_cfg: dict, next_rules: bool) -> dict:
     return rules
 
 
+def corridor_rules(cams_cfg: dict) -> dict[str, dict]:
+    """{код камеры: добавка к её правилам} — коридоры (backend_corridors, backend_corridor_rules) и свои параметры
+    отдельных камер (backend_camera_params), они важнее."""
+    out = {str(c): dict(cams_cfg.get("backend_corridor_rules") or {}) for c in cams_cfg.get("backend_corridors") or []}
+    for c, rules in (cams_cfg.get("backend_camera_params") or {}).items():
+        cam = out.setdefault(str(c), {})
+        for name, params in (rules or {}).items():
+            cam[name] = {**(cam.get(name) or {}), **(params or {})}
+    return out
+
+
 def apply_rule_versions(app: dict) -> None:
     """Версии правил backend_rules -> model_version событий (у камер cameras.yaml правила могут быть старее)."""
     rules = app.setdefault("versions", {}).setdefault("rules", {})
@@ -178,7 +189,8 @@ def main() -> None:
     mqtt["host"] = os.getenv("MQTT_HOST") or mqtt.get("host", "localhost")
     mqtt["port"] = int(os.getenv("MQTT_PORT") or mqtt.get("port", 1883))
     next_rules = os.getenv("ML_NEXT_RULES", "").strip().lower() in ("1", "true", "yes") or bool(be.get("next_rules"))
-    rules = backend_rules(load_yaml("cameras.yaml"), next_rules)
+    cams_cfg = load_yaml("cameras.yaml")
+    rules = backend_rules(cams_cfg, next_rules)
     if not rules:
         p.error("нет backend_rules в configs/cameras.yaml")
 
@@ -193,7 +205,8 @@ def main() -> None:
     node = Node(app, ROOT, registry, rules, media_url=media_url, process_fps=be.get("process_fps", 8),
                 poll_s=float(be.get("poll_s", 30)), faces=not args.no_faces, mqtt=not args.no_mqtt,
                 on_event=event_logger(ROOT / be.get("next_log", "data/next_events.jsonl")), on_participant=log_participant,
-                live=live, feedback=feedback)
+                live=live, feedback=feedback, extra_rules=corridor_rules(cams_cfg),
+                own_rules=cams_cfg.get("backend_camera_rules"))
     stop = threading.Event()
     try:
         node.run(stop)

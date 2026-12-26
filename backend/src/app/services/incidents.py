@@ -20,7 +20,7 @@ from app.db.models import (
     Zone,
 )
 from app.domain.audit import AuditObjectType, AuditResult
-from app.domain.event import TYPES_WITHOUT_PARTICIPANTS
+from app.domain.event import TYPES_WITH_EVENT_BBOX
 from app.domain.incident import (
     TERMINAL_STATUSES,
     ClipState,
@@ -99,9 +99,7 @@ async def create_from_detection(
         model_version=event.model_version,
         confidence=event.confidence,
         # Other types always have participants, which carry the boxes.
-        bbox=(
-            event.bbox if event.incident_type in TYPES_WITHOUT_PARTICIPANTS else None
-        ),
+        bbox=event.bbox if event.incident_type in TYPES_WITH_EVENT_BBOX else None,
         occurred_at=event.occurred_at,
         created_received_at=received_at,
     )

@@ -116,7 +116,8 @@ class Incident(EntityMixin, Base):
     model_version: Mapped[str]
     # Confidence of the whole event; not an identity score.
     confidence: Mapped[float | None]
-    # Where the fire is; other types have boxes on their participants.
+    # Where the fire is or the taken thing lay; other types have boxes on their
+    # participants.
     bbox: Mapped[list[float] | None] = mapped_column(ARRAY(Float))
     # Measures taken, written at closing (T8, SRS §5.7).
     measures: Mapped[str | None]

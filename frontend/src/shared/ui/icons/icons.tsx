@@ -202,6 +202,15 @@ export function FireIcon(props: IconProps) {
   )
 }
 
+export function ObjectTakenIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 11h11v9H4zM7 11V9a2.5 2.5 0 0 1 5 0v2" />
+      <path d="M14 5h6v6M20 5l-5 5" />
+    </IconBase>
+  )
+}
+
 export function ZoneIntrusionIcon(props: IconProps) {
   return (
     <IconBase {...props}>

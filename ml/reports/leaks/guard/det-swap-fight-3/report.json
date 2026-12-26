@@ -1,0 +1,26 @@
+{
+ "name": "det-swap-fight-3",
+ "kind": "dev",
+ "ok": false,
+ "when": "2026-12-25T15:55:20",
+ "sizes": {
+  "train": 2239,
+  "select": 0,
+  "check": 49,
+  "видела fight-video-1.0.0": 1350,
+  "видела fight-skeleton-1.0.0": 1350
+ },
+ "blocks": {
+  "обучение ↔ проверка": 15,
+  "fight-video-1.0.0 училась ↔ проверка": 6,
+  "fight-video-1.0.0 выбирали по ↔ проверка": 2,
+  "fight-skeleton-1.0.0 училась ↔ проверка": 6,
+  "fight-skeleton-1.0.0 выбирали по ↔ проверка": 2
+ },
+ "notes": [],
+ "unknown": [
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены",
+  "kinetics-400: Kinetics-400 собран с YouTube, как RWF, UBI, SCF и UCF-Crime; пересечение проверить нечем"
+ ],
+ "lost": []
+}

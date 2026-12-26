@@ -60,7 +60,7 @@ def test_backend_rules_versions_in_events():
     _run_node().apply_rule_versions(app)
     v = ModelVersions(app["versions"])
     assert "fall_model" in rules and "fall" not in rules           # два правила падения сразу дали бы двойные события
-    assert v.for_incident("fight", {"persons", "poses"}).endswith("/fight-m2m3-1.1.1")
+    assert v.for_incident("fight", {"persons", "poses"}).endswith("/fight-m2m3-1.2.1-exp")
     assert v.for_incident("fall", {"persons", "poses"}).endswith("/fall-gru-v5a-exp")
 
 
@@ -184,3 +184,57 @@ def test_camera_change_keeps_face_model_and_forgets_people(monkeypatch):
     assert not (old.collectors or old.rules or old.trackers or old.sources)
     new = _face_pipeline(old)
     assert new.face_service is old.face_service and new.collectors and len(made) == 1
+
+
+def test_floor_rule_only_on_corridor_cameras():
+    from vision.events.builder import ModelVersions
+    from vision.sources.registry import Snapshot, cameras_from
+    cfg = yaml.safe_load((ROOT / "configs" / "cameras.yaml").read_text(encoding="utf-8"))
+    mod = _run_node()
+    extra = mod.corridor_rules(cfg)
+    assert all("fall_model" not in extra.get(c, {}) for c in ("cam-fall", "cam-fight", "cam-hall"))     # классы (cam-fight — с 26.12) и холл с диванами
+    cams = {c["id"]: c["rules"] for c in cameras_from(Snapshot(("cam-corridor", "cam-fall", "cam-fight", "cam-new", "cam-zone")),
+                                                      cfg["backend_rules"], "rtsp://x", extra=extra)}
+    assert cams["cam-fall"] == cams["cam-new"] == cfg["backend_rules"]
+    assert cams["cam-fight"]["fall_model"] == cfg["backend_rules"]["fall_model"]
+    for c in ("cam-corridor", "cam-zone"):
+        assert cams[c]["fall_model"]["floor"]["after_s"] == 5
+        assert {**cams[c]["fall_model"], "floor": None} == {**cfg["backend_rules"]["fall_model"], "floor": None}
+        assert {k: v for k, v in cams[c].items() if k != "fall_model"} == {k: v for k, v in cfg["backend_rules"].items() if k != "fall_model"}
+    app = yaml.safe_load((ROOT / "configs" / "app.yaml").read_text(encoding="utf-8"))
+    mod.apply_rule_versions(app)
+    assert ModelVersions(app["versions"]).for_incident("fall_floor", {"persons", "poses"}).endswith("/fall-floor-0.1.0-exp")
+
+
+def test_theft_rule_only_on_demo_camera():
+    from vision.sources.registry import Snapshot, cameras_from
+    cfg = yaml.safe_load((ROOT / "configs" / "cameras.yaml").read_text(encoding="utf-8"))
+    own = cfg["backend_camera_rules"]
+    assert set(own) == {"cam-theft"} and own["cam-theft"] == {"object_taken": {**cfg["backend_rules_next"]["object_taken"], "repeat_s": 40}}
+    app = yaml.safe_load((ROOT / "configs" / "app.yaml").read_text(encoding="utf-8"))
+    assert app["mqtt"]["send_types"] == ["object_taken"]                       # остальные новые типы BE не принимает
+    cams = {c["id"]: c["rules"] for c in cameras_from(Snapshot(("cam-hall", "cam-theft")), cfg["backend_rules"], "rtsp://x", own=own)}
+    assert cams["cam-hall"] == cfg["backend_rules"]
+    assert cams["cam-theft"] == {**cfg["backend_rules"], **own["cam-theft"]}
+    both = cameras_from(Snapshot(("cam-theft",)), {"object_taken": {"known_s": 1}}, "rtsp://x", own=own)
+    assert both[0]["rules"]["object_taken"] == {"known_s": 1}                  # общее правило важнее, второго не будет
+
+
+def test_backend_camera_params_change_only_that_camera():
+    """Демо-камера драки: своя пауза между тревогами, остальные параметры и камеры — как в backend_rules."""
+    from vision.sources.registry import Snapshot, cameras_from
+    cfg = yaml.safe_load((ROOT / "configs" / "cameras.yaml").read_text(encoding="utf-8"))
+    extra = _run_node().corridor_rules(cfg)
+    snap = Snapshot(("cam-fight", "cam-hall", "cam-zone"), {})
+    cams = {c["id"]: c["rules"] for c in cameras_from(snap, cfg["backend_rules"], "rtsp://x", extra=extra)}
+    assert cams["cam-fight"]["fight"] == {**cfg["backend_rules"]["fight"], "repeat_s": 40}
+    assert cams["cam-hall"] == cfg["backend_rules"] and cams["cam-hall"]["fight"]["repeat_s"] == 300
+    assert "floor" in cams["cam-zone"]["fall_model"]                        # коридоры работают как раньше
+
+
+def test_backend_camera_params_on_top_of_corridor():
+    cfg = {"backend_corridors": ["a"], "backend_corridor_rules": {"fall_model": {"floor": 1}},
+           "backend_camera_params": {"a": {"fall_model": {"repeat_s": 5}, "fight": {"repeat_s": 6}}, "b": {"fight": {"repeat_s": 7}}}}
+    assert _run_node().corridor_rules(cfg) == {"a": {"fall_model": {"floor": 1, "repeat_s": 5}, "fight": {"repeat_s": 6}},
+                                               "b": {"fight": {"repeat_s": 7}}}
+    assert cfg["backend_corridor_rules"] == {"fall_model": {"floor": 1}}

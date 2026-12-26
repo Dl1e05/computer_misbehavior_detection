@@ -37,7 +37,14 @@ TRANSITIONS: dict[tuple[IncidentStatus | None, IncidentStatus], TransitionRule] 
     (None, IncidentStatus.SUSPECTED): TransitionRule(Actor.ML_EVENT, FIGHT_ONLY),  # T1
     (None, IncidentStatus.NEW): TransitionRule(
         Actor.ML_EVENT,
-        frozenset({IncidentType.ZONE_INTRUSION, IncidentType.FALL, IncidentType.FIRE}),
+        frozenset(
+            {
+                IncidentType.ZONE_INTRUSION,
+                IncidentType.FALL,
+                IncidentType.FIRE,
+                IncidentType.OBJECT_TAKEN,
+            }
+        ),
     ),  # T2
     (IncidentStatus.SUSPECTED, IncidentStatus.NEW): TransitionRule(
         Actor.ML_EVENT, FIGHT_ONLY

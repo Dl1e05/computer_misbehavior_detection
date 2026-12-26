@@ -48,7 +48,7 @@
 
 КРАЖИ И ВАНДАЛИЗМ
 
-7. UCF-Crime (исследование R1; видео удалены с диска 15.12.2026; 23.12.2026 снова скачаны 45 роликов Vandalism без тестовых — STRIKE_V1)
+7. UCF-Crime (исследование R1; видео удалены с диска 15.12.2026; 23.12.2026 снова скачаны 45 роликов Vandalism без тестовых — STRIKE_V1; 25.12.2026 — просмотрены 87 роликов Burglary без тестовых, на диске оставлены 9)
    Авторы: W. Sultani, C. Chen, M. Shah. Real-world Anomaly Detection in Surveillance Videos. CVPR 2018.
    Где: https://www.crcv.ucf.edu/research/real-world-anomaly-detection-in-surveillance-videos/
    Условия: лицензии на странице нет — только исследование.
@@ -57,7 +57,7 @@
 
 8а. NTU RGB+D 60/120, подборка PrivHAR-Bench-NTU (15 действий, RGB) — модель удара STRIKE_V1
    Авторы: A. Shahroudy и др., CVPR 2016; J. Liu и др., TPAMI 2020. ROSE Lab, NTU.
-   Где: https://rose1.ntu.edu.sg/dataset/actionRecognition/ (доступ по заявке, получен 22.12.2026)
+   Где: https://rose1.ntu.edu.sg/dataset/actionRecognition/ (доступ по заявке, получен 22.12.2026); 26.12.2026 взяты и 3D-скелеты всех 120 действий (10.9 ГБ, STRIKE_V1.md §9)
    Условия: только учёба и наука, некоммерческое; видео, кадры и веса не публиковать.
 
 ПАДЕНИЯ
@@ -138,6 +138,11 @@
 23. YOLO26 (n, s, m, n-pose) — Ultralytics, AGPL-3.0: https://docs.ultralytics.com/models/yolo26/
 24. InsightFace buffalo_l — код MIT, веса только для некоммерческих исследований: https://pypi.org/project/insightface/
 25. r2plus1d_18 и Swin3D-T (Kinetics-400) — torchvision: https://docs.pytorch.org/vision/main/models.html
+
+OSNet-AIN x1.0 и OSNet x1.0, веса MSMT17 (Kaiyang Zhou)
+   https://huggingface.co/kaiyangzhou/osnet, код https://github.com/KaiyangZhou/deep-person-reid
+   Лицензия весов и кода: MIT. Набор MSMT17 — свои условия, для исследований.
+   Для чего: узнать хозяина вещи по внешности (reports/eval/REID_V1.md). Скачано 25.12.2026.
 
 
 ЧАСТЬ 2. РОЛИКИ С YOUTUBE

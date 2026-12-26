@@ -27,6 +27,8 @@ FALL_V6, раздел 7 (20.12; НЕ приняты: ложные на сидя�
                  (через 2 с неподвижности в окне модели не остаётся самого падения, и она сомневается)
   recall_s: 3    падение узнано, сомнение сбросило кандидата, но за recall_s человек всё-таки на полу — продолжаем
   carry_s: 3     то же для нового трека на месте пропавшего упавшего: номер сменился, человек тот же
+FALL_FLOOR (25.12; по умолчанию выключено):
+  floor: {after_s: 5}  коридоры: лежит на полу after_s — событие lying_motionless, даже если падения не видели (rules/floor.py)
 
 Признаки окна (window_features) — одна функция и для обучения (training/fall/train_model.py), и для работы.
 Веса: файл torch с {"state_dicts": [...5 фолдов], "config": {...}}; модели фолдов усредняются.
@@ -43,6 +45,7 @@ import numpy as np
 from vision.inference.pose import iou
 from vision.rules.base import Detection, Learn, Participant, Rule, RuleContext, register
 from vision.rules.fall_track import LyingFinder, SharedBatch, TrackRepair
+from vision.rules.floor import INCIDENT as LYING, FloorWatch
 
 ROOT = Path(__file__).resolve().parents[3]
 WINDOW_S, STEPS = 2.0, 16
@@ -283,6 +286,8 @@ class FallModelRule(Rule):
         self.held_max_s = float(p.get("held_max_s", 15.0))   # придержали, а человек всё лежит — тревога уходит всё равно
         self._alarm_before: datetime | None = None
         self._last_alarm: datetime | None = None   # reset() не сбрасывает: переподключение — не повод для тревоги
+        self.floor = FloorWatch(p["floor"]) if p.get("floor") else None
+        self._fall_sent: set[int] = set()          # о падении этих людей сообщили, и они ещё не встали
         cfg = self.scorer.config if self.scorer else {}
         self.window_s = float(cfg.get("window_s", WINDOW_S))
         self.steps = int(cfg.get("steps", STEPS))
@@ -299,6 +304,9 @@ class FallModelRule(Rule):
         self._found, self._live = {}, (0.0, [])
         if self.repair:
             self.repair.reset()
+        if self.floor:
+            self.floor.reset()
+            self._fall_sent.clear()
 
     def phase_of(self, track_id: int) -> str | None:
         """Для отрисовки: upright / lying (лежит, падения не засчитано) / on_ground / alerted (падение засчитано)."""
@@ -374,7 +382,7 @@ class FallModelRule(Rule):
             now, tracks, x = self.observe(ctx)
         probs = self.probs(ctx, x)
         poses = ctx.poses or {}
-        out = []
+        out, floor = [], []
         for i, (t, p) in enumerate(zip(tracks, probs)):
             st = self._state[t.track_id]
             win = None if x is None else x[i]
@@ -384,6 +392,8 @@ class FallModelRule(Rule):
             if self.swap_guard and self._swapped(st, t, tracks, now):
                 st.swap_t, st.phase, st.alerted = now, UPRIGHT, False
                 st.down_box, st.fell_t = None, -1e9
+                if self.floor:
+                    self.floor.forget(t.track_id)
             st.prev_box, st.prev_t = t.bbox, now
             mixed = st.swap_t is not None and now - st.swap_t < self.window_s
             ground = float(p[2]) >= self.ground_thr
@@ -403,6 +413,8 @@ class FallModelRule(Rule):
                     down = down or iou(st.down_box, t.bbox) >= self.hold_iou
             st.lying = (ground and st.ground_since is not None and now - st.ground_since >= self.ground_s
                         and self._lying_pose(kpts, t.bbox))
+            if self.floor:
+                floor.append((t, ground and not mixed and self._lying_pose(kpts, t.bbox)))
             if st.phase == UPRIGHT:
                 fell = float(p[1]) if p[1] >= self.fall_thr else self._fell_before(st, t, tracks, now) if on_floor else 0.0
                 if fell and not mixed:
@@ -447,11 +459,27 @@ class FallModelRule(Rule):
         for tid, st in list(self._state.items()):
             if now - st.last_seen > self.forget_s:
                 del self._state[tid]
+        if self.floor:
+            out += self._on_floor(ctx, now, floor, out)
         if out and self.repeat_s > 0:
             if self._last_alarm is not None and (ctx.ts - self._last_alarm).total_seconds() <= self.repeat_s:
                 return []
             self._alarm_before, self._last_alarm = self._last_alarm, ctx.ts
         return out
+
+    def _on_floor(self, ctx: RuleContext, now: float, people: list, fallen: list[Detection]) -> list[Detection]:
+        """Лежащие на полу, о чьём падении ещё не сообщали."""
+        self.floor.memory.look(now, ctx.image, [t.bbox for t, _ in people])
+        self._fall_sent = {tid for tid in self._fall_sent if tid in self._state and self._state[tid].alerted}
+        self._fall_sent |= {q.track_id for d in fallen for q in d.participants}
+        for tid in self._fall_sent:
+            self.floor.told(tid)
+        due = self.floor.step(now, people, ctx.frame_w, ctx.frame_h)
+        kind = self.incident_type if self.floor.as_fall else LYING
+        return [Detection(incident_type=kind, event_type="detection", camera_id=self.camera_id, occurred_at=ctx.ts,
+                          confidence=round(float(t.conf), 3), faces=False, version_of="fall_floor",
+                          participants=[Participant(t.track_id, ctx.norm_bbox(t.bbox), round(float(t.conf), 3))])
+                for t in due if t.track_id not in self._fall_sent]
 
     def _is_low(self, st: _State, kpts, bbox, now: float) -> bool:
         """Поза похожа на лежащего: рамка ниже, чем была до падения, или торс отклонён от вертикали. У стоящего — нет."""
@@ -497,6 +525,8 @@ class FallModelRule(Rule):
         if quiet and self.repeat_s > 0:
             self._last_alarm = self._alarm_before
         for d in dets:
+            if d.incident_type != self.incident_type:
+                continue
             st = self._state.get(d.participants[0].track_id)
             if st is not None:
                 st.held_t = (d.occurred_at - self._t0).total_seconds()

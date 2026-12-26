@@ -33,6 +33,7 @@ STATES = {                                      # (модель, фаза пра
     ("fall", "alerted"): ("Падение", ALARM),
     ("zone_intrusion", "inside"): ("В запретной зоне", ALARM),
     ("lying_motionless", "lying"): ("Лежит", WARN),
+    ("object_taken", "taken"): ("Кража вещи", ALARM),
 }
 MAYBE = {"fire": "Похоже на огонь", "smoke": "Похоже на дым"}    # правило ещё не подтвердило
 CALM = {"upright"}                              # фазы, которые подписывать не нужно
@@ -88,6 +89,14 @@ def fires(out) -> list[dict]:
     return found
 
 
+def places(out) -> list[dict]:
+    """Место, откуда унесли вещь. Идёт в том же списке, что огонь: фронт рисует его рамкой с подписью модели.
+    conf пустой: уверенность события — это насколько узнали вещь и человека, а не насколько это кража."""
+    return [{"model": r.incident_type, "text": title(r.incident_type)[0], "box": [round(float(v), 4) for v in box],
+             "conf": None, "sure": True, "seen_ms": 0}
+            for r in out.rules if hasattr(r, "places") for box in r.places()]
+
+
 def _box(b, w, h) -> list[float]:
     return [round(min(max(float(v) / s, 0.0), 1.0), 4) for v, s in zip(b, (w, h, w, h))]
 
@@ -106,7 +115,7 @@ class FrameView:
     def build(self, out) -> dict:
         now = time.monotonic()
         return {"t": "frame", "session": out.frame.session, "lag_ms": round((now - out.frame.t_read) * 1000),
-                "people": people(out), "fires": self._fires(out)}
+                "people": people(out), "fires": self._fires(out) + places(out)}
 
     def _fires(self, out) -> list[dict]:
         """Рамка живёт до следующего поиска, подтверждённый пожар — FIRE_SURE_S; seen_ms — сколько его уже не видно."""

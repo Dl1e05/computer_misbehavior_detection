@@ -11,7 +11,7 @@ from app.domain.incident import (
 
 def test_enums_have_expected_numbers_of_members() -> None:
     assert len(IncidentStatus) == 7
-    assert len(IncidentType) == 4
+    assert len(IncidentType) == 5
     assert len(Severity) == 3
     assert len(Role) == 3
 
@@ -42,6 +42,11 @@ def test_severity_matches_srs() -> None:
     assert severity_for(IncidentType.FALL) is Severity.HIGH
     assert severity_for(IncidentType.FIGHT) is Severity.CRITICAL
     assert severity_for(IncidentType.FIRE) is Severity.CRITICAL
+
+
+def test_taken_thing_is_a_signal_to_check() -> None:
+    # Not in the SRS: proposed with ML schema 1.1.
+    assert severity_for(IncidentType.OBJECT_TAKEN) is Severity.MEDIUM
 
 
 def test_severity_rank_orders_critical_first() -> None:

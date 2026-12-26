@@ -13,6 +13,7 @@ import argparse
 import csv
 import json
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -58,7 +59,8 @@ def truth(name: str) -> dict[str, list[tuple]]:
     return out
 
 
-def replay(path: Path, tag: str, variants: list[dict], app: dict) -> tuple[dict[str, list[dict]], float]:
+def replay(path: Path, tag: str, variants: list[dict], app: dict) -> tuple[dict[str, list[dict]], float, dict[str, tuple]]:
+    """-> события вариантов, секунд в ролике, у вариантов с проверкой камеры — (кадров на паузе, проверено)."""
     z = np.load(TRACE / tag / f"{path.stem}.npz")
     split = lambda b, n: np.split(b, np.cumsum(n)[:-1]) if len(n) else []  # noqa: E731
     P, O, step = split(z["pb"], z["pn"]), split(z["ob"], z["on"]), int(z["step"])
@@ -85,7 +87,13 @@ def replay(path: Path, tag: str, variants: list[dict], app: dict) -> tuple[dict[
             ctx = RuleContext(path.stem, T0 + timedelta(seconds=float(t)), w, h, tr, image=im, objects=objs[c], object_names=NAMES)
             out[name] += [{"t": round(float(t), 1), "cls": d.extra["object_class"], "conf": d.confidence, "bbox": d.bbox,
                            "who": [p.track_id for p in d.participants]} for d in rule.update(ctx)]
-    return out, float(z["ts"][-1])
+    guards = {n: r.guard for n, (_, r) in rules.items() if getattr(r, "guard", None)}
+    return out, float(z["ts"][-1]), {n: (g.paused, g.checks) for n, g in guards.items()}
+
+
+def _quiet() -> None:
+    import cv2
+    cv2.setNumThreads(1)
 
 
 def hits(e: dict, iv: tuple, after: float) -> bool:
@@ -100,6 +108,7 @@ def main() -> None:
     ap.add_argument("--variants", type=Path, required=True)
     ap.add_argument("--sets", default="theft_dev,yt_dev,meva_dev")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--jobs", type=int, default=1, help="роликов одновременно (процессор, ~300 МБ памяти на каждый)")
     args = ap.parse_args()
     app = yaml.safe_load((ROOT / "configs/app.yaml").read_text(encoding="utf-8"))
     variants = json.loads(args.variants.read_text(encoding="utf-8"))
@@ -113,9 +122,17 @@ def main() -> None:
         if name.startswith("synth"):
             raw = json.loads((ROOT / f"data/processed/objects/synth/{name[6:]}/truth.json").read_text(encoding="utf-8"))
             cls = {k: NAMES[v["cls"]] for k, v in raw.items()}
-        for p in clips(name):
-            events, dur = replay(p, args.tag, use, app)
+        files, n = clips(name), len(clips(name))
+        with ProcessPoolExecutor(args.jobs, initializer=_quiet) as pool:
+            done = list(pool.map(replay, files, [args.tag] * n, [use] * n, [app] * n))
+        pause = {v["name"]: [0, 0] for v in use}
+        for p, (events, dur, guards) in zip(files, done):
             hours += dur / 3600
+            for g, (a, b) in guards.items():
+                pause[g][0] += a
+                pause[g][1] += b
+                if a:
+                    rep.setdefault("пауза", {}).setdefault(g, {})[p.stem] = [a, b]
             iv = gt.get(p.stem, [])
             for v in use:
                 if name.startswith("synth") and cls[p.stem] not in v["params"]["classes"]:
@@ -129,7 +146,9 @@ def main() -> None:
                     rep["события"].setdefault(v["name"], {})[p.stem] = ev
         for n, (a, b, c) in score.items():
             rep["итог"].setdefault(n, {})[name] = {"найдено": a, "всего": b, "ложных": c, "часов": round(hours, 2)}
-            print(f"{name:10s} {n:28s} найдено {a}/{b}, ложных {c} за {hours:.2f} ч = {c / max(hours, 1e-6):.2f}/ч", flush=True)
+            share = 100 * pause[n][0] / max(pause[n][1], 1)
+            print(f"{name:10s} {n:28s} найдено {a}/{b}, ложных {c} за {hours:.2f} ч = {c / max(hours, 1e-6):.2f}/ч, "
+                  f"на паузе {share:.1f}% времени", flush=True)
         path.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

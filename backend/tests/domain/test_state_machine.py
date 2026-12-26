@@ -48,8 +48,8 @@ ALLOWED: set[Case] = {
 
 
 def test_allowed_list_has_expected_size() -> None:
-    # T1: 1 + T2: 3 + T3: 1 + T4-T8: 5 x 4 types
-    assert len(ALLOWED) == 25
+    # T1: 1 + T2: 4 + T3: 1 + T4-T8: 5 x 5 types
+    assert len(ALLOWED) == 31
 
 
 # (actor, target) pairs the SRS lets an actor reach from some status.

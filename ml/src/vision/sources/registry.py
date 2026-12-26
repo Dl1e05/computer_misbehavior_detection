@@ -5,6 +5,7 @@
 - видео узел берёт у медиасервера по коду камеры (rtsp://<mediamtx>:8554/<camera_id>) —
   тот же поток, что показывает фронт;
 - правила одинаковые для всех камер — backend_rules в cameras.yaml (огонь, драка, падение, вход в зону);
+  тип места BE не сообщает, поэтому коридоры перечислены там же (backend_corridors) и получают добавку к параметрам;
 - зоны рисует администратор в интерфейсе: активные зоны приходят вместе с камерами, с версиями.
   Поправили только зоны — узел обновляет их на ходу, конвейер не пересобирается.
 """
@@ -87,12 +88,22 @@ class BackendRegistry:
         return parse_snapshot(data)
 
 
-def cameras_from(snap: Snapshot, rules: dict, media_url: str, process_fps: float = 8) -> list[dict]:
-    """Коды камер BE -> камеры для Pipeline: поток медиасервера по коду, одни правила на всех."""
+def cameras_from(snap: Snapshot, rules: dict, media_url: str, process_fps: float = 8,
+                 extra: dict[str, dict] | None = None, own: dict[str, dict] | None = None) -> list[dict]:
+    """Коды камер BE -> камеры для Pipeline: поток медиасервера по коду, одни правила на всех.
+
+    extra: {код: {правило: {параметр: значение}}} — добавка к правилам этой камеры (коридоры).
+    own: {код: {правило: параметры}} — правила, которые есть только у этой камеры (демо-камера кражи).
+    """
     out = []
     for cid in snap.cameras:
         source = f"{media_url.rstrip('/')}/{cid}"
         # media_url — папка с роликами по кодам камер (демо без RTSP): файл идёт по кругу
         out.append({"id": cid, "source": source, "process_fps": process_fps, "loop": not is_live(source),
                     "rules": copy.deepcopy(rules)})
+        for name, params in ((extra or {}).get(cid) or {}).items():
+            if name in rules:                       # только уточнить включённое правило, не включить новое
+                out[-1]["rules"][name] = {**(out[-1]["rules"][name] or {}), **copy.deepcopy(params)}
+        for name, params in ((own or {}).get(cid) or {}).items():
+            out[-1]["rules"].setdefault(name, copy.deepcopy(params) or {})
     return out

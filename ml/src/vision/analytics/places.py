@@ -91,6 +91,12 @@ class PlaceWatcher:
     def reset(self) -> None:
         self.places.clear()
 
+    def resume(self, now: datetime) -> None:
+        """Камера снова видит (rules/scene_guard.py): отсчёт пропажи — заново, эталоны мест прежние."""
+        for place in self.places.values():
+            for it in place.items:
+                it.last_seen, it.gone_since = now, None
+
     def update(self, zones: list, ctx) -> list[Gone]:
         now, names, out = ctx.ts, ctx.object_names or {}, []
         if ctx.objects is None:                               # на этом кадре предметы не искали

@@ -1,0 +1,29 @@
+{
+ "name": "det-swap-fight-0",
+ "kind": "dev",
+ "ok": false,
+ "when": "2026-12-25T15:55:15",
+ "sizes": {
+  "train": 1654,
+  "select": 0,
+  "check": 85,
+  "видела fight-video-1.0.0": 1350,
+  "видела fight-skeleton-1.0.0": 1350
+ },
+ "blocks": {
+  "обучение ↔ проверка": 13,
+  "fight-video-1.0.0 училась ↔ проверка": 5,
+  "fight-video-1.0.0 выбирали по ↔ проверка": 1,
+  "fight-skeleton-1.0.0 училась ↔ проверка": 5,
+  "fight-skeleton-1.0.0 выбирали по ↔ проверка": 1
+ },
+ "notes": [
+  "потраченный test «fall_v6_meva_check» (до 2026-12-21, v5_a, А, Б): 10 роликов в проверке; это dev, честным test не называть",
+  "потраченный test «fall_v6_meva_check2» (до 2026-12-21, v5_a, А, Б): 13 роликов в проверке; это dev, честным test не называть"
+ ],
+ "unknown": [
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены",
+  "kinetics-400: Kinetics-400 собран с YouTube, как RWF, UBI, SCF и UCF-Crime; пересечение проверить нечем"
+ ],
+ "lost": []
+}

@@ -1,0 +1,19 @@
+{
+ "name": "reid-v1",
+ "kind": "dev",
+ "ok": true,
+ "when": "2026-12-25T20:11:26",
+ "sizes": {
+  "train": 0,
+  "select": 44,
+  "check": 14
+ },
+ "blocks": {},
+ "notes": [
+  "потраченный test «fall_test_v3» (2026-12-20, 1.0, v3, v5_a): 3 роликов в проверке; это dev, честным test не называть"
+ ],
+ "unknown": [
+  "osnet-msmt17: ImageNet и MSMT17 (камеры кампуса в Китае) на диске нет, с MEVA не сверены"
+ ],
+ "lost": []
+}

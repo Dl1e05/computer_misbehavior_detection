@@ -189,7 +189,18 @@ async def test_fire_keeps_its_box_and_has_no_participants(
     assert await stored(db_session, Participant) == []
 
 
-async def test_event_box_is_kept_only_for_fire(
+async def test_taken_thing_keeps_its_box_and_who_took_it(
+    db_session: AsyncSession, camera: Camera
+) -> None:
+    taken = event(incident_type="object_taken", schema_version="1.1", bbox=BOX)
+    incident = await create(db_session, taken, camera)
+
+    assert (incident.status, incident.severity) == (IncidentStatus.NEW, Severity.MEDIUM)
+    assert incident.bbox == BOX
+    assert len(await stored(db_session, Participant)) == len(taken.participants) > 0
+
+
+async def test_event_box_is_not_kept_for_a_fall(
     db_session: AsyncSession, camera: Camera
 ) -> None:
     incident = await create(db_session, event(bbox=BOX), camera)

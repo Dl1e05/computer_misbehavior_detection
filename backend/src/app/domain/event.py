@@ -49,7 +49,12 @@ INCIDENT_TYPES_BY_EVENT_TYPE: dict[EventType, frozenset[IncidentType]] = {
     EventType.SUSPICION: frozenset({IncidentType.FIGHT}),
     EventType.CONFIRMATION: frozenset({IncidentType.FIGHT}),
     EventType.DETECTION: frozenset(
-        {IncidentType.ZONE_INTRUSION, IncidentType.FALL, IncidentType.FIRE}
+        {
+            IncidentType.ZONE_INTRUSION,
+            IncidentType.FALL,
+            IncidentType.FIRE,
+            IncidentType.OBJECT_TAKEN,
+        }
     ),
 }
 
@@ -58,6 +63,11 @@ INCIDENT_CREATING_EVENT_TYPES = frozenset({EventType.DETECTION, EventType.CONFIR
 
 # V12: fire may be detected without any person in view.
 TYPES_WITHOUT_PARTICIPANTS = frozenset({IncidentType.FIRE})
+
+# The event's own box is kept: where the fire is, or where the taken thing
+# lay. Other types have boxes on their participants only. A taken thing
+# still needs the person who took it (V12): their face is what to check.
+TYPES_WITH_EVENT_BBOX = frozenset({IncidentType.FIRE, IncidentType.OBJECT_TAKEN})
 
 # V3: major versions of the event schema this BE understands.
 SUPPORTED_SCHEMA_MAJORS = frozenset({1})

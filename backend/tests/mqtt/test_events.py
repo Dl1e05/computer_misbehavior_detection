@@ -174,6 +174,22 @@ def test_event_details_are_kept() -> None:
     assert event.confidence == 0.87
 
 
+def test_a_taken_thing_as_ml_sends_it() -> None:
+    # Schema 1.1; details is a field BE does not know, so it is ignored.
+    box = [0.43, 0.5, 0.5, 0.53]
+    event = parse(
+        detection(
+            "object_taken",
+            schema_version="1.1",
+            bbox=box,
+            details={"object_class": "laptop"},
+        )
+    )
+    assert event.incident_type is IncidentType.OBJECT_TAKEN
+    assert event.bbox == box
+    assert [p.track_id for p in event.participants] == [17, 23]
+
+
 # Less than ML promises is tolerated where refusing would lose a real alarm.
 @pytest.mark.parametrize(
     "payload",
@@ -292,6 +308,7 @@ def test_event_id_must_be_uuid_v4() -> None:
         ("confirmation", "fight"),
         ("detection", "fall"),
         ("detection", "fire"),
+        ("detection", "object_taken"),
     ],
 )
 def test_allowed_stage_type_pairs(event_type: str, incident_type: str) -> None:
@@ -306,6 +323,8 @@ def test_allowed_stage_type_pairs(event_type: str, incident_type: str) -> None:
         ("suspicion", "fall"),
         ("confirmation", "fire"),
         ("suspicion", "zone_intrusion"),
+        ("suspicion", "object_taken"),
+        ("confirmation", "object_taken"),
     ],
 )
 @pytest.mark.acceptance("T-INC-06", "T-INC-08")
@@ -355,6 +374,8 @@ def test_track_ids_are_unique_within_an_event() -> None:
     "payload",
     [
         pytest.param(detection("fall", participants=[]), id="fall"),
+        # The person who took it is what the operator checks.
+        pytest.param(detection("object_taken", participants=[]), id="object taken"),
         pytest.param(srs_sample() | {"participants": []}, id="fight confirmation"),
     ],
 )

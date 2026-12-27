@@ -184,6 +184,23 @@ async def test_face_after_its_event_is_attached(db_session: AsyncSession) -> Non
 
 
 @pytest.mark.usefixtures("camera_id")
+async def test_face_of_whoever_took_a_thing_is_searched(
+    db_session: AsyncSession,
+) -> None:
+    # The face is what the operator checks a taken thing by.
+    payload = event(
+        schema_version="1.1", incident_type="object_taken", bbox=[0.4, 0.5, 0.5, 0.6]
+    )
+    await send_event(db_session, payload)
+
+    outcome = await send_face(db_session, face(payload["event_id"]))
+
+    assert outcome == FaceOutcome(FaceStatus.ATTACHED)
+    identification = (await db_session.scalars(select(Identification))).one()
+    assert identification.status is IdentificationStatus.PENDING
+
+
+@pytest.mark.usefixtures("camera_id")
 async def test_no_usable_face_gets_an_identification_without_a_vector(
     db_session: AsyncSession,
 ) -> None:

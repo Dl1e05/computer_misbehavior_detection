@@ -24,6 +24,21 @@ def test_every_kind_passes_validation(kind: str) -> None:
     assert (parsed.event_type.value, parsed.incident_type.value) == KINDS[kind]
 
 
+def test_a_taken_thing_is_shaped_like_ml_sends_it() -> None:
+    # Schema 1.1: the box of where it lay, the person who took it, and
+    # details BE ignores.
+    event = build_event(
+        "object_taken", camera="cam-01", run_id="sim-1", occurred_at=NOW
+    )
+    parsed = parse_event(json.dumps(event).encode(), LIMITS)
+
+    assert isinstance(parsed, MlEvent), parsed
+    assert parsed.schema_version == "1.1"
+    assert parsed.bbox == [0.43, 0.5, 0.5, 0.53]
+    assert len(parsed.participants) == 1
+    assert event["details"] == {"object_class": "laptop"}
+
+
 def test_events_get_their_own_id() -> None:
     first, second = (
         build_event("fall", camera="cam-01", run_id="sim-1") for _ in range(2)

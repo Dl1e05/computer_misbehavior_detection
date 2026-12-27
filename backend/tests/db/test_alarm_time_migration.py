@@ -1,47 +1,13 @@
 """The alarm time migration fills what it can know (b4d61e0c93a7)."""
 
-import uuid
-from collections.abc import Callable, Iterator
 from pathlib import Path
 
-import pytest
 from alembic import command
 from alembic.config import Config
-from testcontainers.community.postgres import PostgresContainer
-
-from app.config import Settings, get_settings
+from tests.db.conftest import Psql
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 BEFORE = "7e3b9c5a2d14"
-
-Psql = Callable[[str], str]
-
-
-@pytest.fixture
-def fresh_db(
-    postgres_container: PostgresContainer,
-    db_settings: Settings,
-    monkeypatch: pytest.MonkeyPatch,
-) -> Iterator[Psql]:
-    """A database of its own in the test server, and psql on it."""
-    name = f"migration_{uuid.uuid4().hex[:8]}"
-
-    def psql(sql: str, database: str = name) -> str:
-        code, output = postgres_container.get_wrapped_container().exec_run(
-            ["psql", "-v", "ON_ERROR_STOP=1", "-At", "-U",
-             postgres_container.username, "-d", database, "-c", sql]
-        )  # fmt: skip
-        assert code == 0, output.decode()
-        return str(output.decode()).strip()
-
-    psql(f"CREATE DATABASE {name}", postgres_container.dbname)
-    monkeypatch.setenv("DB_NAME", name)
-    get_settings.cache_clear()
-    try:
-        yield psql
-    finally:
-        get_settings.cache_clear()
-        psql(f"DROP DATABASE {name} WITH (FORCE)", postgres_container.dbname)
 
 
 def test_alarms_get_their_first_event_and_fights_stay_unknown(

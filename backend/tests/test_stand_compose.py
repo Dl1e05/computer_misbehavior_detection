@@ -220,6 +220,18 @@ def test_the_app_starts_after_its_dependencies(
     assert services(stand)[service]["depends_on"] == expected
 
 
+def test_the_frontend_can_always_resolve_the_ml_live_view(
+    stand: dict[str, Any],
+) -> None:
+    # Nginx does not start with an upstream it cannot look up, so the
+    # default (an ML node on this host) must resolve even with no node.
+    live = environment(stand, "frontend")["LIVE_UPSTREAM"]
+    assert live == "${STAND_ML_LIVE_URL:-http://host.docker.internal:8090}"
+    assert services(stand)["frontend"]["extra_hosts"] == [
+        "host.docker.internal:host-gateway"
+    ]
+
+
 def test_the_frontend_waits_for_a_healthy_api(stand: dict[str, Any]) -> None:
     assert services(stand)["frontend"]["depends_on"] == {
         "api": {"condition": "service_healthy"}

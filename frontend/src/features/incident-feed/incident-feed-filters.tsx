@@ -193,12 +193,12 @@ function SortField({
       </label>
       <select
         id="feed-sort"
-        value={selected ?? 'newest'}
-        onChange={(event) => onChange(event.target.value === 'severity' ? 'severity' : undefined)}
+        value={selected ?? 'severity'}
+        onChange={(event) => onChange(event.target.value === 'newest' ? 'newest' : undefined)}
         className={clsx(FIELD_CLASS, 'border-field')}
       >
-        <option value="newest">Сначала новые</option>
         <option value="severity">Сначала критические</option>
+        <option value="newest">Сначала новые</option>
       </select>
     </div>
   )

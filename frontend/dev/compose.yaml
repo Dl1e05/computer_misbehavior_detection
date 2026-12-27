@@ -19,6 +19,7 @@ services:
     environment:
       API_UPSTREAM: '${API_UPSTREAM:-http://host.docker.internal:8000}'
       MEDIA_UPSTREAM: '${MEDIA_UPSTREAM:-http://mediamtx:8889}'
+      LIVE_UPSTREAM: '${LIVE_UPSTREAM:-http://host.docker.internal:8090}'
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     ports:

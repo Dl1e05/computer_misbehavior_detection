@@ -8,8 +8,8 @@ export type FeedFilters = {
   camera_id?: string
   from?: string
   to?: string
-  // Only the order that is not the default of the journal; without it the newest come first
-  sort?: 'severity'
+  // Only the order that is not the default of the journal; without it Critical come first (BE-FR-20)
+  sort?: 'newest'
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -41,7 +41,7 @@ export function parseFeedFilters(search: Record<string, unknown>): FeedFilters {
     camera_id: pickCamera(search.camera_id),
     from: pickInstant(search.from),
     to: pickInstant(search.to),
-    sort: search.sort === 'severity' ? 'severity' : undefined,
+    sort: search.sort === 'newest' ? 'newest' : undefined,
   }
 }
 

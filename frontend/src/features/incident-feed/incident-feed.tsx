@@ -8,7 +8,7 @@ import {
   type FeedFilters,
 } from '@/entities/incident/feed-filters'
 import { formatIncidentTime } from '@/entities/incident/format'
-import { SEVERITY_LABEL, TYPE_LABEL } from '@/entities/incident/labels'
+import { SEVERITY_LABEL, typeLabel } from '@/entities/incident/labels'
 import { isResponseStatus, responseErrorMessage } from '@/shared/api/request-error'
 import { Button } from '@/shared/ui/button'
 import { EmptyState } from '@/shared/ui/empty-state'
@@ -37,7 +37,7 @@ function IncidentLink({ incident, filters }: { incident: IncidentSummary; filter
         <SeverityIcon type={incident.incident_type} severity={incident.severity} />
         <span className="flex min-w-0 flex-col gap-2">
           <span className="text-[15px] leading-[1.35] font-semibold">
-            {TYPE_LABEL[incident.incident_type]}
+            {typeLabel(incident.incident_type)}
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-secondary">
             <CameraIcon size={16} className="flex-none" />
@@ -187,9 +187,9 @@ export function IncidentFeed({ filters, onFiltersChange, onReset }: IncidentFeed
         eyebrow="ЖУРНАЛ"
         title="Инциденты"
         subtitle={
-          filters.sort === 'severity'
-            ? 'Сначала более высокая важность, затем более новые события.'
-            : 'Сначала более новые события.'
+          filters.sort === 'newest'
+            ? 'Сначала более новые события.'
+            : 'Сначала более высокая важность, затем более новые события.'
         }
       />
 

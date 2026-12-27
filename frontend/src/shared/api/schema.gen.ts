@@ -99,6 +99,9 @@ export interface paths {
         /**
          * Feed
          * @description The feed: Critical first, then newest first (BE-FR-20).
+         *
+         *     sort=newest: newest first, whatever the severity. A cursor is good only
+         *     for the order it came from; with the other one it is a validation error.
          */
         get: operations["feed_api_v1_incidents_get"];
         put?: never;
@@ -728,77 +731,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/billing/checkout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Checkout */
-        post: operations["create_checkout_api_v1_billing_checkout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/billing/checkout/{checkout_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Checkout
-         * @description Informational only: access is granted by the webhook, not by this.
-         */
-        get: operations["get_checkout_api_v1_billing_checkout__checkout_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/billing/stripe/webhook": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stripe Webhook */
-        post: operations["stripe_webhook_api_v1_billing_stripe_webhook_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/assistant/chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Assistant Chat */
-        post: operations["assistant_chat_api_v1_assistant_chat_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1084,67 +1016,6 @@ export interface components {
             score: number;
             /** Withdrawn */
             withdrawn: boolean;
-        };
-        /** ChatIn */
-        ChatIn: {
-            /** Messages */
-            messages: components["schemas"]["ChatMessageIn"][];
-            /**
-             * Page
-             * @default index.html
-             * @enum {string}
-             */
-            page: "index.html" | "pricing.html" | "assistant.html";
-        };
-        /** ChatMessageIn */
-        ChatMessageIn: {
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "user" | "assistant";
-            /** Content */
-            content: string;
-        };
-        /** ChatOut */
-        ChatOut: {
-            /** Reply */
-            reply: string;
-            /** Actions */
-            actions: (components["schemas"]["ShowAction"] | components["schemas"]["ScenarioAction"] | components["schemas"]["PaymentAction"])[];
-        };
-        /** CheckoutIn */
-        CheckoutIn: {
-            plan: components["schemas"]["Plan"];
-            period: components["schemas"]["Period"];
-            /** Cameras */
-            cameras: number;
-            /** Organization */
-            organization: string;
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-        };
-        /** CheckoutOut */
-        CheckoutOut: {
-            /** Url */
-            url: string;
-        };
-        /** CheckoutStatusOut */
-        CheckoutStatusOut: {
-            /** Status */
-            status: string | null;
-            /** Payment Status */
-            payment_status: string | null;
-            /** Plan */
-            plan: string | null;
-            period: components["schemas"]["Period"] | null;
-            /** Amount */
-            amount: number | null;
-            /** Currency */
-            currency: string | null;
         };
         /** ClipLinkOut */
         ClipLinkOut: {
@@ -1687,32 +1558,11 @@ export interface components {
             bbox: number[] | null;
             identification_status: components["schemas"]["IdentificationStatus"] | null;
         };
-        /** PaymentAction */
-        PaymentAction: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "payment";
-            plan: components["schemas"]["Plan"];
-            period: components["schemas"]["Period"];
-            /** Cameras */
-            cameras: number;
-            /** Organization */
-            organization: string;
-            /** Email */
-            email: string;
-        };
-        /**
-         * Period
-         * @enum {string}
-         */
-        Period: "month" | "year";
         /**
          * Permission
          * @enum {string}
          */
-        Permission: "cameras.view" | "zones.view" | "cameras.manage" | "zones.manage" | "incidents.view" | "incidents.take" | "incidents.confirm" | "incidents.reject" | "escalations.view" | "escalations.acknowledge" | "incidents.close" | "archive.view" | "archive.clip.retry" | "identification.candidate.view" | "identification.confirm" | "identification.reject" | "identification.history.view" | "face_db.view" | "face_db.edit" | "face_db.delete" | "consents.manage" | "audit.view.own" | "audit.view.incidents" | "audit.view.identification" | "health.view.incidents" | "health.view.system" | "ml_nodes.manage";
+        Permission: "cameras.view" | "cameras.live" | "zones.view" | "cameras.manage" | "zones.manage" | "incidents.view" | "incidents.take" | "incidents.confirm" | "incidents.reject" | "escalations.view" | "escalations.acknowledge" | "incidents.close" | "archive.view" | "archive.clip.retry" | "identification.candidate.view" | "identification.confirm" | "identification.reject" | "identification.history.view" | "face_db.view" | "face_db.edit" | "face_db.delete" | "consents.manage" | "audit.view.own" | "audit.view.incidents" | "audit.view.identification" | "health.view.incidents" | "health.view.system" | "ml_nodes.manage";
         /** PersonCreate */
         PersonCreate: {
             /** Display Label */
@@ -1775,11 +1625,6 @@ export interface components {
             /** Display Label */
             display_label: string;
         };
-        /**
-         * Plan
-         * @enum {string}
-         */
-        Plan: "start" | "campus" | "network";
         /** ReadinessResponse */
         ReadinessResponse: {
             /**
@@ -1802,36 +1647,11 @@ export interface components {
          * @enum {string}
          */
         Role: "OPERATOR" | "HEAD_OF_SECURITY" | "ADMINISTRATOR";
-        /** ScenarioAction */
-        ScenarioAction: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "scenario";
-            /**
-             * Scenario
-             * @enum {string}
-             */
-            scenario: "vandalism" | "fire";
-        };
         /**
          * Severity
          * @enum {string}
          */
         Severity: "MEDIUM" | "HIGH" | "CRITICAL";
-        /** ShowAction */
-        ShowAction: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "show";
-            /** Target */
-            target: string;
-            /** Hint */
-            hint: string;
-        };
         /** TakeRequest */
         TakeRequest: {
             expected_status: components["schemas"]["IncidentStatus"];
@@ -1888,15 +1708,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /** WebhookOut */
-        WebhookOut: {
-            /**
-             * Received
-             * @default true
-             * @constant
-             */
-            received: true;
         };
         /**
          * WorkerName
@@ -3290,123 +3101,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MlCamerasZones"];
-                };
-            };
-        };
-    };
-    create_checkout_api_v1_billing_checkout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CheckoutIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CheckoutOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_checkout_api_v1_billing_checkout__checkout_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                checkout_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CheckoutStatusOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stripe_webhook_api_v1_billing_stripe_webhook_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebhookOut"];
-                };
-            };
-        };
-    };
-    assistant_chat_api_v1_assistant_chat_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

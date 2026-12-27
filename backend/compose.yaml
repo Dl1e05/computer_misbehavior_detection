@@ -286,7 +286,8 @@ services:
         condition: service_healthy
 
   # The FE team's image (../frontend/Dockerfile): the built app, and /api
-  # and /media passed on to the API and the media server.
+  # and /media passed on to the API and the media server, /live to the ML
+  # node's live view.
   frontend:
     build:
       context: ../frontend
@@ -296,6 +297,12 @@ services:
     environment:
       API_UPSTREAM: http://api:8000
       MEDIA_UPSTREAM: http://media-server:8889
+      LIVE_UPSTREAM: ${STAND_ML_LIVE_URL:-http://host.docker.internal:8090}
+    # Nginx looks its upstreams up at start and does not start if one is
+    # unknown: the default above (an ML node on this host) must resolve
+    # even when no node runs. Without a node, /live answers 502.
+    extra_hosts:
+      - host.docker.internal:host-gateway
     depends_on:
       api:
         condition: service_healthy

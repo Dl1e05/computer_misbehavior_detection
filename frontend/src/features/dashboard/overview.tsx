@@ -6,7 +6,7 @@ import { useAnalyticsStatus } from '@/entities/analytics/use-analytics-status'
 import { useCameras } from '@/entities/camera/use-cameras'
 import { defaultStatuses } from '@/entities/incident/feed-filters'
 import { formatIncidentTime } from '@/entities/incident/format'
-import { SEVERITY_LABEL, TYPE_LABEL } from '@/entities/incident/labels'
+import { SEVERITY_LABEL, typeLabel } from '@/entities/incident/labels'
 import { useActiveIncidentsCount } from '@/entities/incident/use-active-incidents-badge'
 import type { IncidentStatus } from '@/entities/incident/model'
 import { can } from '@/entities/user/permissions'
@@ -86,7 +86,7 @@ function IncidentRow({ incident }: { incident: IncidentSummary }) {
         <SeverityIcon type={incident.incident_type} severity={incident.severity} />
         <span className="flex min-w-0 flex-col gap-1.5">
           <span className="truncate text-[14px] font-semibold">
-            {TYPE_LABEL[incident.incident_type]}
+            {typeLabel(incident.incident_type)}
           </span>
           <span className="truncate text-[13px] text-secondary">
             {incident.camera.name} ({incident.camera.code})

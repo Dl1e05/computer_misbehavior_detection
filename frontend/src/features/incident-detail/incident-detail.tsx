@@ -11,7 +11,7 @@ import {
 } from '@/app/session'
 import { parseFeedFilters } from '@/entities/incident/feed-filters'
 import { formatIncidentTime } from '@/entities/incident/format'
-import { ACTION_LABEL, SEVERITY_LABEL, TYPE_LABEL } from '@/entities/incident/labels'
+import { ACTION_LABEL, SEVERITY_LABEL, typeLabel } from '@/entities/incident/labels'
 import { can } from '@/entities/user/permissions'
 import { apiClient } from '@/shared/api/client'
 import {
@@ -346,7 +346,7 @@ export function IncidentDetail({ incidentId }: { incidentId: string }) {
       <PageHeader
         eyebrow={`ИНЦИДЕНТ ${incident.id}`}
         title="Инцидент"
-        subtitle={TYPE_LABEL[incident.incident_type]}
+        subtitle={typeLabel(incident.incident_type)}
       />
 
       <Panel as="section" aria-label="Сводка инцидента" className="px-5 py-2 sm:px-7">
@@ -359,7 +359,7 @@ export function IncidentDetail({ incidentId }: { incidentId: string }) {
         </div>
 
         <dl className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
-          <SummaryRow label="Тип события">{TYPE_LABEL[incident.incident_type]}</SummaryRow>
+          <SummaryRow label="Тип события">{typeLabel(incident.incident_type)}</SummaryRow>
           <SummaryRow label="Камера">
             {incident.camera.name} ({incident.camera.code})
           </SummaryRow>

@@ -48,6 +48,19 @@ server {
         proxy_buffering off;
     }
 
+    # The ML node's live view: boxes over the video and model switches. The node checks the
+    # user's token with the backend (/auth/me); the stream is a long response read as it comes.
+    location /live/ {
+        proxy_pass ${LIVE_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }

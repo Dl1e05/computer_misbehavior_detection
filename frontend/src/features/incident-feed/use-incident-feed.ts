@@ -14,7 +14,7 @@ async function fetchIncidentPage(
   signal: AbortSignal,
 ): Promise<FeedPage> {
   const result = await apiClient.GET('/api/v1/incidents', {
-    params: { query: { ...filters, sort: filters.sort ?? 'newest', cursor } },
+    params: { query: { ...filters, sort: filters.sort ?? 'severity', cursor } },
     signal,
   })
   if (!result.response.ok || result.data === undefined) {

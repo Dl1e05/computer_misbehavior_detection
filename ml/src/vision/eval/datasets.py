@@ -410,6 +410,148 @@ def collect(ml: Path, sources: list[str] | None = None) -> tuple[list[VideoRow],
     return rows, ivs
 
 
+# ---------------- M4: падения с камеры высоко в углу (reports/eval/FALL_M4.md) ----------------
+# Разметка — OmniFall (huggingface simplexsigil2/omnifall, CC BY-NC-SA 4.0): секунды, классы 0 walk,
+# 1 fall, 2 fallen, 3 sit_down, 4 sitting, 5 lie_down, 6 lying, 7 stand_up, 8 standing, 9 other.
+# Split задан протоколом ДО замеров: test (-> fall_test_v2) = CAUCAFall целиком + Le2i Lecture_room/Office
+# + MEVA fight_test; остальное — dev.
+
+OMNIFALL_LICENSE = "разметка OmniFall: CC BY-NC-SA 4.0"
+CAUCA_LICENSE = f"CAUCAFall (Mendeley 7w7fccy7ky v5): CC BY 4.0; {OMNIFALL_LICENSE}"
+LE2I_LICENSE = f"Le2i Fall Detection (dat@UBFC 10.25666/DATAUBFC-2024-04-09): CC BY-NC-SA 3.0; {OMNIFALL_LICENSE}"
+GMDCSA_LICENSE = f"GMDCSA24 (Zenodo 12921216): MIT; {OMNIFALL_LICENSE}"
+LE2I_TEST_SCENES = ("Lecture_room", "Office")
+FALL_MIN_LYING_S = 2.0          # «упал и встал» быстрее — не инцидент и не ложное: ролик не оцениваем
+FALL_IGNORED: list[str] = []    # ролики, выкинутые по правилу выше (для отчёта)
+
+
+def _omnifall_segments(ml: Path, name: str) -> dict[str, list[tuple[float, float, int]]]:
+    f = ml / "data" / "raw" / "omnifall" / "labels" / f"{name}.csv"
+    by: dict[str, list[tuple[float, float, int]]] = defaultdict(list)
+    if f.exists():
+        for r in csv.DictReader(f.open(encoding="utf-8")):
+            by[r["path"]].append((float(r["start"]), float(r["end"]), int(r["label"])))
+    return {k: sorted(v) for k, v in by.items()}
+
+
+def fall_incidents(segs: list[tuple[float, float, int]], dur: float) -> tuple[list[tuple[float, float, bool]], bool]:
+    """-> ([(start, end, to_end)], ignore). Падение = fall + на полу (fallen/lie_down/lying) >= FALL_MIN_LYING_S
+    или до конца ролика; fall -> встал раньше — ignore."""
+    out, ignore = [], False
+    for i, (s, e, lab) in enumerate(segs):
+        if lab != 1:
+            continue
+        j, end = i + 1, e
+        while j < len(segs) and segs[j][2] in (2, 5, 6):         # fallen, а также «лёг/лежит» сразу после падения
+            end = segs[j][1]
+            j += 1
+        if j >= len(segs):                                   # дальше разметки нет — лежит до конца ролика
+            out.append((s, dur, True))
+        elif end - e >= FALL_MIN_LYING_S:
+            out.append((s, end, False))
+        else:
+            ignore = True                                    # упал и сразу встал / лёг дальше
+    return out, ignore
+
+
+def _adl_tags(segs: list[tuple[float, float, int]]) -> list[str]:
+    labs = {lab for _, _, lab in segs}
+    return ["adl"] + (["adl_lying"] if labs & {5, 6} else []) + (["adl_sit"] if labs & {3, 4} else [])
+
+
+def _is_night(path: Path) -> bool:
+    """ИК-ночь: кадр почти без цвета."""
+    cap = cv2.VideoCapture(str(path))
+    ok, im = cap.read()
+    cap.release()
+    return bool(ok) and float(cv2.cvtColor(im, cv2.COLOR_BGR2HSV)[..., 1].mean()) < 25   # ИК ~10–14, день ~41–58 (CAUCAFall)
+
+
+def _omnifall_rows(ml: Path, label_name: str, files: dict[str, Path], make) -> tuple[list[VideoRow], list[Interval]]:
+    rows, ivs = [], []
+    for key, segs in _omnifall_segments(ml, label_name).items():
+        f = files.get(key)
+        if f is None:
+            continue
+        dur, fps = video_meta(f)
+        inc, ignore = fall_incidents(segs, dur)
+        vid, group, split, tags = make(key, f)
+        if ignore and not inc:
+            FALL_IGNORED.append(vid)
+            continue
+        tags = tags + ([] if inc else _adl_tags(segs))
+        rows.append(VideoRow(vid, f.relative_to(ml).as_posix(), tags[0], "", "fall",
+                             "positive" if inc else "negative", group, dur, fps, predefined_split=split,
+                             tags=";".join(tags)))
+        ivs += [Interval(vid, "fall", round(s, 3), round(e, 3), to_end=te, origin="omnifall") for s, e, te in inc]
+    return rows, ivs
+
+
+def caucafall(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    d = root / "caucafall"
+    stems = {p.stem: p for p in d.rglob("*.avi")}
+    # в метках путь <тип>/<имя> (backwards/FallBackwardsS1), у нас — fall|adl/<имя>; имена уникальны
+    files = {k: stems[k.split("/")[-1]] for k in _omnifall_segments(ml, "caucafall") if k.split("/")[-1] in stems}
+
+    def make(key, f):
+        tags = ["caucafall", "corner_high"] + (["night"] if _is_night(f) else [])
+        return f"cauca-{f.stem}", "cauca", "test", tags
+    rows, ivs = _omnifall_rows(ml, "caucafall", files, make)
+    for r in rows:
+        r.license = CAUCA_LICENSE
+    return rows, ivs
+
+
+def le2i(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    files = {f"{p.parent.name}/{p.stem}": p for p in (root / "le2i").glob("*/*.avi")}
+
+    def make(key, f):
+        scene = f.parent.name
+        return (f"le2i-{scene.lower()}-{f.stem.split('_')[1]}", f"le2i-{scene}",
+                "test" if scene in LE2I_TEST_SCENES else "dev", ["le2i", "corner_high", scene.lower()])
+    rows, ivs = _omnifall_rows(ml, "le2i", files, make)
+    for r in rows:
+        r.license = LE2I_LICENSE
+    return rows, ivs
+
+
+def gmdcsa24(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    d = root / "gmdcsa24"
+    files = {p.relative_to(d).with_suffix("").as_posix(): p for p in d.rglob("*.mp4")}
+
+    def make(key, f):
+        subj, kind, num = key.split("/")                        # Subject_1/Fall/01
+        return (f"gmd-{subj.split('_')[1]}-{kind.lower()}-{num}", f"gmd-{subj}", "dev",
+                ["gmdcsa24", "frontal_low"])
+    rows, ivs = _omnifall_rows(ml, "GMDCSA24", files, make)
+    for r in rows:
+        r.license = GMDCSA_LICENSE
+    return rows, ivs
+
+
+def meva_fall(root: Path, ml: Path) -> tuple[list[VideoRow], list[Interval]]:
+    """Ложные падения в час: MEVA dev (selection.csv, 2.7 ч) -> dev; fight_test (selection_fight_test.csv,
+    4 ч, G421/G423) -> test падений. Для падений ни те, ни другие раньше не использовались."""
+    rows = []
+    for sel_name, role, split in (("selection.csv", "dev", "dev"), ("selection_fight_test.csv", "fight_test", "test")):
+        sel = root / "meva" / sel_name
+        if not sel.exists():
+            continue
+        for s in csv.DictReader(sel.open(encoding="utf-8")):
+            f = ml / s["file"]
+            if s["role"] != role or not f.exists():
+                continue
+            dur, fps = video_meta(f)
+            tags = "cctv;meva;" + ("indoor" if s["indoor"] == "1" else "outdoor")
+            rows.append(VideoRow(f"mevafall-{s['name'].lower()}", s["file"], "meva", MEVA_LICENSE, "fall",
+                                 "negative", f"mevafall-{s['group']}-{split}", dur, fps, predefined_split=split,
+                                 tags=tags))
+    return rows, []
+
+
+SOURCES.update({"caucafall": caucafall, "le2i": le2i, "gmdcsa24": gmdcsa24, "meva_fall": meva_fall})
+
+
 # ---------------- чтение / запись ----------------
 
 def write_csv(path: Path, items, columns: list[str]) -> None:

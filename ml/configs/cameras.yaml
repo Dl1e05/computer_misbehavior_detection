@@ -47,17 +47,27 @@ cameras:
         min_s: 1.0
       lying_motionless:
         lie_s: 30                 # лежит неподвижно столько секунд
-      camera_tampering:           # закрыли / развернули / расфокус / засветка — по самой картинке
+      camera_tampering: &tamper   # закрыли / развернули / расфокус / засветка — по самой картинке
         hold_s: 3
+        min_lost: 0.5             # доля кадра, где рисунок сцены уже не тот (OBJECTS_V1.md)
+        dark_ok: true             # выключили свет — не порча
       # --- шаг 11, пакет B (1.1, ждут одобрения BE; без лиц) ---
       abandoned_object:
         abandon_s: 30             # без присмотра столько секунд -> событие
         attend_s: 5               # кто стоит рядом столько — «присматривает» (сменился ID владельца, друг)
         near_k: 1.0               # «рядом» = ближе роста человека
-        classes: [backpack, handbag, suitcase, laptop]
-      object_taken:
+        min_conf: 0.15            # с этим порогом и мерили (OBJECTS_V1.md)
+        classes: [bag, laptop]    # bag — рюкзак, сумка, чемодан: так их называет детектор предметов
+      object_taken: &taken
         confirm_s: 2              # предмет исчез рядом с чужим: ждём, не появится ли снова (заслоняли)
-        same_look: 0.35           # насколько похожа одежда, чтобы считать вернувшегося владельцем
+        classes: [bag, laptop, phone]
+        min_conf: 0.15
+        known_s: 60               # вещь, простоявшая минуту, защищена, даже если не видели, кто её принёс
+        known_owner_s: 20
+        appear_s: 10              # место было пустым, подошёл человек, появилась вещь — он хозяин, под охраной сразу (OBJECTS_V3.md)
+        handover_s: 10            # хозяин в кадре: ждём, не донесут ли вещь до него («подай ноут»)
+        reid: {weights: weights/reid/1.0.0/model.pt, thr: 0.674}   # хозяина узнаёт модель (REID_V1.md); нет весов — по цвету:
+        same_look: 0.2            # похожесть одежды; при 0.35 вора в тёмном записывали хозяином (OBJECTS_V1.md)
   - id: cam-scene
     source: data/scene_change_test.mp4   # demo2 + «граффити» на рольставне киоска (scripts/make_scene_change_clip.py)
     process_fps: 8
@@ -73,7 +83,7 @@ cameras:
     process_fps: 8
     realtime: true
     rules:
-      camera_tampering: {}
+      camera_tampering: *tamper
   - id: cam-fire
     source: data/fire1.mp4        # D-Fire Videos/VP1 (с огнём)
     process_fps: 8
@@ -120,3 +130,117 @@ cameras:
     source: rtsp://localhost:8554/cam1   # локальный MediaMTX; для реальной камеры — ${CAM01_USER}:${CAM01_PASS} из .env
     process_fps: 8
     rules: {}
+
+# Правила для камер из BE (scripts/run_node.py, корневой compose): одни на все камеры, включённые в интерфейсе.
+# Только типы, которые BE принимает (schema 1.0) и которые прошли проверку:
+# огонь (M1 1.0.0), драка (K 1.1.0), падение (v5_a, экспериментально), вход в зону.
+backend_rules:
+  zone_intrusion:                 # зоны — из BE (рисует администратор); нет зон у камеры — правило молчит
+    min_inside_s: 0.5
+    min_outside_s: 1.0
+    spawn_inside_counts: true
+  fire:
+    window_runs: 5
+    min_hits: 4
+    clear_s: 10
+    classes: [fire]
+    min_conf: 0.25
+    per_place: true               # второй пожар в другом месте кадра — новое событие (FIRE_NEXT.md, 19.12)
+    repeat_s: 300                 # всё ещё горит — напоминать раз в 5 минут (0 — не напоминать)
+    person_mask: true             # огонь целиком на человеке не считать: ложные на лице (23.12, решение пользователя; handoff/fire.md)
+    flicker: true                 # не мерцает (солнце на двери, красные стулья) — не огонь; test 25.12 пройден (FIRE_V9.md), решение пользователя
+    flicker_min: 0.05
+  fight:                          # K (FIGHT_V9.md), включён 20.12 решением пользователя; с 25.12 + пары, с 26.12 + пауза подозрений = fight-m2m3-1.2.1-exp
+    # Вернуть 1.0.0 — заменить весь блок на `fight: *fight_m2m3` и убрать версию в app.yaml (backend.rule_versions).
+    # У камер выше (cam-fight) намеренно 1.0.0: их параметры скрипты оценки берут как базу.
+    scorer: skeleton
+    scorer_params: {weights: weights/fight/1.0.0/skeleton.pt}
+    solo: true
+    suspect_thr: 0.807
+    confirm_scorer: video_model
+    confirm_scorer_params: {weights: weights/fight_video_m3_j2.pt}   # J2: Swin3D-T + оценка 1.0.0 (нужен и её файл весов)
+    confirm_thr: 0.85             # коридоры, аудитории, холлы; для спортзала нужен 0.912
+    suspect2_thr: 0.6             # подозрение — только когда с ним согласна ступень 2
+    window_s: 2.0
+    end_s: 3.0
+    merge_s: 15                   # повторные эпизоды той же драки — без новых тревог (FIGHT_V9.md, 20.12); 0 — выключить
+    repeat_s: 300                 # после тревоги камера 5 мин молчит (21.12, демо-ролики по кругу); 0 — выключить
+    # Подтверждённая драка приходит сразу, пауза только для неподтверждённых (26.12, решение пользователя); 0 — выключить
+    suspect_repeat_s: 300         # подозрение — не чаще раза в 5 минут на камеру
+    partner_s: 5                  # сцепились, один закрыл другого — он тоже участник (24.12, решение пользователя); 0 — выключить
+    # Ступень 2 раз в секунду сама смотрит до 2 пар близких людей, даже если ступень 1 молчит (25.12, решение пользователя).
+    # ЭКСПЕРИМЕНТАЛЬНО, приёмку не прошло: драк 83 из 95 вместо 75, но ложных 2.82/ч вместо 2.07 (FIGHT_SCAN_PAIRS.md).
+    # Выключить — scan_every_s: 0 и вернуть версию fight-m2m3-1.1.1 в app.yaml.
+    scan_every_s: 1
+    scan_groups: 2
+    scan_pairs: true
+  fall_model:                     # v5_a, ЭКСПЕРИМЕНТАЛЬНО (FALL_V5.md): приёмку не прошла — 59.5% при цели 70%,
+    # при свете 69% (правило 1.0 — 7.6% и 11%); включена 20.12 решением пользователя для показа.
+    # Вернуть правило 1.0 — заменить блок на `fall:` с порогами cam-fall и убрать версию в app.yaml.
+    weights: weights/fall/v5_a.pt
+    fall_thr: 0.6
+    ground_thr: 0.7
+    still_s: 2.0
+    still_motion: 0.05
+    get_up_s: 0.5
+    down_s: 4.0
+    swap_guard: true
+    repair: true                  # поиск лежащего, которого потерял детектор (weights/yolo26s-pose.pt)
+    repeat_s: 300                 # после тревоги камера 5 мин молчит (21.12, демо-ролики по кругу); 0 — выключить
+
+# Коридоры и лестницы (решение пользователя 25.12): лежать там негде, поэтому лежит на полу 5 с — «падение», даже если само
+# падение модель не узнала. Скамейки камера находит сама. Классов и холлов с диванами здесь быть не должно; новой камеры нет в
+# списке — работает как раньше. Приёмку правило НЕ прошло: ложные в спортзалах (FALL_FLOOR.md). Выключить — очистить список.
+backend_corridors: [cam-zone, cam-corridor]
+backend_corridor_rules:
+  fall_model:
+    floor: {after_s: 5, as_fall: true}   # as_fall: false — свой тип lying_motionless (BE его пока не принимает)
+
+# Свои параметры включённых правил у отдельной камеры, поверх backend_rules.
+# cam-fight — демо-ролик пользователя на 60 с по кругу (решение пользователя 26.12): тревога на каждом круге, около раза в минуту.
+# Это только для показа: каждая тревога — инцидент и клип на диске. Настоящей камере — убрать блок, пауза снова 300 с.
+backend_camera_params:
+  cam-fight:
+    fight: {repeat_s: 40}
+
+# Правила только для одной камеры (решение пользователя 25.12): демо-камера кражи, ролик data/demo/cam-theft.mp4.
+# В эфире видно «Кража вещи», в BE уходит инцидент object_taken (26.12, app.yaml: mqtt.send_types), важность MEDIUM.
+# Это показ, не доказательство точности: ролик потрачен и выровнен, на test правило не прошло (OWN_THEFT_V1.md).
+# Детектор предметов yolo26x загружается, только если камера cam-theft включена в BE. Выключить — убрать блок.
+backend_camera_rules:
+  cam-theft:
+    object_taken:
+      <<: *taken
+      repeat_s: 40                # показ, ролик 65 с по кругу: тревога на каждом круге, как у cam-fight; настоящей камере — 300
+
+# На будущее: типы schema 1.1, которых BE пока не принимает. Включить — app.yaml: backend.next_rules: true
+# (или ML_NEXT_RULES=1). Узел считает их рядом с основными, но в MQTT НЕ шлёт (mqtt.send_proposed: false),
+# а пишет в data/next_events.jsonl — так набирается статистика ложных до того, как BE их примет.
+# BE добавил тип — перенести строку в backend_rules и тип в EVENT_TYPES (src/vision/events/schema.py).
+backend_rules_next:
+  smoke:
+    window_runs: 5
+    min_hits: 4
+    clear_s: 10
+    min_conf: 0.25
+  camera_tampering: *tamper       # 0.2.0: test 144/144 нарисованной порчи, 0 ложных за 2 ч
+  lying_motionless:
+    lie_s: 30
+  running:
+    speed: 1.6
+    min_s: 1.0
+  abandoned_object:
+    abandon_s: 120                # dev: 30 и 60 с — 0.38 ложных в час, 120 с — 0
+    attend_s: 5
+    near_k: 1.0
+    classes: [bag, laptop]
+    min_conf: 0.15
+  object_taken: *taken            # 0.4.0 на test не проверяли; 0.3.0: свои ролики с рук 0 из 3; 0.2.0: test 2 из 21 настоящих краж, 0 ложных за 1.33 ч
+  property_taken:                 # техника кабинета: хозяина нет, унёс кто угодно -> «проверьте» (25.12, OBJECTS_V2.md)
+    # сколько краж находит — не измерено: в кабинете с техникой ещё не проверяли; картины на стене модель зовёт мониторами
+    whole_frame: true             # весь кадр: зоны рисовать не надо, зоны «входа» сюда не попадают
+    classes: [monitor, keyboard]  # ноутбук — личная вещь, его ведёт object_taken (кто хозяин)
+    min_conf: 0.15
+    learn_s: 30                   # простояла столько на месте — запомнили
+    gone_s: 5
+    same_place: 0.6

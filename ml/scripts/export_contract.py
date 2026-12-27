@@ -170,7 +170,7 @@ def invalid(v: dict[str, dict]) -> dict[str, tuple[dict, str]]:
         "event_abandoned_without_object_bbox": ({k: x for k, x in v["event_proposed_abandoned_object"].items()
                                                  if k != "bbox"}, "abandoned_object: нужен bbox предмета"),
         "event_abandoned_unknown_object_class": ({**v["event_proposed_abandoned_object"],
-                                                  "details": {"object_class": "phone", "unattended_s": 30}},
+                                                  "details": {"object_class": "chair", "unattended_s": 30}},
                                                  "object_class — из списка классов"),
         "event_tampering_with_participants": ({**v["event_proposed_camera_tampering"],
                                                "participants": zone["participants"]},

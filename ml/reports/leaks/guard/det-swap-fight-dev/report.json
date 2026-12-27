@@ -1,0 +1,28 @@
+{
+ "name": "det-swap-fight-dev",
+ "kind": "dev",
+ "ok": false,
+ "when": "2026-12-25T15:55:22",
+ "sizes": {
+  "train": 2635,
+  "select": 0,
+  "check": 85,
+  "видела fight-video-1.0.0": 1350,
+  "видела fight-skeleton-1.0.0": 1350
+ },
+ "blocks": {
+  "обучение ↔ проверка": 29,
+  "fight-video-1.0.0 училась ↔ проверка": 16,
+  "fight-video-1.0.0 выбирали по ↔ проверка": 9,
+  "fight-skeleton-1.0.0 училась ↔ проверка": 16,
+  "fight-skeleton-1.0.0 выбирали по ↔ проверка": 9
+ },
+ "notes": [
+  "потраченный test «hold8_ubi» (2026-12-20, 1.0.0 и v8): 34 роликов в проверке; это dev, честным test не называть"
+ ],
+ "unknown": [
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены",
+  "kinetics-400: Kinetics-400 собран с YouTube, как RWF, UBI, SCF и UCF-Crime; пересечение проверить нечем"
+ ],
+ "lost": []
+}

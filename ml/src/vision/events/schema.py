@@ -169,7 +169,8 @@ class TamperingDetails(_Msg):
     tamper_type: Literal["covered", "moved", "defocused", "glare"]
 
 
-ObjectClass = Literal["backpack", "handbag", "suitcase", "laptop", "umbrella"]
+ObjectClass = Literal["backpack", "handbag", "suitcase", "laptop", "umbrella",
+                      "bag", "phone", "monitor", "keyboard"]   # OBJECTS_V1: свой детектор предметов
 
 
 class AbandonedObjectDetails(_Msg):

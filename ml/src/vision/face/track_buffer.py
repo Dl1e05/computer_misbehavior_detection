@@ -5,7 +5,7 @@
 НЕ ищем — это делает FaceService и только по команде ParticipantCollector.
 
 - каждый every_n-й кадр трека -> копия верхней части рамки (upper_frac высоты);
-- кропы старше keep_s выбрасываются;
+- у трека остаются кропы последних keep_s, пока его было видно (дольше keep_s + lost_s в памяти ничего не живёт);
 - трек не виден дольше lost_s -> все его кропы удаляются;
 - на диск ничего не пишется.
 """
@@ -25,12 +25,15 @@ class Crop:
 
 
 def upper_crop(image: np.ndarray, bbox, upper_frac: float = 0.5, pad: float = 0.1) -> np.ndarray | None:
-    """Верх рамки человека (там голова) с небольшим запасом по бокам."""
+    """Верх рамки человека (там голова) с небольшим запасом по бокам. Рамка шире, чем выше, —
+    человек лежит, голова может быть с любого края: берём рамку целиком."""
     h, w = image.shape[:2]
     x1, y1, x2, y2 = bbox
     bw, bh = x2 - x1, y2 - y1
     if bw <= 1 or bh <= 1:
         return None
+    if bw > 1.3 * bh:
+        upper_frac = 1.0
     cx1 = int(max(0, x1 - pad * bw))
     cx2 = int(min(w, x2 + pad * bw))
     cy1 = int(max(0, y1 - pad * bh * upper_frac))
@@ -69,12 +72,12 @@ class TrackBuffer:
         for tid in list(self._last_seen):
             if (now - self._last_seen[tid]).total_seconds() > self.lost_s:
                 self.drop(tid)
-        for q in self._crops.values():
-            while q and (now - q[0].ts).total_seconds() > self.keep_s:
+        for tid, q in self._crops.items():              # пропавший мог быть участником: драка, его закрыли
+            while q and (self._last_seen[tid] - q[0].ts).total_seconds() > self.keep_s:
                 q.popleft()
 
     def take(self, track_id: int) -> list[Crop]:
-        """Кропы трека за последние keep_s (копия списка; буфер не меняется)."""
+        """Кропы последних keep_s, пока трек было видно (копия списка; буфер не меняется)."""
         return list(self._crops.get(track_id, ()))
 
     def drop(self, track_id: int) -> None:

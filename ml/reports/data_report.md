@@ -4,8 +4,8 @@
 
 | задача | split | роликов | с инцидентом | без | интервалов | часов видео | источники |
 |---|---|---|---|---|---|---|---|
-| fall | dev | 57 | 30 | 27 | 30 | 0.09 | urfall |
-| fall | test | 43 | 30 | 13 | 30 | 0.05 | urfall |
+| fall | dev | 374 | 202 | 172 | 202 | 3.57 | gmdcsa24, le2i, meva, urfall |
+| fall | test | 250 | 110 | 140 | 110 | 4.70 | caucafall, le2i, meva, urfall |
 | fight | dev | 1874 | 837 | 1037 | 851 | 17.42 | meva, rwf2000, ubi |
 | fight | test | 802 | 345 | 457 | 381 | 12.80 | meva, rwf2000, scf, ubi |
 | fire | dev | 121 | 45 | 76 | 46 | 3.59 | dfire, furg, kmu, meva |
@@ -15,8 +15,25 @@
 
 | задача | тег | роликов |
 |---|---|---|
-| fall | adl | 40 |
-| fall | adl_lying | 16 |
+| fall | adl | 232 |
+| fall | adl_lying | 30 |
+| fall | adl_sit | 96 |
+| fall | caucafall | 100 |
+| fall | cctv | 80 |
+| fall | coffee_room_01 | 48 |
+| fall | coffee_room_02 | 22 |
+| fall | corner_high | 284 |
+| fall | frontal_low | 160 |
+| fall | gmdcsa24 | 160 |
+| fall | home_01 | 25 |
+| fall | home_02 | 30 |
+| fall | indoor | 72 |
+| fall | le2i | 184 |
+| fall | lecture_room | 27 |
+| fall | meva | 80 |
+| fall | night | 20 |
+| fall | office | 32 |
+| fall | outdoor | 8 |
 | fall | overhead | 30 |
 | fall | side | 70 |
 | fight | cctv | 2257 |
@@ -41,10 +58,13 @@
 
 ## Лицензии
 
+- **caucafall** — CAUCAFall (Mendeley 7w7fccy7ky v5): CC BY 4.0; разметка OmniFall: CC BY-NC-SA 4.0
 - **dfire** — D-Fire: см. LICENSE репозитория gaiasd/DFireDataset
 - **firesense** — FIRESENSE (CERTH, Bilkent), Zenodo 836749: CC BY 4.0
 - **furg** — FURG Fire Dataset: CC0 1.0
+- **gmdcsa24** — GMDCSA24 (Zenodo 12921216): MIT; разметка OmniFall: CC BY-NC-SA 4.0
 - **kmu** — KMU CVPR Lab: только академические исследования (copyright KMU CVPR Lab)
+- **le2i** — Le2i Fall Detection (dat@UBFC 10.25666/DATAUBFC-2024-04-09): CC BY-NC-SA 3.0; разметка OmniFall: CC BY-NC-SA 4.0
 - **meva** — MEVA (Kitware/IARPA DIVA, mevadata.org): CC BY 4.0
 - **rwf2000** — RWF-2000: только исследования, без распространения и изменений (условия авторов)
 - **scf** — Surveillance Camera Fight (Akti et al. 2019, github seymanurakti/fight-detection-surv-dataset): MIT; клипы с YouTube

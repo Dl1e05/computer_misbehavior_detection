@@ -1,0 +1,299 @@
+{
+ "tag": "x1280",
+ "variants": [
+  {
+   "name": "place_new",
+   "rule": "property_taken",
+   "conf": 0.15,
+   "params": {
+    "classes": [
+     "bag",
+     "monitor",
+     "laptop",
+     "keyboard"
+    ],
+    "min_conf": 0.15,
+    "learn_s": 30,
+    "gone_s": 5,
+    "same_place": 0.6
+   },
+   "sets": [
+    "synth_test",
+    "meva_test",
+    "theft_test"
+   ]
+  },
+  {
+   "name": "place_property",
+   "rule": "property_taken",
+   "conf": 0.15,
+   "params": {
+    "classes": [
+     "monitor",
+     "laptop",
+     "keyboard"
+    ],
+    "min_conf": 0.15,
+    "learn_s": 30,
+    "gone_s": 5,
+    "same_place": 0.6
+   },
+   "sets": [
+    "synth_test",
+    "meva_test",
+    "theft_test"
+   ]
+  },
+  {
+   "name": "taken_new",
+   "rule": "object_taken",
+   "conf": 0.3,
+   "params": {
+    "classes": [
+     "bag",
+     "laptop",
+     "phone"
+    ],
+    "min_conf": 0.15,
+    "same_look": 0.2,
+    "known_owner_s": 20,
+    "known_s": 60
+   },
+   "sets": [
+    "meva_test",
+    "theft_test"
+   ]
+  },
+  {
+   "name": "taken_new_yt",
+   "rule": "object_taken",
+   "conf": 0.3,
+   "params": {
+    "classes": [
+     "bag",
+     "laptop",
+     "phone"
+    ],
+    "min_conf": 0.15,
+    "same_look": 0.2,
+    "known_owner_s": 20,
+    "known_s": 5
+   },
+   "sets": [
+    "yt_test"
+   ]
+  }
+ ],
+ "итог": {
+  "place_new": {
+   "synth_test": {
+    "найдено": 2,
+    "всего": 3,
+    "ложных": 0,
+    "часов": 0.09
+   },
+   "meva_test": {
+    "найдено": 0,
+    "всего": 0,
+    "ложных": 3,
+    "часов": 1.33
+   },
+   "theft_test": {
+    "найдено": 0,
+    "всего": 2,
+    "ложных": 0,
+    "часов": 0.08
+   }
+  },
+  "place_property": {
+   "synth_test": {
+    "найдено": 1,
+    "всего": 1,
+    "ложных": 0,
+    "часов": 0.09
+   },
+   "meva_test": {
+    "найдено": 0,
+    "всего": 0,
+    "ложных": 0,
+    "часов": 1.33
+   },
+   "theft_test": {
+    "найдено": 0,
+    "всего": 2,
+    "ложных": 0,
+    "часов": 0.08
+   }
+  },
+  "taken_new": {
+   "meva_test": {
+    "найдено": 0,
+    "всего": 0,
+    "ложных": 0,
+    "часов": 1.33
+   },
+   "theft_test": {
+    "найдено": 0,
+    "всего": 2,
+    "ложных": 0,
+    "часов": 0.08
+   }
+  },
+  "taken_new_yt": {
+   "yt_test": {
+    "найдено": 2,
+    "всего": 19,
+    "ложных": 1,
+    "часов": 0.22
+   }
+  }
+ },
+ "события": {
+  "place_new": {
+   "2018-03-12.10-00-01.school.G423_1": [
+    {
+     "t": 80.0,
+     "cls": "laptop",
+     "conf": 0.404,
+     "bbox": [
+      0.4893,
+      0.537,
+      0.5109,
+      0.5736
+     ],
+     "who": [
+      1
+     ]
+    }
+   ],
+   "2018-03-15.15-55-00.school.G421_0": [
+    {
+     "t": 80.0,
+     "cls": "bag",
+     "conf": 0.431,
+     "bbox": [
+      0.3988,
+      0.5021,
+      0.448,
+      0.6176
+     ],
+     "who": [
+      9
+     ]
+    }
+   ],
+   "2018-03-12.10-00-01.school.G423": [
+    {
+     "t": 155.0,
+     "cls": "bag",
+     "conf": 0.257,
+     "bbox": [
+      0.5598,
+      0.5561,
+      0.6267,
+      0.7076
+     ],
+     "who": [
+      19
+     ]
+    },
+    {
+     "t": 156.5,
+     "cls": "bag",
+     "conf": 0.242,
+     "bbox": [
+      0.5905,
+      0.5277,
+      0.6243,
+      0.6332
+     ],
+     "who": [
+      19
+     ]
+    },
+    {
+     "t": 174.5,
+     "cls": "bag",
+     "conf": 0.658,
+     "bbox": [
+      0.5953,
+      0.4704,
+      0.6203,
+      0.6049
+     ],
+     "who": [
+      29
+     ]
+    }
+   ]
+  },
+  "place_property": {
+   "2018-03-12.10-00-01.school.G423_1": [
+    {
+     "t": 80.0,
+     "cls": "laptop",
+     "conf": 0.404,
+     "bbox": [
+      0.4893,
+      0.537,
+      0.5109,
+      0.5736
+     ],
+     "who": [
+      1
+     ]
+    }
+   ]
+  },
+  "taken_new_yt": {
+   "yt-Nybes7BT_U8": [
+    {
+     "t": 23.5,
+     "cls": "laptop",
+     "conf": 0.533,
+     "bbox": [
+      0.1264,
+      0.3867,
+      0.1624,
+      0.4527
+     ],
+     "who": [
+      2
+     ]
+    }
+   ],
+   "yt-tuSEzRCxxfg": [
+    {
+     "t": 17.0,
+     "cls": "laptop",
+     "conf": 0.615,
+     "bbox": [
+      0.7641,
+      0.4077,
+      0.85,
+      0.5086
+     ],
+     "who": [
+      8
+     ]
+    }
+   ],
+   "yt-4Q7IO0Md3hQ": [
+    {
+     "t": 14.0,
+     "cls": "bag",
+     "conf": 0.723,
+     "bbox": [
+      0.562,
+      0.6767,
+      0.6601,
+      0.9153
+     ],
+     "who": [
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

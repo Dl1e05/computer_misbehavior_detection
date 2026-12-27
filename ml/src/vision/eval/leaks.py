@@ -68,12 +68,12 @@ class EmbCache:
 
 
 class Embedder:
-    def __init__(self):
+    def __init__(self, dev: str | None = None):
         import torch
         from torchvision.models import ResNet18_Weights, resnet18
 
         self.torch = torch
-        self.dev = "cuda" if torch.cuda.is_available() else "cpu"
+        self.dev = dev or ("cuda" if torch.cuda.is_available() else "cpu")
         m = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
         m.fc = torch.nn.Identity()
         self.m = m.eval().to(self.dev)

@@ -1,0 +1,192 @@
+[
+ {
+  "name": "taken_c0.15",
+  "rule": "object_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15
+  }
+ },
+ {
+  "name": "taken_known5_c0.15",
+  "rule": "object_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "known_s": 5
+  }
+ },
+ {
+  "name": "taken_known30_c0.15",
+  "rule": "object_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "known_s": 30
+  },
+  "sets": [
+   "theft_dev",
+   "meva_dev"
+  ]
+ },
+ {
+  "name": "abandoned_c0.15",
+  "rule": "abandoned_object",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15
+  }
+ },
+ {
+  "name": "place_c0.15",
+  "rule": "property_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "monitor",
+    "laptop",
+    "keyboard"
+   ],
+   "min_conf": 0.15
+  },
+  "sets": [
+   "theft_dev",
+   "meva_dev",
+   "synth_dev"
+  ]
+ },
+ {
+  "name": "place_prop_c0.15",
+  "rule": "property_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "monitor",
+    "laptop",
+    "keyboard"
+   ],
+   "min_conf": 0.15
+  },
+  "sets": [
+   "theft_dev",
+   "meva_dev",
+   "synth_dev"
+  ]
+ },
+ {
+  "name": "taken_c0.3",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15
+  }
+ },
+ {
+  "name": "taken_known5_c0.3",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "known_s": 5
+  }
+ },
+ {
+  "name": "taken_known30_c0.3",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "known_s": 30
+  },
+  "sets": [
+   "theft_dev",
+   "meva_dev"
+  ]
+ },
+ {
+  "name": "abandoned_c0.3",
+  "rule": "abandoned_object",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15
+  }
+ },
+ {
+  "name": "place_c0.3",
+  "rule": "property_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "monitor",
+    "laptop",
+    "keyboard"
+   ],
+   "min_conf": 0.15
+  },
+  "sets": [
+   "theft_dev",
+   "meva_dev",
+   "synth_dev"
+  ]
+ },
+ {
+  "name": "place_prop_c0.3",
+  "rule": "property_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "monitor",
+    "laptop",
+    "keyboard"
+   ],
+   "min_conf": 0.15
+  },
+  "sets": [
+   "theft_dev",
+   "meva_dev",
+   "synth_dev"
+  ]
+ }
+]

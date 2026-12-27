@@ -1,0 +1,100 @@
+[
+ {
+  "name": "yt_look0.35_c0.15",
+  "rule": "object_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "known_s": 5,
+   "same_look": 0.35,
+   "known_owner_s": 20
+  }
+ },
+ {
+  "name": "yt_look0.35_c0.3",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "known_s": 5,
+   "same_look": 0.35,
+   "known_owner_s": 20
+  }
+ },
+ {
+  "name": "yt_look0.2_c0.15",
+  "rule": "object_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "known_s": 5,
+   "same_look": 0.2,
+   "known_owner_s": 20
+  }
+ },
+ {
+  "name": "yt_look0.2_c0.3",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "known_s": 5,
+   "same_look": 0.2,
+   "known_owner_s": 20
+  }
+ },
+ {
+  "name": "yt_place_c0.15",
+  "rule": "property_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "monitor",
+    "laptop",
+    "keyboard",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "learn_s": 5,
+   "gone_s": 3
+  }
+ },
+ {
+  "name": "yt_place_c0.3",
+  "rule": "property_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "monitor",
+    "laptop",
+    "keyboard",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "learn_s": 5,
+   "gone_s": 3
+  }
+ }
+]

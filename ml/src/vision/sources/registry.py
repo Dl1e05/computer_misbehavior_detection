@@ -4,9 +4,10 @@
 - какие камеры обрабатывать — решает администратор в интерфейсе (камера включена в BE);
 - видео узел берёт у медиасервера по коду камеры (rtsp://<mediamtx>:8554/<camera_id>) —
   тот же поток, что показывает фронт;
-- правила одинаковые для всех камер — backend_rules в cameras.yaml (огонь, дым, драка, падение).
-
-Зоны из ответа BE узел пока не читает: вход в зону не включён.
+- правила одинаковые для всех камер — backend_rules в cameras.yaml (огонь, драка, падение, вход в зону);
+  тип места BE не сообщает, поэтому коридоры перечислены там же (backend_corridors) и получают добавку к параметрам;
+- зоны рисует администратор в интерфейсе: активные зоны приходят вместе с камерами, с версиями.
+  Поправили только зоны — узел обновляет их на ходу, конвейер не пересобирается.
 """
 from __future__ import annotations
 
@@ -16,8 +17,9 @@ import logging
 import re
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from vision.analytics.zones import Zone, is_uuid
 from vision.sources.video_source import is_live
 
 log = logging.getLogger("registry")
@@ -33,10 +35,12 @@ class RegistryError(Exception):
 @dataclass(frozen=True)
 class Snapshot:
     cameras: tuple[str, ...]                        # коды включённых камер, по порядку
+    zones: dict[str, Zone] = field(default_factory=dict)   # {zone_id: зона} этих камер
 
 
 def parse_snapshot(data: dict) -> Snapshot:
-    """Ответ BE -> коды камер. Код, который не пройдёт в событие, пропускается с предупреждением."""
+    """Ответ BE -> коды камер и зоны. Что не пройдёт в событие, пропускается с предупреждением:
+    одна кривая зона не должна оставить без охраны остальные."""
     codes = []
     for cam in data.get("cameras", []):
         cid = str(cam.get("camera_id", ""))
@@ -44,7 +48,20 @@ def parse_snapshot(data: dict) -> Snapshot:
             codes.append(cid)
         else:
             log.warning("камера '%s' пропущена: код не подходит для camera_id события", cid)
-    return Snapshot(tuple(sorted(set(codes))))
+    zones: dict[str, Zone] = {}
+    for z in data.get("zones", []):
+        try:
+            if not is_uuid(z["zone_id"]):
+                raise ValueError("zone_id — не UUID")
+            zone = Zone(str(z["zone_id"]), str(z["camera_id"]), z["polygon"], version=int(z["version"]),
+                        active=bool(z.get("active", True)), schedule=z.get("schedule"), tz=z.get("timezone"),
+                        name=z.get("name"))
+        except (KeyError, TypeError, ValueError) as e:
+            log.warning("зона '%s' (%s) пропущена: %s", z.get("name"), z.get("zone_id"), e)
+            continue
+        if zone.active and zone.camera_id in codes:
+            zones[zone.zone_id] = zone
+    return Snapshot(tuple(sorted(set(codes))), zones)
 
 
 class BackendRegistry:
@@ -71,12 +88,22 @@ class BackendRegistry:
         return parse_snapshot(data)
 
 
-def cameras_from(snap: Snapshot, rules: dict, media_url: str, process_fps: float = 8) -> list[dict]:
-    """Коды камер BE -> камеры для Pipeline: поток медиасервера по коду, одни правила на всех."""
+def cameras_from(snap: Snapshot, rules: dict, media_url: str, process_fps: float = 8,
+                 extra: dict[str, dict] | None = None, own: dict[str, dict] | None = None) -> list[dict]:
+    """Коды камер BE -> камеры для Pipeline: поток медиасервера по коду, одни правила на всех.
+
+    extra: {код: {правило: {параметр: значение}}} — добавка к правилам этой камеры (коридоры).
+    own: {код: {правило: параметры}} — правила, которые есть только у этой камеры (демо-камера кражи).
+    """
     out = []
     for cid in snap.cameras:
         source = f"{media_url.rstrip('/')}/{cid}"
         # media_url — папка с роликами по кодам камер (демо без RTSP): файл идёт по кругу
         out.append({"id": cid, "source": source, "process_fps": process_fps, "loop": not is_live(source),
                     "rules": copy.deepcopy(rules)})
+        for name, params in ((extra or {}).get(cid) or {}).items():
+            if name in rules:                       # только уточнить включённое правило, не включить новое
+                out[-1]["rules"][name] = {**(out[-1]["rules"][name] or {}), **copy.deepcopy(params)}
+        for name, params in ((own or {}).get(cid) or {}).items():
+            out[-1]["rules"].setdefault(name, copy.deepcopy(params) or {})
     return out

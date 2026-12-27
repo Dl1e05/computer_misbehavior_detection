@@ -1,0 +1,329 @@
+{
+ "created": "2026-12-20T16:39",
+ "params": {
+  "fall_compare": {
+   "rule": {
+    "fall_window_s": 1.5,
+    "drop_ratio": 0.3,
+    "torso_angle_deg": 60,
+    "aspect_ratio": 1.0,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "kpt_conf": 0.5,
+    "bbox_fallback": true,
+    "pose_memory_s": 2.0
+   },
+   "v3": {
+    "fall_thr": 0.9,
+    "ground_thr": 0.3,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "weights": "weights/fall/m4_v3.pt"
+   },
+   "cand": {
+    "weights": "weights/fall/v5_a.pt",
+    "fall_thr": 0.6,
+    "ground_thr": 0.7,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "down_s": 4.0,
+    "swap_guard": true,
+    "repair": true
+   }
+  }
+ },
+ "videos": 300,
+ "results": {
+  "rule_1.0": {
+   "all": {
+    "videos": 143,
+    "videos_positive": 143,
+    "intervals": 143,
+    "tp": 9,
+    "fn": 134,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": 1.0,
+    "recall": 0.063,
+    "f1": 0.118,
+    "calm_hours": 0.0,
+    "fp_per_hour": null,
+    "delay_p50_s": 5.0,
+    "delay_p95_s": 6.1,
+    "clips": {
+     "pos_pred": 9,
+     "pos_miss": 134,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {
+    "hare/day": [
+     9,
+     143
+    ]
+   },
+   "by_group": {
+    "hare-P03": [
+     2,
+     6
+    ],
+    "hare-P04": [
+     0,
+     18
+    ],
+    "hare-P07": [
+     0,
+     8
+    ],
+    "hare-P08": [
+     0,
+     42
+    ],
+    "hare-unknown-train": [
+     1,
+     36
+    ],
+    "hare-P10": [
+     1,
+     4
+    ],
+    "hare-P01": [
+     3,
+     16
+    ],
+    "hare-P02": [
+     2,
+     10
+    ],
+    "hare-P11": [
+     0,
+     2
+    ],
+    "hare-P12": [
+     0,
+     1
+    ]
+   },
+   "delay": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "adl": {
+    "hare:NGU": [
+     1,
+     122
+    ],
+    "ВСЕ": [
+     1,
+     157
+    ],
+    "hare:NGD": [
+     0,
+     35
+    ]
+   },
+   "meva": {
+    "fp": 0,
+    "hours": 0.0,
+    "per_h": null
+   }
+  },
+  "v3": {
+   "all": {
+    "videos": 143,
+    "videos_positive": 143,
+    "intervals": 143,
+    "tp": 23,
+    "fn": 120,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": 1.0,
+    "recall": 0.161,
+    "f1": 0.277,
+    "calm_hours": 0.0,
+    "fp_per_hour": null,
+    "delay_p50_s": 5.4,
+    "delay_p95_s": 8.007,
+    "clips": {
+     "pos_pred": 23,
+     "pos_miss": 120,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {
+    "hare/day": [
+     23,
+     143
+    ]
+   },
+   "by_group": {
+    "hare-P03": [
+     1,
+     6
+    ],
+    "hare-P04": [
+     2,
+     18
+    ],
+    "hare-P07": [
+     0,
+     8
+    ],
+    "hare-P08": [
+     6,
+     42
+    ],
+    "hare-unknown-train": [
+     5,
+     36
+    ],
+    "hare-P10": [
+     2,
+     4
+    ],
+    "hare-P01": [
+     5,
+     16
+    ],
+    "hare-P02": [
+     2,
+     10
+    ],
+    "hare-P11": [
+     0,
+     2
+    ],
+    "hare-P12": [
+     0,
+     1
+    ]
+   },
+   "delay": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "adl": {
+    "hare:NGU": [
+     1,
+     122
+    ],
+    "ВСЕ": [
+     1,
+     157
+    ],
+    "hare:NGD": [
+     0,
+     35
+    ]
+   },
+   "meva": {
+    "fp": 0,
+    "hours": 0.0,
+    "per_h": null
+   }
+  },
+  "v5": {
+   "all": {
+    "videos": 143,
+    "videos_positive": 143,
+    "intervals": 143,
+    "tp": 115,
+    "fn": 28,
+    "fp": 0,
+    "duplicates": 1,
+    "precision": 1.0,
+    "recall": 0.804,
+    "f1": 0.891,
+    "calm_hours": 0.0,
+    "fp_per_hour": null,
+    "delay_p50_s": 4.9,
+    "delay_p95_s": 6.795,
+    "clips": {
+     "pos_pred": 115,
+     "pos_miss": 28,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {
+    "hare/day": [
+     115,
+     143
+    ]
+   },
+   "by_group": {
+    "hare-P03": [
+     5,
+     6
+    ],
+    "hare-P04": [
+     16,
+     18
+    ],
+    "hare-P07": [
+     2,
+     8
+    ],
+    "hare-P08": [
+     38,
+     42
+    ],
+    "hare-unknown-train": [
+     26,
+     36
+    ],
+    "hare-P10": [
+     4,
+     4
+    ],
+    "hare-P01": [
+     15,
+     16
+    ],
+    "hare-P02": [
+     6,
+     10
+    ],
+    "hare-P11": [
+     2,
+     2
+    ],
+    "hare-P12": [
+     1,
+     1
+    ]
+   },
+   "delay": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "adl": {
+    "hare:NGU": [
+     5,
+     122
+    ],
+    "ВСЕ": [
+     7,
+     157
+    ],
+    "hare:NGD": [
+     2,
+     35
+    ]
+   },
+   "meva": {
+    "fp": 0,
+    "hours": 0.0,
+    "per_h": null
+   }
+  }
+ }
+}

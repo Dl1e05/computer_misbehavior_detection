@@ -1,0 +1,188 @@
+{
+ "рецепт 1": {
+  "0.5": {
+   "thr": 0.092,
+   "rwf_fight": 0.0213,
+   "rwf_normal": 0.0175,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": false,
+    "yt-LhHfpmDO2yQ 34.8 kick": false,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 1,
+   "maybe": "0/11"
+  },
+  "1.0": {
+   "thr": -1.932,
+   "rwf_fight": 0.04,
+   "rwf_normal": 0.0338,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": false,
+    "yt-LhHfpmDO2yQ 34.8 kick": false,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 1,
+   "maybe": "0/11"
+  },
+  "2.0": {
+   "thr": -2.874,
+   "rwf_fight": 0.0512,
+   "rwf_normal": 0.0475,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": false,
+    "yt-LhHfpmDO2yQ 34.8 kick": false,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 1,
+   "maybe": "0/11"
+  },
+  "4.0": {
+   "thr": -4.18,
+   "rwf_fight": 0.0975,
+   "rwf_normal": 0.0762,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": true,
+    "yt-LhHfpmDO2yQ 34.8 kick": true,
+    "ucf-V030 12.0 kick": true,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 4,
+   "maybe": "1/11"
+  }
+ },
+ "рецепт 2": {
+  "0.5": {
+   "thr": -0.465,
+   "rwf_fight": 0.0163,
+   "rwf_normal": 0.02,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": false,
+    "yt-LhHfpmDO2yQ 34.8 kick": false,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 1,
+   "maybe": "0/11"
+  },
+  "1.0": {
+   "thr": -1.691,
+   "rwf_fight": 0.025,
+   "rwf_normal": 0.0288,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": true,
+    "yt-LhHfpmDO2yQ 34.8 kick": true,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 3,
+   "maybe": "0/11"
+  },
+  "2.0": {
+   "thr": -2.694,
+   "rwf_fight": 0.05,
+   "rwf_normal": 0.0425,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": true,
+    "yt-LhHfpmDO2yQ 34.8 kick": true,
+    "ucf-V030 12.0 kick": true,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 4,
+   "maybe": "0/11"
+  },
+  "4.0": {
+   "thr": -3.72,
+   "rwf_fight": 0.08,
+   "rwf_normal": 0.0688,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": true,
+    "yt-LhHfpmDO2yQ 34.8 kick": true,
+    "ucf-V030 12.0 kick": true,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 4,
+   "maybe": "0/11"
+  }
+ },
+ "рецепт 3": {
+  "0.5": {
+   "thr": 4.1,
+   "rwf_fight": 0.0025,
+   "rwf_normal": 0.0,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": false,
+    "yt-LhHfpmDO2yQ 34.8 kick": false,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": false,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 0,
+   "maybe": "0/11"
+  },
+  "1.0": {
+   "thr": 3.851,
+   "rwf_fight": 0.0025,
+   "rwf_normal": 0.0,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": false,
+    "yt-LhHfpmDO2yQ 34.8 kick": false,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": false,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 0,
+   "maybe": "0/11"
+  },
+  "2.0": {
+   "thr": 2.909,
+   "rwf_fight": 0.005,
+   "rwf_normal": 0.0,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": false,
+    "yt-LhHfpmDO2yQ 34.8 kick": false,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": false,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 0,
+   "maybe": "0/11"
+  },
+  "4.0": {
+   "thr": 0.594,
+   "rwf_fight": 0.0288,
+   "rwf_normal": 0.0112,
+   "sure": {
+    "yt-abQbhpOYJR8 14.0 kick": false,
+    "yt-LhHfpmDO2yQ 24.5 kick": false,
+    "yt-LhHfpmDO2yQ 34.8 kick": false,
+    "ucf-V030 12.0 kick": false,
+    "ucf-V030 34.6 kick": true,
+    "ucf-B077 21.3 hand": false
+   },
+   "sure_n": 1,
+   "maybe": "0/11"
+  }
+ }
+}

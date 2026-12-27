@@ -1,0 +1,62 @@
+{
+ "variants": {
+  "1.0.0": {
+   "found": {
+    "polyurethane1": 8.2,
+    "polyurethane2": 90.9,
+    "polyurethane3": 4.4,
+    "polyurethane4": 11.0,
+    "polyurethane5": 30.3,
+    "wood2": 12.3,
+    "wood3": 4.6,
+    "wood4": 0.4
+   },
+   "n": 8,
+   "median": 9.6,
+   "outside": 33,
+   "calm": {
+    "safer_test": 15,
+    "ucf_normal": 1
+   }
+  },
+  "1.0.0+flicker": {
+   "found": {
+    "polyurethane1": 8.9,
+    "polyurethane2": 90.9,
+    "polyurethane3": 4.4,
+    "polyurethane4": 11.0,
+    "polyurethane5": 30.3,
+    "wood2": 12.3,
+    "wood3": 4.6,
+    "wood4": 0.4
+   },
+   "n": 8,
+   "median": 9.95,
+   "outside": 14,
+   "calm": {}
+  },
+  "v9": {
+   "found": {
+    "polyurethane1": 4.8,
+    "polyurethane2": 33.5,
+    "polyurethane3": 3.3,
+    "polyurethane4": 6.9,
+    "polyurethane5": 20.2,
+    "wood2": 8.2,
+    "wood3": 2.4,
+    "wood4": 0.4
+   },
+   "n": 8,
+   "median": 5.85,
+   "outside": 19,
+   "calm": {
+    "safer_test": 1
+   }
+  }
+ },
+ "hours": {
+  "mmodal": 12.66,
+  "ucf_normal": 1.71,
+  "safer_test": 6.42
+ }
+}

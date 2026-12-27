@@ -1,0 +1,18 @@
+{
+ "name": "objects-v3-appear",
+ "kind": "dev",
+ "ok": true,
+ "when": "2026-12-25T21:15:45",
+ "sizes": {
+  "train": 0,
+  "select": 0,
+  "check": 55
+ },
+ "blocks": {},
+ "notes": [],
+ "unknown": [
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены",
+  "osnet-msmt17: ImageNet и MSMT17 (камеры кампуса в Китае) на диске нет, с MEVA не сверены"
+ ],
+ "lost": []
+}

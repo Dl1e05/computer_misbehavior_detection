@@ -61,6 +61,11 @@ class ZoneIntrusionRule(Rule):
     def reset(self) -> None:
         self._state.clear()
 
+    def phase_of(self, track_id: int) -> str | None:
+        """Для отрисовки: inside, если вход этого человека засчитан и он ещё в зоне."""
+        inside = any(st.alerted and st.inside_since for (tid, _), st in self._state.items() if tid == track_id)
+        return "inside" if inside else None
+
     def update(self, ctx: RuleContext) -> list[Detection]:
         now = ctx.ts
         out: list[Detection] = []

@@ -6,6 +6,7 @@ detector:                  # стадия Inference: ОДНА модель на 
   conf: 0.1                # низкий: слабые рамки нужны ByteTrack для второго этапа сопоставления
   device: 0                # 0 — первая GPU, "cpu" — без видеокарты
   half: true               # FP16 на GPU
+  fast: true               # те же рамки без обвязки ultralytics, быстрее (inference/fast.py); только на GPU. Откат: false
 
 pose:                      # только для камер, где правилу нужны poses (fall, fight)
   mode: separate           # план А: отдельная pose-модель поверх треков детектора; план Б (pose вместо детектора) — позже
@@ -14,6 +15,7 @@ pose:                      # только для камер, где правил
   conf: 0.25
   device: 0
   half: true
+  fast: true               # те же скелеты без обвязки ultralytics, быстрее (inference/fast.py); только на GPU. Откат: false
   match_iou: 0.5           # скелет привязывается к треку, если IoU рамок не меньше
 
 fire:                      # только для камер с правилом fire; веса — после обучения на D-Fire (Фаза 3.1)
@@ -23,6 +25,7 @@ fire:                      # только для камер с правилом 
   conf: 0.25
   device: 0
   half: true
+  fast: true               # те же рамки без обвязки ultralytics, кадр готовит детектор (inference/fast.py); только на GPU. Откат: false
 
 tracker:                   # стадия Analytics: свой трекер на КАЖДУЮ камеру
   type: bytetrack          # план Б: botsort (пока не подключён)
@@ -43,6 +46,9 @@ face:                      # шаг 7: только участники ПОДТ�
   after_s: 2               # сколько секунд дособирать кропы после события
   max_crops: 16            # больше — равномерно прореживаем (скорость)
   min_quality: 0.4         # ниже — no_usable_face
+  same_person_sim: 0.35    # в кроп попадают соседи: лица с таким сходством — один человек
+  mixed_ratio: 0.7         # второй человек почти так же «свой» -> no_usable_face, чтобы не искать не того
+  average_top: 5           # вектор — среднее стольких лучших кадров
   quality:                 # стартовые пороги — настраивать (Фаза 3.5)
     min_det_score: 0.6
     min_side_px: 48
@@ -50,6 +56,50 @@ face:                      # шаг 7: только участники ПОДТ�
 
 node:                      # шаг 8: этот узел ML
   node_id: ml-node-1       # в топике heartbeat; при нескольких узлах — у каждого свой
+
+backend:                   # узел в составе системы: scripts/run_node.py (камеры из BE, видео с MediaMTX)
+  api_url: http://localhost:8080/api/v1   # API BE через шлюз корневого compose; env BACKEND_API_URL (в контейнере ml — http://api:8000/api/v1)
+  token_env: ML_SERVICE_TOKEN             # тот же токен, что у BE (корневой .env / ml/.env)
+  poll_s: 30                              # опрос GET /ml/cameras-zones, как договорено с BE
+  media_url: rtsp://127.0.0.1:8554        # поток камеры = <media_url>/<camera_id>; env MEDIA_RTSP_URL (в контейнере — rtsp://mediamtx:8554)
+  process_fps: 8
+  torch_threads: 4                        # потоков CPU у torch: больше — потоки камер мешают друг другу (FALL_V5.md, «Скорость»)
+  next_rules: false                       # считать и типы, которых BE ещё не принимает (backend_rules_next): только в журнал
+  rule_versions:                          # версии правил из backend_rules, если они новее, чем у камер cameras.yaml
+    fight: fight-m2m3-1.2.1-exp           # 1.2.0 + пауза подозрений (suspect_repeat_s); 1.2.0 = 1.1.1 + ступень 2 сама смотрит пары, приёмку не прошла (FIGHT_SCAN_PAIRS.md)
+    fall: fall-gru-v5a-exp                # v5_a, приёмку не прошла (FALL_V5.md)
+    fall_floor: fall-floor-0.1.0-exp      # «лежит на полу» в коридорах, приёмку не прошло (FALL_FLOOR.md)
+    fire: fire-mofn-0.2.2                 # 0.2.0 + person_mask (23.12) + flicker (25.12, FIRE_V9.md)
+  next_log: data/next_events.jsonl        # куда их писать; env ML_NEXT_RULES=1 — включить без правки файла
+
+live:                      # рамки поверх видео и выключатели моделей в интерфейсе (docs/LIVE.md)
+  enabled: true
+  host: 127.0.0.1          # env ML_LIVE_HOST (в контейнере — 0.0.0.0); наружу порт отдаёт только шлюз, путь /live/
+  port: 8090               # env ML_LIVE_PORT
+  storage: data/live       # switches.json — что выключено, journal.jsonl — кто и когда переключал
+  names:                   # ДЕМО: имя человека в эфире. Включать только с согласия руководителя и BE (scripts/live_names.py)
+    enabled: false
+    cameras: [cam-laptop]
+
+feedback:                  # обучение на решениях оператора «Подтвердить / Ложная тревога» (docs/FEEDBACK.md)
+  enabled: true            # копить тревоги и решения, учить слой, новую версию — в тень: на тревоги не влияет
+  auto_enable: false       # true — версия, прошедшая все проверки, включается сама; false — включает человек
+  learn: [fall]            # где слой учится. Драка: только копим — на dev слой почти не помог (FEEDBACK_V1.md); огонь и зоны — статистика
+  poll_s: 60               # как часто спрашивать решения
+  min_new: 20              # новая версия — после стольких новых решений
+  control_every: 5         # каждая пятая придержанная тревога всё равно уходит оператору — контроль слоя
+  keep_days: 180           # хранить числовые признаки (кадров и лиц там нет)
+  storage: data/feedback
+  reference: weights/feedback   # эталон: настоящие случаи из датасетов
+  limits: {min_false: 20, min_real: 30, min_removed: 0.2, max_lost: 0.05, min_shadow: 10}   # без этого не включить
+  clips:                   # датасет из работы: ролик каждой тревоги + ответ оператора — для дообучения самой модели
+    enabled: false         # ВИДЕО ЛЮДЕЙ: включать только с письменным согласием тех, кто в кадре, и руководителя
+    cameras: []            # и только на названных камерах, например [cam-01]
+    before_s: 10           # секунд до тревоги и после неё
+    after_s: 5
+    max_side: 1280         # большая сторона кадра
+    undecided_days: 14     # без ответа оператора ролик удаляется; с ответом живёт keep_days
+    max_gb: 5              # больше не занимать
 
 mqtt:                      # контракт ML -> BE; брокер в разработке — локальный Mosquitto 2
   enabled: true            # false или --no-mqtt — только лог
@@ -62,6 +112,7 @@ mqtt:                      # контракт ML -> BE; брокер в разр
   heartbeat_s: 5
   outbox: data/outbox.sqlite
   send_proposed: false     # типы событий, ещё не согласованные с BE (schema 1.1), — только в лог
+  send_types: [object_taken]   # из них BE уже принимает (26.12, решение пользователя); правило есть только у cam-theft
   max_age_s: 600           # событие/участник старше (брокер был недоступен) — не отправляем, а в журнал ниже
   dropped_log: data/outbox_dropped.jsonl
 
@@ -70,26 +121,34 @@ versions:                  # model_version события = ml + модели, �
   detector: yolo26n-det-1.0.0
   pose: yolo26n-pose-1.0.0
   tracker: bytetrack-1.0
+  objects: yolo26x-coco-1280   # предметы (OBJECTS_V1.md)
   fire: fire-yolo26n-1.0.0 # M1: v2 (D-Fire + фон CCTV RWF), test 29.11 — weights/fire/1.0.0/MODEL_CARD.md
   rules:
     zone_intrusion: zone-0.1.0
     fall: fall-rule-0.1.0
     fight: fight-m2m3-1.0.0  # M2 -> M3, test 02.12 — weights/fight/1.0.0/MODEL_CARD.md (эвристика была fight-heur-0.1.0)
-    fire: fire-mofn-0.1.0
+    fire: fire-mofn-0.2.0    # очаги по отдельности и напоминание (19.12)
     smoke: smoke-mofn-0.1.0
     line_crossing: line-0.1.0
     loitering: loiter-0.1.0
     crowding: crowd-0.1.0
     running: run-0.1.0
     lying_motionless: lying-0.1.0
-    camera_tampering: tamper-0.1.0
-    abandoned_object: objects-0.1.0
-    object_taken: objects-0.1.0
+    camera_tampering: tamper-0.2.0
+    abandoned_object: objects-0.1.1       # x.x.1 — пауза при порче камеры (OBJECTS_V2.md)
+    object_taken: objects-0.4.0           # + узнавание хозяина моделью (REID_V1.md), охрана сразу после хозяина (OBJECTS_V3.md)
     scene_change: scene-0.1.0
 
-objects:                   # шаг 11, пакет B: предметы ищет тот же детектор (классы COCO), только на камерах с abandoned_object / object_taken
-  classes: {24: backpack, 26: handbag, 28: suitcase, 63: laptop}
+objects:                   # предметы ищет отдельный детектор, только на камерах с правилами предметов (OBJECTS_V1.md)
+  weights: weights/yolo26x.pt   # готовая модель COCO; строку убрать — классы COCO снова ищет общий детектор
+  imgsz: 1280
+  run_hz: 2                # 38 мс на кадр на 4060 Laptop
+  conf: 0.1
+  min_conf: {bag: 0.15, phone: 0.15, monitor: 0.2, laptop: 0.25, keyboard: 0.35}
+  max_area: 0.3            # рамка больше трети кадра — ошибка
+  device: 0
+  half: true
   tracker:                 # свой ByteTrack для предметов на каждую камеру (поверх раздела tracker)
     track_thresh: 0.3      # предметы детектор видит увереннее редко — порог старта трека ниже, чем у людей
-    min_hits: 3
+    min_hits: 2            # кадров с предметами 2 в секунду
     lost_s: 5.0            # предмет часто заслоняют проходящие люди — помним дольше

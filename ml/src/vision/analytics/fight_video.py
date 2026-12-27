@@ -140,6 +140,7 @@ class VideoFightScorer:
         if self.half:
             self.model.half()
         self.dev, self._torch = dev, torch
+        self.space, self.last_features = Path(weights).stem, None     # вход головы последней оценки: для vision/feedback
 
     def clip(self, window, group: list[int]) -> np.ndarray | None:
         """Кроп группы за окно -> uint8 (16, size, size, 3) RGB; None, если кадров или людей мало."""
@@ -155,6 +156,7 @@ class VideoFightScorer:
         return cut([f.image for f in frames], box, self.size)
 
     def score(self, window, group: list[int], window_s: float | None = None) -> float:
+        self.last_features = None
         clip = self.clip(window, group)
         if clip is None:
             return 0.0
@@ -164,6 +166,7 @@ class VideoFightScorer:
 
     def score_full(self, window) -> float:
         """Весь кадр (вписан в квадрат) — для сканирования, когда кроп группы промахивается."""
+        self.last_features = None
         frames = [f for f in window[-STEPS:] if f.image is not None]
         if len(frames) < STEPS // 2:
             return 0.0
@@ -172,20 +175,30 @@ class VideoFightScorer:
             return self._prob(clip)
         return self._fused(self.features(clip), self.fuse.score_full(window))
 
+    def _input(self, clip: np.ndarray):
+        """to_input() + пачка из одного. На видеокарте нормирует она сама: на CPU это 20 мс на клип 224."""
+        t = self._torch
+        if self.dev.type != "cuda":
+            return t.from_numpy(to_input(clip, self.arch)[None]).to(self.dev)
+        _, mean, std = ARCHS[self.arch]
+        mean, std = t.from_numpy(mean).to(self.dev), t.from_numpy(std).to(self.dev)
+        x = t.from_numpy(clip).to(self.dev).float().div_(255).sub_(mean).div_(std)
+        return x.permute(3, 0, 1, 2)[None].contiguous()
+
     def features(self, clip: np.ndarray) -> np.ndarray:
         """Признаки перед головой (только для модели без головы: J или трассировка)."""
-        x = self._torch.from_numpy(to_input(clip, self.arch)[None]).to(self.dev)
+        x = self._input(clip)
         with self._torch.no_grad():
             return self.model(x.half() if self.half else x).float().cpu().numpy()[0]
 
     def _fused(self, feats: np.ndarray, p_fuse: float) -> float:
-        x = np.concatenate([feats, [fuse_feature(p_fuse)]]).astype(np.float32)
+        x = self.last_features = np.concatenate([feats, [fuse_feature(p_fuse)]]).astype(np.float32)
         xt = self._torch.from_numpy(x[None]).to(self.dev)
         with self._torch.no_grad():
             return float(np.mean([self._torch.softmax(h(xt), 1)[0, 1].item() for h in self.heads]))
 
     def _prob(self, clip: np.ndarray) -> float:
-        x = self._torch.from_numpy(to_input(clip, self.arch)[None]).to(self.dev)
+        x = self._input(clip)
         with self._torch.no_grad():
             p = self._torch.softmax(self.model(x.half() if self.half else x).float(), 1)
         return float(p[0, 1])

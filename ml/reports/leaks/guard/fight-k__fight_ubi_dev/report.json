@@ -1,0 +1,33 @@
+{
+ "name": "fight-k__fight_ubi_dev",
+ "kind": "dev",
+ "ok": false,
+ "when": "2026-12-25T15:32:07",
+ "sizes": {
+  "train": 0,
+  "select": 0,
+  "check": 242,
+  "видела fight-k": 2635,
+  "видела kinetics-400": 0,
+  "видела fight-1.0.0": 0,
+  "видела fight-video-1.0.0": 1350,
+  "видела yolo-coco": 0,
+  "видела fight-skeleton-1.0.0": 1350
+ },
+ "blocks": {
+  "fight-k училась ↔ проверка": 184,
+  "fight-k выбирали по ↔ проверка": 242,
+  "fight-video-1.0.0 училась ↔ проверка": 121,
+  "fight-video-1.0.0 выбирали по ↔ проверка": 11,
+  "fight-skeleton-1.0.0 училась ↔ проверка": 121,
+  "fight-skeleton-1.0.0 выбирали по ↔ проверка": 11
+ },
+ "notes": [
+  "потраченный test «hold8_ubi» (2026-12-20, 1.0.0 и v8): 52 роликов в проверке; это dev, честным test не называть"
+ ],
+ "unknown": [
+  "kinetics-400: Kinetics-400 собран с YouTube, как RWF, UBI, SCF и UCF-Crime; пересечение проверить нечем",
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены"
+ ],
+ "lost": []
+}

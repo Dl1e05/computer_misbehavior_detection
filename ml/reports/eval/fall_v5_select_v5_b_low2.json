@@ -1,0 +1,7778 @@
+[
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 4.716,
+   "p50": 3.46
+  },
+  "hare": {
+   "tp": 427,
+   "n": 633,
+   "recall": 0.675,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 45,
+   "n": 78,
+   "recall": 0.577,
+   "p95": 5.958,
+   "p50": 3.99
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 3.737,
+   "p50": 3.133
+  },
+  "adl": {
+   "gmdcsa24": [
+    6,
+    82
+   ],
+   "hare:NGD": [
+    17,
+    177
+   ],
+   "hare:NGU": [
+    60,
+    548
+   ],
+   "hare:SIT": [
+    9,
+    373
+   ],
+   "hare:WALK": [
+    125,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0806,
+  "adl_old": 0.05,
+  "adl_hare": 0.0783,
+  "adl_ngd": 0.096,
+  "adl_rate": 0.0783,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.742,
+  "p95": 4.716,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.118,
+   "p50": 3.794
+  },
+  "hare": {
+   "tp": 422,
+   "n": 633,
+   "recall": 0.667,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 45,
+   "n": 78,
+   "recall": 0.577,
+   "p95": 6.317,
+   "p50": 4.725
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.256,
+   "p50": 3.362
+  },
+  "adl": {
+   "gmdcsa24": [
+    6,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    50,
+    548
+   ],
+   "hare:SIT": [
+    9,
+    373
+   ],
+   "hare:WALK": [
+    100,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0666,
+  "adl_old": 0.05,
+  "adl_hare": 0.0665,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0665,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.738,
+  "p95": 5.118,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 4.837,
+   "p50": 3.632
+  },
+  "hare": {
+   "tp": 421,
+   "n": 633,
+   "recall": 0.665,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 44,
+   "n": 78,
+   "recall": 0.564,
+   "p95": 6.497,
+   "p50": 4.264
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.081,
+   "p50": 3.375
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    16,
+    177
+   ],
+   "hare:NGU": [
+    42,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    115,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0692,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0601,
+  "adl_ngd": 0.0904,
+  "adl_rate": 0.0601,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.737,
+  "p95": 4.837,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.612,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 417,
+   "n": 633,
+   "recall": 0.659,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 45,
+   "n": 78,
+   "recall": 0.577,
+   "p95": 6.505,
+   "p50": 4.9
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.369,
+   "p50": 3.463
+  },
+  "adl": {
+   "gmdcsa24": [
+    6,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    46,
+    548
+   ],
+   "hare:SIT": [
+    9,
+    373
+   ],
+   "hare:WALK": [
+    81,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0581,
+  "adl_old": 0.05,
+  "adl_hare": 0.0628,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0628,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.734,
+  "p95": 5.612,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.56,
+   "p50": 4.451
+  },
+  "hare": {
+   "tp": 414,
+   "n": 633,
+   "recall": 0.654,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 44,
+   "n": 78,
+   "recall": 0.564,
+   "p95": 6.765,
+   "p50": 4.925
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.669,
+   "p50": 4.091
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    28,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    87,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0521,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0437,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0437,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7315,
+  "p95": 5.56,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 4.313,
+   "p50": 3.468
+  },
+  "hare": {
+   "tp": 410,
+   "n": 633,
+   "recall": 0.648,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 44,
+   "n": 78,
+   "recall": 0.564,
+   "p95": 5.974,
+   "p50": 4.003
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 3.694,
+   "p50": 3.091
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    47,
+    548
+   ],
+   "hare:SIT": [
+    9,
+    373
+   ],
+   "hare:WALK": [
+    98,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0643,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0638,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0638,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7285,
+  "p95": 4.313,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 4.716,
+   "p50": 3.46
+  },
+  "hare": {
+   "tp": 410,
+   "n": 633,
+   "recall": 0.648,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.025,
+   "p50": 3.887
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 3.7,
+   "p50": 3.133
+  },
+  "adl": {
+   "gmdcsa24": [
+    6,
+    82
+   ],
+   "hare:NGD": [
+    17,
+    177
+   ],
+   "hare:NGU": [
+    56,
+    548
+   ],
+   "hare:SIT": [
+    6,
+    373
+   ],
+   "hare:WALK": [
+    111,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0729,
+  "adl_old": 0.05,
+  "adl_hare": 0.0719,
+  "adl_ngd": 0.096,
+  "adl_rate": 0.0719,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7285,
+  "p95": 4.716,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.72,
+   "p50": 3.465
+  },
+  "hare": {
+   "tp": 417,
+   "n": 633,
+   "recall": 0.659,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 42,
+   "n": 78,
+   "recall": 0.538,
+   "p95": 6.008,
+   "p50": 4.003
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 3.944,
+   "p50": 3.204
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    43,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    98,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0625,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0592,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0592,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7285,
+  "p95": 4.72,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.857,
+   "p50": 3.639
+  },
+  "hare": {
+   "tp": 414,
+   "n": 633,
+   "recall": 0.654,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 42,
+   "n": 78,
+   "recall": 0.538,
+   "p95": 6.662,
+   "p50": 4.363
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.081,
+   "p50": 3.438
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    27,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    86,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0518,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0446,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0446,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.726,
+  "p95": 4.857,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 4.791,
+   "p50": 3.659
+  },
+  "hare": {
+   "tp": 405,
+   "n": 633,
+   "recall": 0.64,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 43,
+   "n": 78,
+   "recall": 0.551,
+   "p95": 6.503,
+   "p50": 4.27
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 3.999,
+   "p50": 3.308
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    29,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    91,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.054,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0455,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0455,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7245,
+  "p95": 4.791,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.072,
+   "p50": 3.794
+  },
+  "hare": {
+   "tp": 405,
+   "n": 633,
+   "recall": 0.64,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 44,
+   "n": 78,
+   "recall": 0.564,
+   "p95": 6.335,
+   "p50": 4.63
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.271,
+   "p50": 3.275
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    40,
+    548
+   ],
+   "hare:SIT": [
+    9,
+    373
+   ],
+   "hare:WALK": [
+    75,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0525,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0556,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0556,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7245,
+  "p95": 5.072,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.315,
+   "p50": 3.804
+  },
+  "hare": {
+   "tp": 412,
+   "n": 633,
+   "recall": 0.651,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 42,
+   "n": 78,
+   "recall": 0.538,
+   "p95": 6.376,
+   "p50": 4.727
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.256,
+   "p50": 3.463
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    37,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    77,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0521,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0528,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0528,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7245,
+  "p95": 5.315,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 4.837,
+   "p50": 3.632
+  },
+  "hare": {
+   "tp": 404,
+   "n": 633,
+   "recall": 0.638,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.522,
+   "p50": 4.213
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.081,
+   "p50": 3.35
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    16,
+    177
+   ],
+   "hare:NGU": [
+    38,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    101,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0614,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0537,
+  "adl_ngd": 0.0904,
+  "adl_rate": 0.0537,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7235,
+  "p95": 4.837,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.118,
+   "p50": 3.794
+  },
+  "hare": {
+   "tp": 404,
+   "n": 633,
+   "recall": 0.638,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.39,
+   "p50": 4.725
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.26,
+   "p50": 3.342
+  },
+  "adl": {
+   "gmdcsa24": [
+    6,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    46,
+    548
+   ],
+   "hare:SIT": [
+    6,
+    373
+   ],
+   "hare:WALK": [
+    82,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0573,
+  "adl_old": 0.05,
+  "adl_hare": 0.0601,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0601,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7235,
+  "p95": 5.118,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.844,
+   "p50": 3.492
+  },
+  "hare": {
+   "tp": 408,
+   "n": 633,
+   "recall": 0.645,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.025,
+   "p50": 3.99
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 3.944,
+   "p50": 3.167
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    34,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    71,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0481,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0501,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0501,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7215,
+  "p95": 4.844,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.822,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 408,
+   "n": 633,
+   "recall": 0.645,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 42,
+   "n": 78,
+   "recall": 0.538,
+   "p95": 6.847,
+   "p50": 4.907
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.369,
+   "p50": 3.463
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    35,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    63,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0462,
+  "adl_old": 0.0429,
+  "adl_hare": 0.051,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.051,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7215,
+  "p95": 5.822,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.612,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 401,
+   "n": 633,
+   "recall": 0.633,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 44,
+   "n": 78,
+   "recall": 0.564,
+   "p95": 6.507,
+   "p50": 4.879
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.394,
+   "p50": 3.429
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    38,
+    548
+   ],
+   "hare:SIT": [
+    9,
+    373
+   ],
+   "hare:WALK": [
+    65,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0481,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0537,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0537,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.721,
+  "p95": 5.612,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.634,
+   "p50": 4.46
+  },
+  "hare": {
+   "tp": 407,
+   "n": 633,
+   "recall": 0.643,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.782,
+   "p50": 4.95
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.7,
+   "p50": 4.133
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    18,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    64,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0396,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0346,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0357,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7205,
+  "p95": 5.634,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.118,
+   "p50": 4.742
+  },
+  "hare": {
+   "tp": 407,
+   "n": 633,
+   "recall": 0.643,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 44,
+   "n": 78,
+   "recall": 0.564,
+   "p95": 7.335,
+   "p50": 5.656
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 5.256,
+   "p50": 4.213
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    24,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    66,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0429,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0401,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0429,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7205,
+  "p95": 6.118,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.612,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 399,
+   "n": 633,
+   "recall": 0.63,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.514,
+   "p50": 4.905
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.375,
+   "p50": 3.45
+  },
+  "adl": {
+   "gmdcsa24": [
+    6,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    42,
+    548
+   ],
+   "hare:SIT": [
+    6,
+    373
+   ],
+   "hare:WALK": [
+    60,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0477,
+  "adl_old": 0.05,
+  "adl_hare": 0.0565,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0565,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7195,
+  "p95": 5.612,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.327,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 406,
+   "n": 633,
+   "recall": 0.641,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 44,
+   "n": 78,
+   "recall": 0.564,
+   "p95": 6.507,
+   "p50": 4.876
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.369,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    6,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    44,
+    548
+   ],
+   "hare:SIT": [
+    9,
+    373
+   ],
+   "hare:WALK": [
+    70,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0529,
+  "adl_old": 0.05,
+  "adl_hare": 0.0601,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0601,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7195,
+  "p95": 6.327,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.18,
+   "p50": 4.46
+  },
+  "hare": {
+   "tp": 398,
+   "n": 633,
+   "recall": 0.629,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 43,
+   "n": 78,
+   "recall": 0.551,
+   "p95": 6.771,
+   "p50": 4.95
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.566,
+   "p50": 4.05
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    19,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    65,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0396,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0337,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0357,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.719,
+  "p95": 5.18,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.047,
+   "p50": 3.714
+  },
+  "hare": {
+   "tp": 404,
+   "n": 633,
+   "recall": 0.638,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.67,
+   "p50": 4.325
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.081,
+   "p50": 3.538
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    24,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    64,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0418,
+  "adl_old": 0.0286,
+  "adl_hare": 0.041,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.041,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.718,
+  "p95": 5.047,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.56,
+   "p50": 4.451
+  },
+  "hare": {
+   "tp": 396,
+   "n": 633,
+   "recall": 0.626,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.794,
+   "p50": 4.96
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.675,
+   "p50": 4.1
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    24,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    69,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0429,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0373,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0429,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7175,
+  "p95": 5.56,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.616,
+   "p50": 3.492
+  },
+  "hare": {
+   "tp": 402,
+   "n": 633,
+   "recall": 0.635,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.025,
+   "p50": 4.097
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 3.993,
+   "p50": 3.117
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    36,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    76,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0507,
+  "adl_old": 0.0357,
+  "adl_hare": 0.051,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.051,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7165,
+  "p95": 4.616,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 4.313,
+   "p50": 3.468
+  },
+  "hare": {
+   "tp": 393,
+   "n": 633,
+   "recall": 0.621,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.049,
+   "p50": 3.919
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 3.575,
+   "p50": 3.083
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    44,
+    548
+   ],
+   "hare:SIT": [
+    6,
+    373
+   ],
+   "hare:WALK": [
+    87,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0581,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0583,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0583,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.715,
+  "p95": 4.313,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.72,
+   "p50": 3.465
+  },
+  "hare": {
+   "tp": 400,
+   "n": 633,
+   "recall": 0.632,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 6.098,
+   "p50": 3.915
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 3.74,
+   "p50": 3.2
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    40,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    87,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0562,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0537,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0537,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.715,
+  "p95": 4.72,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.315,
+   "p50": 4.742
+  },
+  "hare": {
+   "tp": 400,
+   "n": 633,
+   "recall": 0.632,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 7.39,
+   "p50": 5.715
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 5.256,
+   "p50": 4.362
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    16,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    49,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0333,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0328,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0357,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.715,
+  "p95": 6.315,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.813,
+   "p50": 3.663
+  },
+  "hare": {
+   "tp": 399,
+   "n": 633,
+   "recall": 0.63,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.67,
+   "p50": 4.325
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.024,
+   "p50": 3.375
+  },
+  "adl": {
+   "gmdcsa24": [
+    3,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    20,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    67,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0411,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0364,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0364,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.714,
+  "p95": 4.813,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.315,
+   "p50": 3.847
+  },
+  "hare": {
+   "tp": 398,
+   "n": 633,
+   "recall": 0.629,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.39,
+   "p50": 4.725
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.256,
+   "p50": 3.463
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    28,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    54,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0392,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0437,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0437,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7135,
+  "p95": 5.315,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.956,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 398,
+   "n": 633,
+   "recall": 0.629,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.865,
+   "p50": 4.915
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.369,
+   "p50": 3.463
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    26,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    44,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0348,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0419,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0419,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7135,
+  "p95": 5.956,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.857,
+   "p50": 3.639
+  },
+  "hare": {
+   "tp": 397,
+   "n": 633,
+   "recall": 0.627,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 6.723,
+   "p50": 4.227
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.081,
+   "p50": 3.4
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    14,
+    177
+   ],
+   "hare:NGU": [
+    24,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    75,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0455,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0392,
+  "adl_ngd": 0.0791,
+  "adl_rate": 0.0392,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7125,
+  "p95": 4.857,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.182,
+   "p50": 3.804
+  },
+  "hare": {
+   "tp": 396,
+   "n": 633,
+   "recall": 0.626,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.39,
+   "p50": 4.634
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.271,
+   "p50": 3.429
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    30,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    57,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0411,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0446,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0446,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.712,
+  "p95": 5.182,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 4.791,
+   "p50": 3.659
+  },
+  "hare": {
+   "tp": 388,
+   "n": 633,
+   "recall": 0.613,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 39,
+   "n": 78,
+   "recall": 0.5,
+   "p95": 6.53,
+   "p50": 4.22
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 3.833,
+   "p50": 3.275
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    26,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    80,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0477,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0401,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0401,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.711,
+  "p95": 4.791,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.072,
+   "p50": 3.794
+  },
+  "hare": {
+   "tp": 387,
+   "n": 633,
+   "recall": 0.611,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.396,
+   "p50": 4.679
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.275,
+   "p50": 3.208
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    37,
+    548
+   ],
+   "hare:SIT": [
+    6,
+    373
+   ],
+   "hare:WALK": [
+    59,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0444,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0501,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0501,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.71,
+  "p95": 5.072,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.315,
+   "p50": 3.804
+  },
+  "hare": {
+   "tp": 394,
+   "n": 633,
+   "recall": 0.622,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 6.409,
+   "p50": 4.727
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.26,
+   "p50": 3.45
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    34,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    64,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0451,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0474,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0474,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.71,
+  "p95": 5.315,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.844,
+   "p50": 3.492
+  },
+  "hare": {
+   "tp": 393,
+   "n": 633,
+   "recall": 0.621,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 6.098,
+   "p50": 3.915
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 3.74,
+   "p50": 3.133
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    31,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    62,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0425,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0446,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0446,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7095,
+  "p95": 4.844,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.822,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 393,
+   "n": 633,
+   "recall": 0.621,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.865,
+   "p50": 4.915
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.394,
+   "p50": 3.429
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    30,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    50,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0385,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0446,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0446,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7095,
+  "p95": 5.822,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.801,
+   "p50": 3.517
+  },
+  "hare": {
+   "tp": 392,
+   "n": 633,
+   "recall": 0.619,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.049,
+   "p50": 4.056
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 3.995,
+   "p50": 3.171
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    25,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    54,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.037,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0401,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0401,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7085,
+  "p95": 4.801,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.634,
+   "p50": 4.492
+  },
+  "hare": {
+   "tp": 392,
+   "n": 633,
+   "recall": 0.619,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.794,
+   "p50": 4.96
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.7,
+   "p50": 4.117
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    15,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    46,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0311,
+  "adl_old": 0.0286,
+  "adl_hare": 0.031,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.031,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7085,
+  "p95": 5.634,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.075,
+   "p50": 4.751
+  },
+  "hare": {
+   "tp": 392,
+   "n": 633,
+   "recall": 0.619,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 43,
+   "n": 78,
+   "recall": 0.551,
+   "p95": 7.353,
+   "p50": 5.597
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 5.271,
+   "p50": 4.208
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    17,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    53,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0344,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0319,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0357,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7085,
+  "p95": 6.075,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.327,
+   "p50": 3.804
+  },
+  "hare": {
+   "tp": 392,
+   "n": 633,
+   "recall": 0.619,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 43,
+   "n": 78,
+   "recall": 0.551,
+   "p95": 6.509,
+   "p50": 4.852
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.394,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    37,
+    548
+   ],
+   "hare:SIT": [
+    9,
+    373
+   ],
+   "hare:WALK": [
+    57,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0444,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0519,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0519,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7085,
+  "p95": 6.327,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.372,
+   "p50": 4.471
+  },
+  "hare": {
+   "tp": 390,
+   "n": 633,
+   "recall": 0.616,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.794,
+   "p50": 4.974
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.7,
+   "p50": 4.1
+  },
+  "adl": {
+   "gmdcsa24": [
+    3,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    12,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    47,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.03,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0273,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0286,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.707,
+  "p95": 5.372,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.612,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 383,
+   "n": 633,
+   "recall": 0.605,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.558,
+   "p50": 4.91
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.4,
+   "p50": 3.383
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    35,
+    548
+   ],
+   "hare:SIT": [
+    6,
+    373
+   ],
+   "hare:WALK": [
+    47,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0392,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0483,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0483,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.707,
+  "p95": 5.612,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.822,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 390,
+   "n": 633,
+   "recall": 0.616,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 6.944,
+   "p50": 4.932
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.375,
+   "p50": 3.45
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    32,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    48,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0385,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0455,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0455,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.707,
+  "p95": 5.822,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.315,
+   "p50": 4.804
+  },
+  "hare": {
+   "tp": 390,
+   "n": 633,
+   "recall": 0.616,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 7.394,
+   "p50": 5.72
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 5.256,
+   "p50": 4.362
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    13,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    35,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0263,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0291,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0291,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.707,
+  "p95": 6.315,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 6.371,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 397,
+   "n": 633,
+   "recall": 0.627,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 6.514,
+   "p50": 4.9
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.369,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    34,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    53,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0418,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0492,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0492,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.707,
+  "p95": 6.371,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.047,
+   "p50": 3.714
+  },
+  "hare": {
+   "tp": 389,
+   "n": 633,
+   "recall": 0.615,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 6.723,
+   "p50": 4.227
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.123,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    21,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    55,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0362,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0355,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0355,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7065,
+  "p95": 5.047,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.634,
+   "p50": 4.46
+  },
+  "hare": {
+   "tp": 389,
+   "n": 633,
+   "recall": 0.615,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.831,
+   "p50": 4.97
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.7,
+   "p50": 4.133
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    15,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    50,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0322,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0291,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0357,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7065,
+  "p95": 5.634,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.118,
+   "p50": 4.804
+  },
+  "hare": {
+   "tp": 389,
+   "n": 633,
+   "recall": 0.615,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 7.394,
+   "p50": 5.728
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 5.26,
+   "p50": 4.217
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    20,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    45,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0325,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0337,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0429,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7065,
+  "p95": 6.118,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.047,
+   "p50": 3.743
+  },
+  "hare": {
+   "tp": 388,
+   "n": 633,
+   "recall": 0.613,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.688,
+   "p50": 4.297
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.024,
+   "p50": 3.438
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    17,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    49,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0322,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0328,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0328,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7055,
+  "p95": 5.047,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 76,
+   "n": 94,
+   "recall": 0.809,
+   "p95": 5.18,
+   "p50": 4.46
+  },
+  "hare": {
+   "tp": 380,
+   "n": 633,
+   "recall": 0.6,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 39,
+   "n": 78,
+   "recall": 0.5,
+   "p95": 6.806,
+   "p50": 4.97
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.575,
+   "p50": 4.083
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    16,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    49,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0314,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0282,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0357,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7045,
+  "p95": 5.18,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.327,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 387,
+   "n": 633,
+   "recall": 0.611,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.532,
+   "p50": 4.879
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.375,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    6,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    40,
+    548
+   ],
+   "hare:SIT": [
+    6,
+    373
+   ],
+   "hare:WALK": [
+    49,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0425,
+  "adl_old": 0.05,
+  "adl_hare": 0.0537,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0537,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7045,
+  "p95": 6.327,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.616,
+   "p50": 3.492
+  },
+  "hare": {
+   "tp": 385,
+   "n": 633,
+   "recall": 0.608,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.123,
+   "p50": 3.99
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 3.7,
+   "p50": 3.1
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    34,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    67,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0455,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0464,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0464,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.703,
+  "p95": 4.616,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.182,
+   "p50": 4.751
+  },
+  "hare": {
+   "tp": 385,
+   "n": 633,
+   "recall": 0.608,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 7.394,
+   "p50": 5.656
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 5.271,
+   "p50": 4.362
+  },
+  "adl": {
+   "gmdcsa24": [
+    3,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    12,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    39,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.027,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0273,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0286,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.703,
+  "p95": 6.182,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.83
+  },
+  "hare": {
+   "tp": 390,
+   "n": 633,
+   "recall": 0.616,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 42,
+   "n": 78,
+   "recall": 0.538,
+   "p95": 7.851,
+   "p50": 5.808
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 5.369,
+   "p50": 4.417
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    22,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    52,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0366,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0373,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0429,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.7015,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.813,
+   "p50": 3.663
+  },
+  "hare": {
+   "tp": 382,
+   "n": 633,
+   "recall": 0.603,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.741,
+   "p50": 4.22
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.025,
+   "p50": 3.35
+  },
+  "adl": {
+   "gmdcsa24": [
+    3,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    18,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    58,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0359,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0319,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0319,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7005,
+  "p95": 4.813,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.283,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 382,
+   "n": 633,
+   "recall": 0.603,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.396,
+   "p50": 4.679
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.271,
+   "p50": 3.487
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    20,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    40,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0296,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0346,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0346,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7005,
+  "p95": 5.283,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.315,
+   "p50": 3.847
+  },
+  "hare": {
+   "tp": 382,
+   "n": 633,
+   "recall": 0.603,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 6.409,
+   "p50": 4.727
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.26,
+   "p50": 3.45
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    25,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    44,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0333,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0383,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0383,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7005,
+  "p95": 5.315,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.822,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 382,
+   "n": 633,
+   "recall": 0.603,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.891,
+   "p50": 4.932
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.394,
+   "p50": 3.487
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    20,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    35,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0277,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0346,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0346,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7005,
+  "p95": 5.822,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.956,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 382,
+   "n": 633,
+   "recall": 0.603,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 6.944,
+   "p50": 4.932
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.375,
+   "p50": 3.45
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    23,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    33,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0285,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0364,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0364,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7005,
+  "p95": 5.956,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.315,
+   "p50": 4.804
+  },
+  "hare": {
+   "tp": 382,
+   "n": 633,
+   "recall": 0.603,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 7.406,
+   "p50": 5.73
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 5.26,
+   "p50": 4.383
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    13,
+    177
+   ],
+   "hare:NGU": [
+    13,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    33,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0251,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0273,
+  "adl_ngd": 0.0734,
+  "adl_rate": 0.0357,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.7005,
+  "p95": 6.315,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 6.371,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 388,
+   "n": 633,
+   "recall": 0.613,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.532,
+   "p50": 4.883
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 4.369,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    25,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    38,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0318,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0401,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0401,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.7,
+  "p95": 6.371,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.182,
+   "p50": 3.804
+  },
+  "hare": {
+   "tp": 378,
+   "n": 633,
+   "recall": 0.597,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.415,
+   "p50": 4.725
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.275,
+   "p50": 3.383
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    28,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    46,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0351,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0401,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0401,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6975,
+  "p95": 5.182,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 4.801,
+   "p50": 3.517
+  },
+  "hare": {
+   "tp": 377,
+   "n": 633,
+   "recall": 0.596,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.123,
+   "p50": 3.99
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 3.75,
+   "p50": 3.133
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    23,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    47,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0325,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0355,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0355,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.697,
+  "p95": 4.801,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 6.371,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 384,
+   "n": 633,
+   "recall": 0.607,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 40,
+   "n": 78,
+   "recall": 0.513,
+   "p95": 6.532,
+   "p50": 4.883
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.394,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    29,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    43,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0351,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0428,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0428,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.697,
+  "p95": 6.371,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.372,
+   "p50": 4.502
+  },
+  "hare": {
+   "tp": 376,
+   "n": 633,
+   "recall": 0.594,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 39,
+   "n": 78,
+   "recall": 0.5,
+   "p95": 6.806,
+   "p50": 4.977
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.7,
+   "p50": 4.1
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    10,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    34,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0233,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0246,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0246,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.696,
+  "p95": 5.372,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.634,
+   "p50": 4.492
+  },
+  "hare": {
+   "tp": 376,
+   "n": 633,
+   "recall": 0.594,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.831,
+   "p50": 4.97
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.74,
+   "p50": 4.133
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    12,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    35,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0248,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0255,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0286,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.696,
+  "p95": 5.634,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.83
+  },
+  "hare": {
+   "tp": 383,
+   "n": 633,
+   "recall": 0.605,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 39,
+   "n": 78,
+   "recall": 0.5,
+   "p95": 7.955,
+   "p50": 5.825
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 5.369,
+   "p50": 4.417
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    15,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    38,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0285,
+  "adl_old": 0.0357,
+  "adl_hare": 0.031,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0357,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.696,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.822,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 375,
+   "n": 633,
+   "recall": 0.592,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.97,
+   "p50": 4.95
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.4,
+   "p50": 3.383
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    28,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    37,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0318,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0401,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0401,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.695,
+  "p95": 5.822,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.075,
+   "p50": 4.804
+  },
+  "hare": {
+   "tp": 374,
+   "n": 633,
+   "recall": 0.591,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 39,
+   "n": 78,
+   "recall": 0.5,
+   "p95": 7.398,
+   "p50": 5.725
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 5.275,
+   "p50": 4.208
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    14,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    35,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0255,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0264,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0357,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6945,
+  "p95": 6.075,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.283,
+   "p50": 4.804
+  },
+  "hare": {
+   "tp": 374,
+   "n": 633,
+   "recall": 0.591,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 39,
+   "n": 78,
+   "recall": 0.5,
+   "p95": 7.398,
+   "p50": 5.715
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 5.271,
+   "p50": 4.362
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    10,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    28,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0211,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0246,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0246,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.6945,
+  "p95": 6.283,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.315,
+   "p50": 4.847
+  },
+  "hare": {
+   "tp": 374,
+   "n": 633,
+   "recall": 0.591,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 7.406,
+   "p50": 5.73
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 5.26,
+   "p50": 4.45
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    10,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    23,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0196,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0237,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0286,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6945,
+  "p95": 6.315,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 3.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.047,
+   "p50": 3.743
+  },
+  "hare": {
+   "tp": 373,
+   "n": 633,
+   "recall": 0.589,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.741,
+   "p50": 4.22
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.083,
+   "p50": 3.4
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    15,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    42,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0277,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0282,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0282,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6935,
+  "p95": 5.047,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.327,
+   "p50": 3.804
+  },
+  "hare": {
+   "tp": 373,
+   "n": 633,
+   "recall": 0.589,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 39,
+   "n": 78,
+   "recall": 0.5,
+   "p95": 6.549,
+   "p50": 4.905
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.4,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    34,
+    548
+   ],
+   "hare:SIT": [
+    6,
+    373
+   ],
+   "hare:WALK": [
+    39,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0355,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0464,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0464,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6935,
+  "p95": 6.327,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.372,
+   "p50": 4.471
+  },
+  "hare": {
+   "tp": 372,
+   "n": 633,
+   "recall": 0.588,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 36,
+   "n": 78,
+   "recall": 0.462,
+   "p95": 6.843,
+   "p50": 4.979
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.7,
+   "p50": 4.1
+  },
+  "adl": {
+   "gmdcsa24": [
+    3,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    10,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    35,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0237,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0228,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0286,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.693,
+  "p95": 5.372,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.83
+  },
+  "hare": {
+   "tp": 379,
+   "n": 633,
+   "recall": 0.599,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 41,
+   "n": 78,
+   "recall": 0.526,
+   "p95": 7.865,
+   "p50": 5.825
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 5.394,
+   "p50": 4.429
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    16,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    44,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0303,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0301,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0357,
+  "meva_fp": 2,
+  "meva_h": 6.78,
+  "meva_per_h": 0.3,
+  "score": 0.693,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 6.371,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 378,
+   "n": 633,
+   "recall": 0.597,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.584,
+   "p50": 4.915
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.375,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    31,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    38,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.034,
+  "adl_old": 0.0429,
+  "adl_hare": 0.0437,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0437,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.692,
+  "p95": 6.371,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.182,
+   "p50": 4.804
+  },
+  "hare": {
+   "tp": 367,
+   "n": 633,
+   "recall": 0.58,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 36,
+   "n": 78,
+   "recall": 0.462,
+   "p95": 7.41,
+   "p50": 5.728
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 5.275,
+   "p50": 4.383
+  },
+  "adl": {
+   "gmdcsa24": [
+    3,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    10,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    25,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.02,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0228,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0286,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.689,
+  "p95": 6.182,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 6.371,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 374,
+   "n": 633,
+   "recall": 0.591,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 39,
+   "n": 78,
+   "recall": 0.5,
+   "p95": 6.549,
+   "p50": 4.915
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 4.394,
+   "p50": 3.487
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    9,
+    177
+   ],
+   "hare:NGU": [
+    19,
+    548
+   ],
+   "hare:SIT": [
+    8,
+    373
+   ],
+   "hare:WALK": [
+    30,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0251,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0328,
+  "adl_ngd": 0.0508,
+  "adl_rate": 0.0328,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.689,
+  "p95": 6.371,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.83
+  },
+  "hare": {
+   "tp": 374,
+   "n": 633,
+   "recall": 0.591,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 8.0,
+   "p50": 5.87
+  },
+  "urfall": {
+   "tp": 26,
+   "n": 30,
+   "recall": 0.867,
+   "p95": 5.369,
+   "p50": 4.417
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    12,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    28,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0229,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0273,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0286,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.689,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.283,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 366,
+   "n": 633,
+   "recall": 0.578,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.415,
+   "p50": 4.725
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.275,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    18,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    32,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0248,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0301,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0301,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.688,
+  "p95": 5.283,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.822,
+   "p50": 3.856
+  },
+  "hare": {
+   "tp": 366,
+   "n": 633,
+   "recall": 0.578,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.97,
+   "p50": 4.95
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.4,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    18,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    26,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0226,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0301,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0301,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.688,
+  "p95": 5.822,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.83
+  },
+  "hare": {
+   "tp": 372,
+   "n": 633,
+   "recall": 0.588,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 8.0,
+   "p50": 5.87
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 5.394,
+   "p50": 4.429
+  },
+  "adl": {
+   "gmdcsa24": [
+    3,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    11,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    31,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0233,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0255,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0286,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.6875,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 6.371,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 371,
+   "n": 633,
+   "recall": 0.586,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 6.584,
+   "p50": 4.915
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 4.375,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    22,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    27,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0255,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0346,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0346,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6865,
+  "p95": 6.371,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.862
+  },
+  "hare": {
+   "tp": 371,
+   "n": 633,
+   "recall": 0.586,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 38,
+   "n": 78,
+   "recall": 0.487,
+   "p95": 8.0,
+   "p50": 5.91
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 5.375,
+   "p50": 4.45
+  },
+  "adl": {
+   "gmdcsa24": [
+    5,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    18,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    31,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0263,
+  "adl_old": 0.0429,
+  "adl_hare": 0.031,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0429,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6865,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 4.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 5.372,
+   "p50": 4.502
+  },
+  "hare": {
+   "tp": 360,
+   "n": 633,
+   "recall": 0.569,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 36,
+   "n": 78,
+   "recall": 0.462,
+   "p95": 6.843,
+   "p50": 4.979
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.75,
+   "p50": 4.133
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    8,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    25,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0181,
+  "adl_old": 0.0143,
+  "adl_hare": 0.02,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.02,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6835,
+  "p95": 5.372,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": 5.0,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 75,
+   "n": 94,
+   "recall": 0.798,
+   "p95": 6.283,
+   "p50": 4.856
+  },
+  "hare": {
+   "tp": 358,
+   "n": 633,
+   "recall": 0.566,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 36,
+   "n": 78,
+   "recall": 0.462,
+   "p95": 7.41,
+   "p50": 5.728
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 5.275,
+   "p50": 4.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    8,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    18,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0155,
+  "adl_old": 0.0143,
+  "adl_hare": 0.02,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.02,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.682,
+  "p95": 6.283,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 6.371,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 365,
+   "n": 633,
+   "recall": 0.577,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 36,
+   "n": 78,
+   "recall": 0.462,
+   "p95": 6.602,
+   "p50": 4.932
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.4,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    27,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    30,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0285,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0383,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0383,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.682,
+  "p95": 6.371,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.862
+  },
+  "hare": {
+   "tp": 364,
+   "n": 633,
+   "recall": 0.575,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 35,
+   "n": 78,
+   "recall": 0.449,
+   "p95": 8.135,
+   "p50": 5.95
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 5.375,
+   "p50": 4.45
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    12,
+    177
+   ],
+   "hare:NGU": [
+    12,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    22,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0203,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0255,
+  "adl_ngd": 0.0678,
+  "adl_rate": 0.0357,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.681,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": 4.0,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.83
+  },
+  "hare": {
+   "tp": 362,
+   "n": 633,
+   "recall": 0.572,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 8.045,
+   "p50": 5.915
+  },
+  "urfall": {
+   "tp": 22,
+   "n": 30,
+   "recall": 0.733,
+   "p95": 5.394,
+   "p50": 4.429
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    9,
+    177
+   ],
+   "hare:NGU": [
+    9,
+    548
+   ],
+   "hare:SIT": [
+    7,
+    373
+   ],
+   "hare:WALK": [
+    22,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0181,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0228,
+  "adl_ngd": 0.0508,
+  "adl_rate": 0.0228,
+  "meva_fp": 1,
+  "meva_h": 6.78,
+  "meva_per_h": 0.15,
+  "score": 0.6795,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.3,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.862
+  },
+  "hare": {
+   "tp": 360,
+   "n": 633,
+   "recall": 0.569,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 37,
+   "n": 78,
+   "recall": 0.474,
+   "p95": 8.045,
+   "p50": 5.915
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 5.4,
+   "p50": 4.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    13,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    26,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0214,
+  "adl_old": 0.0357,
+  "adl_hare": 0.0246,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0357,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.678,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 2.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 6.371,
+   "p50": 3.83
+  },
+  "hare": {
+   "tp": 357,
+   "n": 633,
+   "recall": 0.564,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 36,
+   "n": 78,
+   "recall": 0.462,
+   "p95": 6.602,
+   "p50": 4.932
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 4.4,
+   "p50": 3.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    9,
+    177
+   ],
+   "hare:NGU": [
+    17,
+    548
+   ],
+   "hare:SIT": [
+    5,
+    373
+   ],
+   "hare:WALK": [
+    21,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.02,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0282,
+  "adl_ngd": 0.0508,
+  "adl_rate": 0.0282,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6755,
+  "p95": 6.371,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.02,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.862
+  },
+  "hare": {
+   "tp": 357,
+   "n": 633,
+   "recall": 0.564,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 35,
+   "n": 78,
+   "recall": 0.449,
+   "p95": 8.135,
+   "p50": 5.95
+  },
+  "urfall": {
+   "tp": 25,
+   "n": 30,
+   "recall": 0.833,
+   "p95": 5.375,
+   "p50": 4.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    4,
+    82
+   ],
+   "hare:NGD": [
+    11,
+    177
+   ],
+   "hare:NGU": [
+    9,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    16,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0163,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0219,
+  "adl_ngd": 0.0621,
+  "adl_rate": 0.0286,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6755,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.5,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.862
+  },
+  "hare": {
+   "tp": 353,
+   "n": 633,
+   "recall": 0.558,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 34,
+   "n": 78,
+   "recall": 0.436,
+   "p95": 8.18,
+   "p50": 6.085
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 5.4,
+   "p50": 4.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    3,
+    82
+   ],
+   "hare:NGD": [
+    10,
+    177
+   ],
+   "hare:NGU": [
+    9,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    17,
+    1466
+   ],
+   "le2i": [
+    1,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0163,
+  "adl_old": 0.0286,
+  "adl_hare": 0.0209,
+  "adl_ngd": 0.0565,
+  "adl_rate": 0.0286,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.6725,
+  "p95": 7.449,
+  "ok": true
+ },
+ {
+  "params": {
+   "fall_thr": 0.05,
+   "ground_thr": 0.7,
+   "still_s": 3.0,
+   "still_motion": 0.05,
+   "get_up_s": 0.5,
+   "down_s": null,
+   "vanish_s": null,
+   "swap_guard": true
+  },
+  "le2i": {
+   "tp": 74,
+   "n": 94,
+   "recall": 0.787,
+   "p95": 7.449,
+   "p50": 4.862
+  },
+  "hare": {
+   "tp": 345,
+   "n": 633,
+   "recall": 0.545,
+   "p95": null,
+   "p50": null
+  },
+  "gmdcsa24": {
+   "tp": 34,
+   "n": 78,
+   "recall": 0.436,
+   "p95": 8.18,
+   "p50": 6.085
+  },
+  "urfall": {
+   "tp": 21,
+   "n": 30,
+   "recall": 0.7,
+   "p95": 5.4,
+   "p50": 4.475
+  },
+  "adl": {
+   "gmdcsa24": [
+    2,
+    82
+   ],
+   "hare:NGD": [
+    9,
+    177
+   ],
+   "hare:NGU": [
+    7,
+    548
+   ],
+   "hare:SIT": [
+    4,
+    373
+   ],
+   "hare:WALK": [
+    12,
+    1466
+   ],
+   "le2i": [
+    0,
+    31
+   ],
+   "urfall": [
+    0,
+    27
+   ]
+  },
+  "adl_all": 0.0126,
+  "adl_old": 0.0143,
+  "adl_hare": 0.0182,
+  "adl_ngd": 0.0508,
+  "adl_rate": 0.0182,
+  "meva_fp": 0,
+  "meva_h": 6.78,
+  "meva_per_h": 0.0,
+  "score": 0.666,
+  "p95": 7.449,
+  "ok": true
+ }
+]

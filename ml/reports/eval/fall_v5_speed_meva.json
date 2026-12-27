@@ -1,0 +1,152 @@
+{
+ "created": "2026-12-20T16:53",
+ "params": {
+  "fall_compare": {
+   "rule": {
+    "fall_window_s": 1.5,
+    "drop_ratio": 0.3,
+    "torso_angle_deg": 60,
+    "aspect_ratio": 1.0,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "kpt_conf": 0.5,
+    "bbox_fallback": true,
+    "pose_memory_s": 2.0
+   },
+   "v3": {
+    "fall_thr": 0.9,
+    "ground_thr": 0.3,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "weights": "weights/fall/m4_v3.pt"
+   },
+   "cand": {
+    "weights": "weights/fall/v5_a.pt",
+    "fall_thr": 0.6,
+    "ground_thr": 0.7,
+    "still_s": 2.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "down_s": 4.0,
+    "swap_guard": true,
+    "repair": true
+   }
+  }
+ },
+ "videos": 20,
+ "results": {
+  "rule_1.0": {
+   "all": {
+    "videos": 0,
+    "videos_positive": 0,
+    "intervals": 0,
+    "tp": 0,
+    "fn": 0,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "calm_hours": 0.0,
+    "fp_per_hour": null,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 0,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {},
+   "by_group": {},
+   "delay": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "adl": {},
+   "meva": {
+    "fp": 0,
+    "hours": 1.695,
+    "per_h": 0.0
+   }
+  },
+  "v3": {
+   "all": {
+    "videos": 0,
+    "videos_positive": 0,
+    "intervals": 0,
+    "tp": 0,
+    "fn": 0,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "calm_hours": 0.0,
+    "fp_per_hour": null,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 0,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {},
+   "by_group": {},
+   "delay": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "adl": {},
+   "meva": {
+    "fp": 0,
+    "hours": 1.695,
+    "per_h": 0.0
+   }
+  },
+  "v5": {
+   "all": {
+    "videos": 0,
+    "videos_positive": 0,
+    "intervals": 0,
+    "tp": 0,
+    "fn": 0,
+    "fp": 0,
+    "duplicates": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "calm_hours": 0.0,
+    "fp_per_hour": null,
+    "delay_p50_s": null,
+    "delay_p95_s": null,
+    "clips": {
+     "pos_pred": 0,
+     "pos_miss": 0,
+     "neg_pred": 0,
+     "neg_clean": 0
+    }
+   },
+   "by": {},
+   "by_group": {},
+   "delay": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "adl": {},
+   "meva": {
+    "fp": 0,
+    "hours": 1.695,
+    "per_h": 0.0
+   }
+  }
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "name": "fight-scan-2",
+ "kind": "dev",
+ "ok": true,
+ "when": "2026-12-25T21:20:03",
+ "sizes": {
+  "train": 2134,
+  "select": 0,
+  "check": 56,
+  "видела fight-video-1.0.0": 1350,
+  "видела fight-skeleton-1.0.0": 1350
+ },
+ "blocks": {},
+ "notes": [],
+ "unknown": [
+  "yolo-coco: COCO на диске нет целиком, наши ролики с ним не сверены",
+  "kinetics-400: Kinetics-400 собран с YouTube, как RWF, UBI, SCF и UCF-Crime; пересечение проверить нечем"
+ ],
+ "lost": []
+}

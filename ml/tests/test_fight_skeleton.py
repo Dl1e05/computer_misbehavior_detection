@@ -219,3 +219,63 @@ def test_swin_arch_head_and_input():
     x = to_input(np.zeros((16, size, size, 3), np.uint8), "swin3d_t")
     _, mean, std = ARCHS["swin3d_t"]
     assert x.shape == (3, 16, size, size) and np.allclose(x[:, 0, 0, 0], -mean / std)   # своя нормировка
+
+
+def _crowd(n_people=6, n=16):
+    """Толпа: пары рядом и одиночки — несколько групп на кадр, как на cam-hall."""
+    out = []
+    for i in range(n):
+        boxes, poses = {}, {}
+        for t in range(n_people):
+            b, k = person(100 + 60 * t + (t % 2) * -40 + i, 100 + 5 * t, seed=17 * t + i)
+            boxes[t + 1], poses[t + 1] = b, k
+        out.append(FrameObs(T0 + timedelta(seconds=i / 8), boxes, poses))
+    return out
+
+
+def test_score_many_equals_score_one_by_one(weights):
+    from vision.analytics.fight_scorer import candidate_groups, score_groups
+
+    s = make_scorer("skeleton", {"weights": str(weights)})
+    w = _crowd()
+    groups = candidate_groups(w[-1].boxes, solo=True)
+    assert len(groups) >= 3
+    one = [s.score(w, g, 2.0) for g in groups]
+    assert np.allclose(s.score_many(w, groups, 2.0), one, atol=1e-6)
+    assert np.allclose(score_groups(s, w, groups, 2.0), one, atol=1e-6)
+    assert s.score_many(w, [], 2.0) == []
+    assert s.score_many(w[:2], groups, 2.0) == [0.0] * len(groups)      # короткое окно — как score
+
+
+def test_score_groups_falls_back_to_score():
+    from vision.analytics.fight_scorer import score_groups
+
+    class One:
+        needs_images = False
+
+        def score(self, window, group, window_s=None):
+            return 0.1 * len(group)
+
+    assert score_groups(One(), [], [[1], [1, 2]], 2.0) == pytest.approx([0.1, 0.2])
+
+
+def test_fight_rule_batched_gives_same_events(weights, monkeypatch):
+    """Ступень 1 пачкой (score_many) и по одной (score) — те же события в том же порядке."""
+    from vision.analytics.fight_scorer import SkeletonFightScorer
+    from vision.analytics.tracker import Track
+    from vision.rules import RULES, RuleContext
+
+    def run():
+        r = RULES["fight"]("cam-01", {"scorer": "skeleton", "scorer_params": {"weights": str(weights)},
+                                      "suspect_thr": 0.3, "confirm_thr": 0.35, "solo": True})
+        out = []
+        for f in _crowd(n=40):
+            tracks = [Track(t, b, 0.9, 0) for t, b in f.boxes.items()]
+            out += [(e.event_type, e.confidence, tuple(p.track_id for p in e.participants))
+                    for e in r.update(RuleContext("cam-01", f.ts, 1000, 1000, tracks, poses=f.poses))]
+        return out
+
+    batched = run()
+    assert batched                                                          # события есть — сравнение не пустое
+    monkeypatch.delattr(SkeletonFightScorer, "score_many")
+    assert run() == batched

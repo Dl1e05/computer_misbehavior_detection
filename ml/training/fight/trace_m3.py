@@ -14,8 +14,10 @@ Swin3D-T (768, Kinetics-400, заморожена) по ТОМУ ЖЕ окну �
     python training/fight/trace_m3.py --set ubi_train    # ~5 ч (38 ч видео)
     python training/fight/trace_m3.py --set meva_mine2   # J2: ~46 ч помещений MEVA
     python training/fight/trace_m3.py --set ubi_dev --limit 2   # проверка
+    python training/fight/trace_m3.py --files data/demo/cam-hall.mp4 data/demo/cam-fall.avi --name demo  # V9: любые ролики
 
-Выход: data/processed/fight/trace_j/<set>/<video_id>.npz (t, ep, grp, p0, x, ok; dur, susp_t). Готовые ролики
+Выход: data/processed/fight/trace_j/<set>/<video_id>.npz (t, ep, grp, p0, x, ok; dur, susp_t; с V9 ещё npers —
+людей в кадре, ar — max ширина/высота рамок группы, gh — max высота рамки группы в долях кадра, fw, fh — кадр). Готовые ролики
 пропускаются — прогон можно прервать и продолжить той же командой.
 """
 from __future__ import annotations
@@ -85,7 +87,12 @@ class Recorder:
         clip = self.swin.clip(window, group)
         ep = self.rule._episode_for(group)
         x = self.swin.features(clip) if clip is not None else None
-        self.sink.append((self.cam, window[-1].ts, ep.episode_id if ep else "", ",".join(map(str, group)), p0, x))
+        last = window[-1]
+        bx = [last.boxes[t] for t in group if t in last.boxes]
+        ar = max(((b[2] - b[0]) / max(b[3] - b[1], 1e-6) for b in bx), default=0.0)
+        gh = max((b[3] - b[1] for b in bx), default=0.0)
+        self.sink.append((self.cam, last.ts, ep.episode_id if ep else "", ",".join(map(str, group)), p0, x,
+                          len(last.boxes), ar, gh))
         return 0.0
 
 
@@ -111,7 +118,10 @@ def swin_backbone():
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--set", required=True, choices=SETS)
+    ap.add_argument("--set", choices=SETS)
+    ap.add_argument("--files", nargs="+", help="любые ролики (V9: демо, новые данные): путь (id = имя файла) "
+                                               "или id=путь; @список.txt — строки из файла")
+    ap.add_argument("--name", default="files", help="папка трассы для --files")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--chunk", type=int, default=16)
     ap.add_argument("--fps", type=float, default=8.0)
@@ -122,15 +132,21 @@ def main() -> None:
     from vision.runtime.bus import FrameBus
     from vision.runtime.pipeline import Pipeline
 
-    out = OUT / args.set
+    if args.files and len(args.files) == 1 and args.files[0].startswith("@"):
+        args.files = Path(args.files[0][1:]).read_text(encoding="utf-8").split()
+    if bool(args.set) == bool(args.files):
+        ap.error("нужно ровно одно: --set или --files")
+    out = OUT / (args.set or args.name)
     out.mkdir(parents=True, exist_ok=True)
-    rows = rows_for(args.set)
+    rows = (rows_for(args.set) if args.set else
+            [SimpleNamespace(video_id=f.split("=", 1)[0] if "=" in f else Path(f).stem,
+                             file=f.split("=", 1)[1] if "=" in f else f, crop="") for f in args.files])
     todo = [r for r in rows if not (out / f"{r.video_id}.npz").exists()]
     if args.limit:
         todo = todo[:args.limit]
     params = rule_params("fight", None, [])                      # 1.0.0 из cameras.yaml, без сканирования
     assert not params.get("scan_every_s") and int(params.get("confirm_hits", 1)) == 1, params
-    print(f"{args.set}: роликов {len(rows)}, осталось {len(todo)}; правило {params}", flush=True)
+    print(f"{args.set or args.name}: роликов {len(rows)}, осталось {len(todo)}; правило {params}", flush=True)
     app, swin, shared = load_yaml("app.yaml"), swin_backbone(), None
     t_start, n_calls = time.monotonic(), 0
     for i in range(0, len(todo), args.chunk):
@@ -145,13 +161,15 @@ def main() -> None:
             for rule in rs:
                 if isinstance(rule, FightRule):
                     rule.confirm_scorer = Recorder(rule.confirm_scorer, swin, rule, cid, sink)
-        first, last, susp = {}, {}, defaultdict(list)
+        first, last, susp, frame_size = {}, {}, defaultdict(list), {}
         bus = FrameBus(node.sources, drop_old=False).start()
         try:
             while not bus.done:
                 for o in node.process(bus.next_batch(timeout=1.0)):
                     vid = o.frame.camera_id
                     t0 = first.setdefault(vid, o.frame.ts)
+                    if vid not in frame_size and getattr(o.frame, "image", None) is not None:
+                        frame_size[vid] = o.frame.image.shape[1::-1]
                     last[vid] = (o.frame.ts - t0).total_seconds()
                     for e in o.events:
                         if e.incident_type == "fight" and e.event_type == "suspicion":
@@ -169,11 +187,16 @@ def main() -> None:
             for j, rec in enumerate(recs):
                 if rec[5] is not None:
                     x[j], ok[j] = rec[5], True
+            fw, fh = frame_size.get(r.video_id, (0, 0))
             np.savez(out / f"{r.video_id}.npz",
                      t=np.array([round((rec[1] - t0).total_seconds(), 3) for rec in recs], np.float32),
                      ep=np.array([rec[2] for rec in recs]), grp=np.array([rec[3] for rec in recs]),
                      p0=np.array([rec[4] for rec in recs], np.float32), x=x, ok=ok,
-                     dur=np.float32(last.get(r.video_id, 0.0)), susp_t=np.array(susp.get(r.video_id, []), np.float32))
+                     dur=np.float32(last.get(r.video_id, 0.0)), susp_t=np.array(susp.get(r.video_id, []), np.float32),
+                     npers=np.array([rec[6] for rec in recs], np.int16),
+                     ar=np.array([rec[7] for rec in recs], np.float32),
+                     gh=np.array([rec[8] / fh if fh else 0.0 for rec in recs], np.float32),
+                     fw=np.int32(fw), fh=np.int32(fh))
             n_calls += len(recs)
         el = time.monotonic() - t_start
         done = min(i + args.chunk, len(todo))

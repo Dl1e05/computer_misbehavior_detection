@@ -1,0 +1,114 @@
+{
+ "frames": 453,
+ "videos": 92,
+ "rows": [
+  {
+   "model": "yolo26n",
+   "imgsz": 640,
+   "rot90": false,
+   "videos_never_seen_025": 10,
+   "seen@0.1": 0.918,
+   "seen@0.25": 0.861,
+   "seen@0.5": 0.753,
+   "extra@0.1": 0.004,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  },
+  {
+   "model": "yolo26n",
+   "imgsz": 960,
+   "rot90": false,
+   "videos_never_seen_025": 17,
+   "seen@0.1": 0.848,
+   "seen@0.25": 0.788,
+   "seen@0.5": 0.678,
+   "extra@0.1": 0.002,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  },
+  {
+   "model": "yolo26s",
+   "imgsz": 640,
+   "rot90": false,
+   "videos_never_seen_025": 9,
+   "seen@0.1": 0.898,
+   "seen@0.25": 0.885,
+   "seen@0.5": 0.852,
+   "extra@0.1": 0.004,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  },
+  {
+   "model": "yolo26m",
+   "imgsz": 640,
+   "rot90": false,
+   "videos_never_seen_025": 13,
+   "seen@0.1": 0.881,
+   "seen@0.25": 0.865,
+   "seen@0.5": 0.843,
+   "extra@0.1": 0.0,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  },
+  {
+   "model": "yolo26n-pose",
+   "imgsz": 640,
+   "rot90": false,
+   "videos_never_seen_025": 16,
+   "seen@0.1": 0.876,
+   "seen@0.25": 0.812,
+   "seen@0.5": 0.673,
+   "extra@0.1": 0.015,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  },
+  {
+   "model": "yolo26n",
+   "imgsz": 640,
+   "rot90": true,
+   "videos_never_seen_025": 4,
+   "seen@0.1": 0.989,
+   "seen@0.25": 0.945,
+   "seen@0.5": 0.874,
+   "extra@0.1": 0.015,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  },
+  {
+   "model": "yolo26s",
+   "imgsz": 640,
+   "rot90": true,
+   "videos_never_seen_025": 3,
+   "seen@0.1": 0.985,
+   "seen@0.25": 0.962,
+   "seen@0.5": 0.925,
+   "extra@0.1": 0.007,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  },
+  {
+   "model": "yolo26m",
+   "imgsz": 640,
+   "rot90": true,
+   "videos_never_seen_025": 3,
+   "seen@0.1": 0.98,
+   "seen@0.25": 0.962,
+   "seen@0.5": 0.936,
+   "extra@0.1": 0.042,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  },
+  {
+   "model": "yolo26n-pose",
+   "imgsz": 640,
+   "rot90": true,
+   "videos_never_seen_025": 7,
+   "seen@0.1": 0.949,
+   "seen@0.25": 0.918,
+   "seen@0.5": 0.854,
+   "extra@0.1": 0.221,
+   "extra@0.25": 0.0,
+   "extra@0.5": 0.0
+  }
+ ]
+}

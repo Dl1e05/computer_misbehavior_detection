@@ -1,0 +1,68 @@
+# Родословная моделей: на чём каждая училась и по чему её выбирали. Читает сторож утечек (docs/LEAKS.md).
+# Новая модель или новые веса — сразу новая запись; без неё сторож не даст ни проверить модель, ни взять её за основу.
+#   files   — файлы весов;  saw — на чём училась;  chose — по чему выбирали эпоху, порог, вариант;
+#   parents — чьи веса или оценки использует;  unknown — чего проверить нельзя.
+# Описание набора: список.txt | таблица.csv[колонка=знач|знач,...] | маска файлов (*.npz — имя файла = id ролика).
+
+# ---------- готовые веса из интернета ----------
+yolo-coco:
+  files: [weights/yolo26n.pt, weights/yolo26s.pt, weights/yolo26m.pt, weights/yolo26x.pt, weights/yolo26n-pose.pt, weights/yolo26s-pose.pt]
+  unknown: COCO на диске нет целиком, наши ролики с ним не сверены
+kinetics-400:
+  files: []
+  unknown: Kinetics-400 собран с YouTube, как RWF, UBI, SCF и UCF-Crime; пересечение проверить нечем
+
+osnet-msmt17:                       # узнать человека по внешности (REID_V1.md); лица не использует
+  files: [weights/reid/1.0.0/model.pt, weights/reid/osnet_x1_0_msmt17.pt]
+  unknown: ImageNet и MSMT17 (камеры кампуса в Китае) на диске нет, с MEVA не сверены
+
+# ---------- драка ----------
+fight-skeleton-1.0.0:
+  files: [weights/fight/1.0.0/skeleton.pt, weights/fight_skeleton_m2_v2.pt]
+  parents: [yolo-coco]
+  saw: [data/splits/fight_m2_train.txt]
+  chose: [data/splits/fight_m2_val.txt]
+fight-video-1.0.0:
+  files: [weights/fight/1.0.0/video.pt, weights/fight_video_m3_v1.pt]
+  parents: [kinetics-400, yolo-coco]
+  saw: [data/splits/fight_m2_train.txt]
+  chose: [data/splits/fight_m2_val.txt]
+fight-1.0.0:
+  parents: [fight-skeleton-1.0.0, fight-video-1.0.0]
+fight-k:                            # J2, рабочая ступень 2; версия правила fight-m2m3-1.1.1
+  files: [weights/fight_video_m3_j2.pt]
+  parents: [fight-1.0.0, kinetics-400]
+  saw:
+    - data/processed/fight/trace_j/ubi_train/*.npz
+    - data/processed/fight/trace_j/rwf/*.npz
+    - data/processed/fight/trace_j/meva_mine/*.npz
+    - data/processed/fight/trace_j/meva_mine2/*.npz
+  chose: [data/splits/fight_ubi_dev.txt, data/splits/fight_meva_dev_v2.txt]
+
+# ---------- падение ----------
+fall-v5a:
+  files: [weights/fall/v5_a.pt]
+  parents: [yolo-coco]
+  saw: ["data/splits/fall_v5_videos.csv[role=dev|train]"]
+  chose: ["data/splits/fall_v5_videos.csv[role=dev]"]
+
+# ---------- огонь ----------
+fire-1.0.0:
+  files: [weights/fire/1.0.0/model.pt, weights/fire_yolo26n_v2.pt]
+  parents: [yolo-coco]
+  saw: [data/processed/fire/v1/train.txt, data/processed/fire/v2/rwf_neg/train.txt]
+  chose: [data/processed/fire/v1/val.txt, data/processed/fire/v2/rwf_neg/val.txt, data/splits/fire_dev_v1.txt]
+
+# ---------- удар по вещам (STRIKE_V1.md), ни одна не включена ----------
+strike-r1:                          # рецепты 1 и 2; известная утечка: спортзал G299 в обучении, G330 в dev (§9)
+  files: [runs/strike/s1/model.pt, runs/strike/s2/model.pt, runs/strike/s3/model.pt, runs/strike/v1/model.pt, runs/strike/v2/model.pt, runs/strike/v3/model.pt]
+  parents: [yolo-coco]
+  saw: [data/splits/strike_r1_meva_train.txt]
+  chose: [data/splits/strike_meva_dev.txt]
+  unknown: NTU RGB+D (подборка PrivHAR) — лаборатория, с роликами камер не сверена; деление по людям внутри скрипта
+strike-3d:                          # рецепт 3
+  files: [runs/strike/n1/model.pt, runs/strike/n2/model.pt, runs/strike/n3/model.pt]
+  parents: [yolo-coco]
+  saw: [data/splits/strike_real_train.txt]
+  chose: [data/splits/strike_meva_dev.txt]
+  unknown: NTU RGB+D 60/120 (3D-скелеты, видео нет) — лаборатория, кадры сверить нельзя; номер второго человека в парных действиях не указан

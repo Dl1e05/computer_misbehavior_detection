@@ -5,7 +5,11 @@
 """
 from __future__ import annotations
 
+import gc
 import pathlib
+import threading
+import weakref
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -38,7 +42,8 @@ class FakeFace:
 
 
 class FakeApp:
-    """Заглушка FaceAnalysis: лицо 80×100 в левом верхнем углу кропа, если кроп достаточно большой."""
+    """Заглушка FaceAnalysis: лицо 80×100 в левом верхнем углу кропа, если кроп достаточно большой.
+    Человек всегда один и тот же, вектор от кропа к кропу чуть дрожит."""
 
     def __init__(self, score=0.9, min_h=100):
         self.score, self.min_h, self.calls = score, min_h, 0
@@ -47,8 +52,29 @@ class FakeApp:
         self.calls += 1
         if img.shape[0] < self.min_h:
             return []
-        v = np.random.default_rng(int(img.sum()) % 1000).normal(size=512).astype(np.float32)
-        return [FakeFace((10, 0, 90, 100), self.score, normed_embedding=v / np.linalg.norm(v))]
+        noise = np.random.default_rng(int(img.sum()) % 1000).normal(size=512)
+        return [FakeFace((10, 0, 90, 100), self.score, normed_embedding=unit(person_vec(0) + 0.3 * noise))]
+
+
+def unit(v):
+    return (v / np.linalg.norm(v)).astype(np.float32)
+
+
+def person_vec(i):
+    return np.random.default_rng(10_000 + i).normal(size=512)
+
+
+class ScriptApp:
+    """На каждый кроп — заданный список (человек, x левого края лица, det_score)."""
+
+    def __init__(self, script):
+        self.script, self.i = script, 0
+
+    def get(self, img):
+        faces = self.script[self.i]
+        self.i += 1
+        return [FakeFace((x, 0, x + 80, 100), score, kps=tuple((x + a, b) for a, b in FakeFace.kps),
+                         normed_embedding=unit(person_vec(who))) for who, x, score in faces]
 
 
 def tracks(*items):
@@ -139,6 +165,52 @@ def test_max_crops_limits_work():
     assert app.calls == 4
 
 
+CROPS = [textured(200, 300, i) for i in range(6)]          # середина кропа — x = 150
+OWN, SIDE = 110, 215                                       # лицо участника в середине, сосед у края
+
+
+def test_neighbour_with_better_face_is_not_taken():
+    """В драке лицо соседа бывает резче и крупнее — участником всё равно остаётся человек в середине рамки."""
+    app = ScriptApp([[(1, OWN, 0.65), (2, SIDE, 0.99)]] * 3 + [[(1, OWN, 0.65)]] * 3)
+    r = FaceService(app).best_face(CROPS)
+    assert r.usable
+    assert float(r.embedding @ unit(person_vec(1))) > 0.99
+    assert abs(float(r.embedding @ unit(person_vec(2)))) < 0.3
+
+
+def test_id_switch_takes_the_longer_person():
+    app = ScriptApp([[(1, OWN, 0.8)]] * 5 + [[(2, OWN, 0.99)]])
+    r = FaceService(app).best_face(CROPS)
+    assert float(r.embedding @ unit(person_vec(1))) > 0.99 and r.used == 5
+
+
+def test_two_equal_people_give_no_face_instead_of_a_guess():
+    app = ScriptApp([[(1, OWN, 0.9)], [(2, OWN, 0.9)]] * 3)
+    r = FaceService(app).best_face(CROPS)
+    assert r.quality == NO_USABLE_FACE and r.reason == "mixed_faces" and r.embedding is None
+
+
+def test_vector_is_mean_of_best_frames():
+    app = FakeApp()
+    single = FaceService(app, average_top=1).best_face(CROPS).embedding
+    mean = FaceService(app, average_top=5).best_face(CROPS).embedding
+    true = unit(person_vec(0))
+    assert np.linalg.norm(mean) == pytest.approx(1.0, abs=1e-5)
+    assert float(mean @ true) > float(single @ true)       # шум кадров усредняется
+
+
+def test_lying_person_crop_is_whole_bbox_and_turned_face_is_found():
+    img = textured()
+    assert upper_crop(img, (100, 200, 400, 300), upper_frac=0.5, pad=0.0).shape == (100, 300, 3)
+
+    class OnlyUpright(FakeApp):                            # лежащее лицо видно только в повёрнутом кропе
+        def get(self, im):
+            return super().get(im) if im.shape[0] > im.shape[1] else []
+
+    assert FaceService(OnlyUpright()).best_face([textured(150, 300)]).usable
+    assert not FaceService(OnlyUpright()).best_face([textured(150, 160)]).usable   # не лежит — не вертим
+
+
 # ---------- приватность: лица только после подтверждения ----------
 
 def test_privacy_plain_stream_no_face_calls(tmp_path):
@@ -206,6 +278,190 @@ def test_participant_seen_only_after_event_still_collected(tmp_path):
     assert len(msgs) == 1 and msgs[0].embedding is not None
 
 
+# ---------- лица в отдельном потоке ----------
+
+WAIT_S = 10                                                    # предохранитель: тест падает, а не висит
+
+
+class GatedApp(FakeApp):
+    """Медленный поиск лиц: стоит, пока тест не откроет gate. bad — номера вызовов get, которые падают."""
+
+    def __init__(self, bad=()):
+        super().__init__()
+        self.gate, self.started, self.bad = threading.Event(), threading.Event(), set(bad)
+        self.threads, self.active, self.max_active = set(), 0, 0
+        self.lock = threading.Lock()
+
+    def get(self, img):
+        with self.lock:
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+        self.threads.add(threading.get_ident())
+        self.started.set()
+        try:
+            assert self.gate.wait(WAIT_S), "gate не открыли"
+            if self.calls in self.bad:
+                self.calls += 1
+                raise RuntimeError("нет памяти на карте")
+            return super().get(img)
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+@pytest.fixture
+def pool():
+    p = ThreadPoolExecutor(max_workers=1)
+    yield p
+    p.shutdown(wait=True)
+
+
+def pooled(tmp_path, pool, app, camera="cam-01", max_crops=16):
+    service = FaceService(app, max_crops=max_crops)
+    return ParticipantCollector(camera, service, LocalSnapshotStorage(tmp_path / "snapshots"),
+                                TrackBuffer(keep_s=5, every_n=3), 2.0, pool)
+
+
+def drain(pool):
+    """Дождаться, пока поток разберёт всё, что в него уже отдали."""
+    pool.submit(lambda: None).result(WAIT_S)
+
+
+def ids(msgs):
+    return [(m.event_id, m.track_id) for m in msgs]
+
+
+def test_pool_on_frame_does_not_wait_for_slow_faces(tmp_path, pool):
+    app = GatedApp()
+    col = pooled(tmp_path, pool, app)
+    stream(col, 40)
+    assert col.on_event(detection("fall", "detection", [1], T0 + timedelta(seconds=5)), "ev-1") == 1
+    assert stream(col, 40, start=40) == []                     # задача созрела, лицо ещё считается, кадры идут
+    assert app.started.wait(WAIT_S) and col.pending == 1
+    app.gate.set()
+    drain(pool)
+    msgs = stream(col, 1, start=80)                            # готовое отдаёт ближайший кадр
+    assert ids(msgs) == [("ev-1", 1)] and msgs[0].embedding is not None
+    assert col.pending == 0 and col.ready() == []
+    assert threading.get_ident() not in app.threads
+
+
+def test_pool_gives_the_same_messages_as_sync(tmp_path, pool):
+    app = GatedApp()
+    app.gate.set()
+    sync, _ = make_collector(tmp_path)
+    got = []
+    for col in (sync, pooled(tmp_path, pool, app)):
+        out = stream(col, 40)
+        col.on_event(detection("fight", "confirmation", [2, 1], T0 + timedelta(seconds=5)), "ev-1")
+        out += stream(col, 30, start=40) + col.flush()
+        got.append([(m.to_dict(), m.camera_id, m.reason) for m in out])
+    assert got[0] == got[1] and len(got[0]) == 2
+
+
+def test_pool_keeps_message_order(tmp_path, pool):
+    app = GatedApp()
+    col = pooled(tmp_path, pool, app)
+    stream(col, 40)
+    col.on_event(detection("fight", "confirmation", [2, 1], T0 + timedelta(seconds=5)), "ev-1")
+    col.on_event(detection("fall", "detection", [1], T0 + timedelta(seconds=6)), "ev-2")
+    assert stream(col, 40, start=40) == [] and col.pending == 3
+    app.gate.set()
+    drain(pool)
+    assert ids(col.ready()) == [("ev-1", 2), ("ev-1", 1), ("ev-2", 1)]
+
+
+def test_pool_flush_waits_for_running_and_collecting(tmp_path, pool):
+    app = GatedApp()
+    col = pooled(tmp_path, pool, app)
+    stream(col, 40)
+    col.on_event(detection("fall", "detection", [1], T0 + timedelta(seconds=5)), "ev-1")
+    stream(col, 20, start=40)                                  # ev-1 уже в потоке
+    col.on_event(detection("fall", "detection", [2], T0 + timedelta(seconds=7.5)), "ev-2")   # ещё собирает кропы
+    assert app.started.wait(WAIT_S) and col.pending == 2
+    timer = threading.Timer(0.2, app.gate.set)
+    timer.start()
+    msgs = col.flush()
+    timer.join()
+    assert ids(msgs) == [("ev-1", 1), ("ev-2", 2)] and all(m.embedding for m in msgs)
+    assert col.pending == 0 and col.flush() == []
+
+
+def test_pool_reset_does_not_wait_and_loses_nothing(tmp_path, pool):
+    app = GatedApp()
+    col = pooled(tmp_path, pool, app)
+    stream(col, 40)
+    col.on_event(detection("fall", "detection", [1, 2], T0 + timedelta(seconds=5)), "ev-1")
+    assert col.reset() == []                                   # gate закрыт: ждал бы — тест бы упал
+    assert len(col.buffer) == 0 and col.pending == 2
+    app.gate.set()
+    drain(pool)
+    msgs = col.ready()
+    assert ids(msgs) == [("ev-1", 1), ("ev-1", 2)] and all(m.embedding for m in msgs)
+
+
+def test_pool_error_is_logged_and_does_not_stop_others(tmp_path, pool, caplog):
+    app = GatedApp(bad=[0])                                    # падает первый же кроп первого участника
+    app.gate.set()
+    col = pooled(tmp_path, pool, app)
+    stream(col, 40)
+    col.on_event(detection("fight", "confirmation", [1, 2], T0 + timedelta(seconds=5)), "ev-1")
+    with caplog.at_level("ERROR", logger="faces"):
+        bad, good = col.flush()
+    assert (bad.track_id, bad.snapshot_quality, bad.embedding, bad.snapshot_ref) == (1, NO_USABLE_FACE, None, None)
+    assert bad.reason == "error: RuntimeError"
+    assert good.track_id == 2 and good.embedding is not None
+    assert len(caplog.records) == 1 and "ev-1" in caplog.text and "нет памяти на карте" in caplog.text
+
+
+def test_sync_error_is_raised_as_before(tmp_path):
+    app = GatedApp(bad=[0])
+    app.gate.set()
+    col, _ = make_collector(tmp_path, app=app)
+    stream(col, 40)
+    col.on_event(detection("fall", "detection", [1], T0 + timedelta(seconds=5)), "ev-1")
+    with pytest.raises(RuntimeError):
+        col.flush()
+
+
+def test_pool_shared_by_cameras_runs_one_search_at_a_time(tmp_path, pool):
+    app = GatedApp()
+    a, b = pooled(tmp_path, pool, app, "cam-01"), pooled(tmp_path, pool, app, "cam-02")
+    for col in (a, b):
+        stream(col, 40)
+        col.on_event(detection("fall", "detection", [1, 2], T0 + timedelta(seconds=5)), f"ev-{col.camera_id}")
+        col.reset()
+    app.gate.set()
+    assert ids(b.flush()) == [("ev-cam-02", 1), ("ev-cam-02", 2)]
+    assert {m.camera_id for m in a.flush()} == {"cam-01"}      # камеры не путаются
+    assert app.max_active == 1 and len(app.threads) == 1
+
+
+def test_pool_privacy_only_confirmed_events_reach_the_thread(tmp_path, pool):
+    app = GatedApp()
+    app.gate.set()
+    col = pooled(tmp_path, pool, app)
+    stream(col, 40)
+    assert col.on_event(detection("fight", "suspicion", [1, 2], T0 + timedelta(seconds=5)), "ev-1") == 0
+    stream(col, 40, start=40)
+    assert col.flush() == [] and app.calls == 0 and not (tmp_path / "snapshots").exists()
+
+
+def test_pool_crops_are_freed_after_the_search(tmp_path, pool):
+    """Кропы людей живут не дольше обработки, даже если готовое сообщение ещё не забрали."""
+    app = GatedApp()
+    col = pooled(tmp_path, pool, app)
+    stream(col, 40)
+    col.on_event(detection("fall", "detection", [1], T0 + timedelta(seconds=5)), "ev-1")
+    crops = [weakref.ref(c.image) for c in col.buffer.take(1)]
+    col.reset()                                                # из буфера кропы ушли, держит только задача
+    assert crops and all(r() is not None for r in crops)
+    app.gate.set()
+    drain(pool)
+    gc.collect()
+    assert col.pending == 1 and all(r() is None for r in crops)
+
+
 def test_face_service_called_only_from_collector_and_enroll():
     """«Видно в коде»: best_face вызывается только в participants.py (enroll — свой метод)."""
     callers = [p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py")
@@ -249,3 +505,76 @@ def test_real_insightface_vector_shape_and_enroll_rules():
     assert group.quality == NO_USABLE_FACE and group.reason == "several_faces"
     assert service.enroll(get_image("t1"), pick="center").usable          # калибровка: лицо у центра
     assert service.enroll(np.zeros((480, 640, 3), np.uint8)).reason == "no_face"
+
+
+def test_buffer_keeps_crops_of_hidden_person_until_lost_s():
+    """Участника драки закрыли: его последние кропы живут lost_s после пропажи, потом стираются."""
+    img = np.zeros((400, 400, 3), np.uint8)
+    t0 = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    b = TrackBuffer(keep_s=5, every_n=1, lost_s=5)
+    for i in range(9):
+        b.update(t0 + timedelta(seconds=i), img, [Track(1, (100, 100, 200, 300), 0.9, 0)])
+    assert len(b.take(1)) == 6                                   # 3..8 с
+    b.update(t0 + timedelta(seconds=13), img, [])
+    assert len(b.take(1)) == 6
+    b.update(t0 + timedelta(seconds=13.5), img, [])
+    assert b.take(1) == [] and len(b) == 0
+
+
+def test_collector_uses_given_buffer():
+    b = TrackBuffer(keep_s=5, lost_s=5)                          # пустой, len 0
+    assert ParticipantCollector("cam-01", None, None, b).buffer is b
+
+
+# ---------- сцепившиеся: лицо второго без лица первого (24.12) ----------
+
+BOTH = [(0, 60, 0.9), (1, 160, 0.9)]                    # оба лица почти наравне
+
+
+def test_known_face_of_other_participant_is_excluded():
+    a, b = unit(person_vec(0)), unit(person_vec(1))
+    assert FaceService(ScriptApp([BOTH] * 6)).best_face(CROPS[:6]).reason == "mixed_faces"
+    r = FaceService(ScriptApp([BOTH] * 6)).best_face(CROPS[:6], others=[a])
+    assert r.usable and float(r.embedding @ b) > 0.99
+    only_other = FaceService(ScriptApp([[(0, 10, 0.9)]] * 6)).best_face(CROPS[:6], others=[a])
+    assert not only_other.usable and only_other.embedding is None     # своего лица нет — чужое не отдаём
+
+
+class _Service:
+    """Участник 1 виден чисто; у участника 2 в кропах оба лица, пока не названо лицо первого."""
+    model_version = "v"
+
+    def __init__(self, first_ok=True):
+        self.first_ok, self.asked = first_ok, []
+
+    def best_face(self, images, others=()):
+        others = list(others)
+        self.asked.append(len(others))
+        from vision.face.face_service import FaceResult
+        if len(self.asked) == 1 and self.first_ok:
+            return FaceResult(0.9, unit(person_vec(0)), b"jpg")
+        return FaceResult(0.8, unit(person_vec(1)), b"jpg") if others else FaceResult(NO_USABLE_FACE, reason="mixed_faces")
+
+
+@pytest.mark.parametrize("threaded", [False, True])
+def test_participants_of_one_event_help_each_other(tmp_path, threaded):
+    pool = ThreadPoolExecutor(1) if threaded else None
+    col = ParticipantCollector("cam-01", _Service(), LocalSnapshotStorage(tmp_path), after_s=0.0, pool=pool)
+    stream(col, 8)
+    assert col.on_event(detection("fight", "confirmation", [1, 2]), "ev") == 2
+    assert col.pending == 2
+    out = col.flush()
+    assert [m.track_id for m in out] == [1, 2] and col.pending == 0
+    assert all(m.embedding for m in out) and col.service.asked == [0, 0, 1]
+
+
+def test_other_events_do_not_help_and_unknown_stays_unknown(tmp_path):
+    col = ParticipantCollector("cam-01", _Service(), LocalSnapshotStorage(tmp_path), after_s=0.0)
+    stream(col, 8)
+    col.on_event(detection("fight", "confirmation", [1]), "ev1")
+    col.on_event(detection("fall", "detection", [2]), "ev2")
+    assert [m.embedding is not None for m in col.flush()] == [True, False]     # разные события — разные люди не связаны
+    col = ParticipantCollector("cam-01", _Service(first_ok=False), LocalSnapshotStorage(tmp_path), after_s=0.0)
+    stream(col, 8)
+    col.on_event(detection("fight", "confirmation", [1, 2]), "ev3")
+    assert [m.reason for m in col.flush()] == ["mixed_faces"] * 2

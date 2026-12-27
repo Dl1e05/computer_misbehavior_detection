@@ -1,0 +1,84 @@
+[
+ {
+  "name": "place_new",
+  "rule": "property_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "bag",
+    "monitor",
+    "laptop",
+    "keyboard"
+   ],
+   "min_conf": 0.15,
+   "learn_s": 30,
+   "gone_s": 5,
+   "same_place": 0.6
+  },
+  "sets": [
+   "synth_test",
+   "meva_test",
+   "theft_test"
+  ]
+ },
+ {
+  "name": "place_property",
+  "rule": "property_taken",
+  "conf": 0.15,
+  "params": {
+   "classes": [
+    "monitor",
+    "laptop",
+    "keyboard"
+   ],
+   "min_conf": 0.15,
+   "learn_s": 30,
+   "gone_s": 5,
+   "same_place": 0.6
+  },
+  "sets": [
+   "synth_test",
+   "meva_test",
+   "theft_test"
+  ]
+ },
+ {
+  "name": "taken_new",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "same_look": 0.2,
+   "known_owner_s": 20,
+   "known_s": 60
+  },
+  "sets": [
+   "meva_test",
+   "theft_test"
+  ]
+ },
+ {
+  "name": "taken_new_yt",
+  "rule": "object_taken",
+  "conf": 0.3,
+  "params": {
+   "classes": [
+    "bag",
+    "laptop",
+    "phone"
+   ],
+   "min_conf": 0.15,
+   "same_look": 0.2,
+   "known_owner_s": 20,
+   "known_s": 5
+  },
+  "sets": [
+   "yt_test"
+  ]
+ }
+]

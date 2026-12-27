@@ -42,6 +42,8 @@ K, HARD_THR, HARD_W = 5, 0.5, 3.0
 UBI_FP_H, MEVA_FP_H, MEVA_DEV_MAX = 1.5, 0.5, 1
 GO_GAIN = 1.10                                  # J2 >= 1.10 x 1.0.0 при тех же ограничениях ложных
 VARIANTS = [("lin_fuse", 0), ("mlp_fuse", 256)]
+LABELED = {"ubi_train"}                          # наборы с интервалами драк (V9/K2 добавляет ucf_train)
+EXTRA_GROUP: dict[str, str] = {}                 # V9/K2: видео -> группа фолда для новых наборов (UCF — группы похожих)
 MEVA_ROOM = {"g299": "gym", "g330": "gym", "g326": "admin", "g329": "admin", "g508": "bus-corridor",
              "g336": "school-out", "g424": "school-out"}
 
@@ -56,6 +58,8 @@ def train_sets() -> list[str]:
 
 
 def group_of(name: str, vid: str, roles) -> str:
+    if vid in EXTRA_GROUP:
+        return EXTRA_GROUP[vid]
     if name == "ubi_train":
         return "ubi:" + roles[vid]["group72"]
     if name.startswith("meva"):
@@ -76,7 +80,7 @@ def load_all():
     for s, tr in traces.items():
         for v, d in tr.items():
             fold[v] = gfold[group_of(s, v, roles)]
-            rows[v] = (s, float(d["dur"]), iv.get(v, []) if s == "ubi_train" else [])
+            rows[v] = (s, float(d["dur"]), iv.get(v, []) if s in LABELED else [])
     return traces, fold, rows, roles, iv
 
 
@@ -95,10 +99,10 @@ def build_samples(traces, fold, roles, iv):
             if not ok.any():
                 continue
             t, x, p0 = d["t"][ok], d["x"][ok].astype(np.float32), d["p0"][ok]
-            if name == "ubi_train":
+            if name in LABELED:
                 lab = (np.array([window_label(float(s), iv[vid]) for s in t]) if vid in iv
                        else np.zeros(len(t), int))
-                is_val = roles[vid]["group72"] in val_groups
+                is_val = roles[vid]["group72"] in val_groups if name == "ubi_train" else False
             elif name == "rwf":
                 lab = np.full(len(t), 1 if rwf_lab.get(vid) == "positive" else 0)
                 is_val = vid in rwf_val

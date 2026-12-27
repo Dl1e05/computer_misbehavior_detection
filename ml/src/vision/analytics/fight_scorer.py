@@ -199,6 +199,31 @@ class SkeletonFightScorer:
             logit = self.model(self._torch.from_numpy(x[None]).to(self.device))
         return float(self._torch.sigmoid(logit)[0])
 
+    def score_many(self, window: list[FrameObs], groups: list[list[int]],
+                   window_s: float | None = None) -> list[float]:
+        """То же, что score для каждой группы, но одним прогоном GRU (в толпе 10–20 групп на кадр: в ~3 раза быстрее).
+        Примеры в пачке считаются независимо — оценки те же, что по одной (FIGHT_V9.md, замер 20.12)."""
+        from vision.analytics.fight_features import group_tensor
+
+        if not groups:
+            return []
+        if len(window) < 3:
+            return [0.0] * len(groups)
+        kc = self.features.get("kpt_conf", 0.3)
+        x = np.stack([group_tensor(window, g, kpt_conf=kc) for g in groups])
+        with self._torch.no_grad():
+            p = self._torch.sigmoid(self.model(self._torch.from_numpy(x).to(self.device)))
+        return [float(v) for v in p.reshape(-1).cpu()]
+
+
+def score_groups(scorer: FightScorer, window: list[FrameObs], groups: list[list[int]],
+                 window_s: float | None = None) -> list[float]:
+    """Оценки всех групп кадра: пачкой, если scorer это умеет (score_many), иначе по одной."""
+    many = getattr(scorer, "score_many", None)
+    if many is not None:
+        return many(window, groups, window_s)
+    return [scorer.score(window, g, window_s) for g in groups]
+
 
 _MODELS: dict[tuple, FightScorer] = {}   # обученные модели — одна копия на процесс, а не на камеру
 

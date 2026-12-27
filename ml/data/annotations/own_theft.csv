@@ -1,0 +1,20 @@
+video_id,file,kind,item,start_s,end_s,box_t,x1,y1,x2,y2,owner,taker,note
+own-theft-2,data/own/theft/video_2026-12-25_20-28-28 (2).mp4,theft,laptop,51.8,57.0,51.2,560,308,640,337,серая толстовка,чёрная кофта,"хозяин принёс, сидел 10–37 с, ушёл в 41; ноутбук закрыт"
+own-theft-3,data/own/theft/video_2026-12-25_20-28-28 (3).mp4,theft,phone,78.8,88.9,77.6,711,249,733,259,чёрная кофта,серая толстовка,"дальняя парта, телефон ~20 px; вместе с ним зарядка (её не ищем)"
+own-theft-8,data/own/theft/video_2026-12-25_20-28-28 (8).mp4,theft,laptop,33.0,39.5,32.1,772,308,835,352,серая толстовка,чёрная кофта,хозяин ушёл в 7–13; ноутбук открыт; вор оставил свой ноутбук на передней парте
+own-theft-6,data/own/theft/video_2026-12-25_20-28-28 (6).mp4,normal,,,,,,,,,,,двое пришли и работают за ноутбуками
+own-theft-7,data/own/theft/video_2026-12-25_20-28-28 (7).mp4,normal,,,,,,,,,,,двое работают за ноутбуками
+own-theft-4,data/own/theft/video_2026-12-25_20-28-28 (4).mp4,things,bag,,,35,590,426,690,512,,,
+own-theft-4,data/own/theft/video_2026-12-25_20-28-28 (4).mp4,things,bag,,,35,0,446,110,520,,,
+own-theft-4,data/own/theft/video_2026-12-25_20-28-28 (4).mp4,things,bag,,,35,76,370,196,410,,,
+own-theft-4,data/own/theft/video_2026-12-25_20-28-28 (4).mp4,things,laptop,,,35,748,354,822,374,,,
+own-theft-4,data/own/theft/video_2026-12-25_20-28-28 (4).mp4,things,laptop,,,35,546,256,585,265,,,
+own-theft-5,data/own/theft/video_2026-12-25_20-28-28 (5).mp4,things,bag,,,40,620,452,722,532,,,
+own-theft-5,data/own/theft/video_2026-12-25_20-28-28 (5).mp4,things,bag,,,40,0,466,150,536,,,
+own-theft-5,data/own/theft/video_2026-12-25_20-28-28 (5).mp4,things,bag,,,40,122,394,238,429,,,
+own-theft-5,data/own/theft/video_2026-12-25_20-28-28 (5).mp4,things,laptop,,,40,780,382,854,403,,,
+own-theft-5,data/own/theft/video_2026-12-25_20-28-28 (5).mp4,things,laptop,,,40,576,287,614,294,,,
+own-theft-1,data/own/theft/video_2026-12-25_20-28-28.mp4,things,bag,,,5,136,574,396,720,,,
+own-theft-1,data/own/theft/video_2026-12-25_20-28-28.mp4,things,bag,,,5,0,364,134,434,,,
+own-theft-1,data/own/theft/video_2026-12-25_20-28-28.mp4,things,laptop,,,5,894,213,950,223,,,
+own-theft-1,data/own/theft/video_2026-12-25_20-28-28.mp4,things,laptop,,,5,582,187,621,195,,,

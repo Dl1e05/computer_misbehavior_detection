@@ -1,0 +1,179 @@
+{
+ "tag": "x1280",
+ "variants": [
+  {
+   "name": "taken_old",
+   "rule": "object_taken",
+   "conf": 0.15,
+   "params": {
+    "classes": [
+     "bag",
+     "laptop",
+     "phone"
+    ],
+    "min_conf": 0.15,
+    "confirm_s": 2,
+    "known_s": 60,
+    "known_owner_s": 20,
+    "same_look": 0.2,
+    "guard": false
+   },
+   "sets": [
+    "theft_dev",
+    "meva_dev"
+   ]
+  },
+  {
+   "name": "equip_old",
+   "rule": "property_taken",
+   "conf": 0.15,
+   "params": {
+    "classes": [
+     "monitor",
+     "keyboard"
+    ],
+    "min_conf": 0.15,
+    "learn_s": 30,
+    "gone_s": 5,
+    "same_place": 0.6,
+    "whole_frame": true,
+    "guard": false
+   }
+  },
+  {
+   "name": "taken_guard",
+   "rule": "object_taken",
+   "conf": 0.15,
+   "params": {
+    "classes": [
+     "bag",
+     "laptop",
+     "phone"
+    ],
+    "min_conf": 0.15,
+    "confirm_s": 2,
+    "known_s": 60,
+    "known_owner_s": 20,
+    "same_look": 0.2,
+    "guard": true
+   },
+   "sets": [
+    "theft_dev",
+    "meva_dev"
+   ]
+  },
+  {
+   "name": "equip_guard",
+   "rule": "property_taken",
+   "conf": 0.15,
+   "params": {
+    "classes": [
+     "monitor",
+     "keyboard"
+    ],
+    "min_conf": 0.15,
+    "learn_s": 30,
+    "gone_s": 5,
+    "same_place": 0.6,
+    "whole_frame": true,
+    "guard": true
+   }
+  },
+  {
+   "name": "equip_guard_l60",
+   "rule": "property_taken",
+   "conf": 0.15,
+   "params": {
+    "classes": [
+     "monitor",
+     "keyboard"
+    ],
+    "min_conf": 0.15,
+    "learn_s": 60,
+    "gone_s": 5,
+    "same_place": 0.6,
+    "whole_frame": true
+   }
+  }
+ ],
+ "итог": {
+  "taken_old": {
+   "meva_dev": {
+    "найдено": 0,
+    "всего": 0,
+    "ложных": 1,
+    "часов": 2.67
+   }
+  },
+  "equip_old": {
+   "meva_dev": {
+    "найдено": 0,
+    "всего": 0,
+    "ложных": 0,
+    "часов": 2.67
+   }
+  },
+  "taken_guard": {
+   "meva_dev": {
+    "найдено": 0,
+    "всего": 0,
+    "ложных": 1,
+    "часов": 2.67
+   }
+  },
+  "equip_guard": {
+   "meva_dev": {
+    "найдено": 0,
+    "всего": 0,
+    "ложных": 0,
+    "часов": 2.67
+   }
+  },
+  "equip_guard_l60": {
+   "meva_dev": {
+    "найдено": 0,
+    "всего": 0,
+    "ложных": 0,
+    "часов": 2.67
+   }
+  }
+ },
+ "события": {
+  "taken_old": {
+   "2018-03-07.10-50-00.bus.G331": [
+    {
+     "t": 267.5,
+     "cls": "bag",
+     "conf": 0.153,
+     "bbox": [
+      0.4258,
+      0.297,
+      0.443,
+      0.3502
+     ],
+     "who": [
+      49
+     ]
+    }
+   ]
+  },
+  "taken_guard": {
+   "2018-03-07.10-50-00.bus.G331": [
+    {
+     "t": 267.5,
+     "cls": "bag",
+     "conf": 0.153,
+     "bbox": [
+      0.4258,
+      0.297,
+      0.443,
+      0.3502
+     ],
+     "who": [
+      49
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,251 @@
+{
+ "tag": "x1280",
+ "variants": [
+  {
+   "name": "old_0.3.0",
+   "rule": "object_taken",
+   "conf": 0.3,
+   "params": {
+    "classes": [
+     "bag",
+     "laptop",
+     "phone"
+    ],
+    "min_conf": 0.15,
+    "confirm_s": 2,
+    "known_s": 60,
+    "known_owner_s": 20,
+    "same_look": 0.2,
+    "reid": {
+     "weights": "weights/reid/1.0.0/model.pt",
+     "thr": 0.674
+    }
+   }
+  },
+  {
+   "name": "appear",
+   "rule": "object_taken",
+   "conf": 0.3,
+   "params": {
+    "classes": [
+     "bag",
+     "laptop",
+     "phone"
+    ],
+    "min_conf": 0.15,
+    "confirm_s": 2,
+    "known_s": 60,
+    "known_owner_s": 20,
+    "same_look": 0.2,
+    "reid": {
+     "weights": "weights/reid/1.0.0/model.pt",
+     "thr": 0.674
+    },
+    "appear_s": 10
+   }
+  },
+  {
+   "name": "appear_handover",
+   "rule": "object_taken",
+   "conf": 0.3,
+   "params": {
+    "classes": [
+     "bag",
+     "laptop",
+     "phone"
+    ],
+    "min_conf": 0.15,
+    "confirm_s": 2,
+    "known_s": 60,
+    "known_owner_s": 20,
+    "same_look": 0.2,
+    "reid": {
+     "weights": "weights/reid/1.0.0/model.pt",
+     "thr": 0.674
+    },
+    "appear_s": 10,
+    "handover_s": 10
+   }
+  }
+ ],
+ "итог": {
+  "old_0.3.0": {
+   "yt_dev": {
+    "найдено": 0,
+    "всего": 19,
+    "ложных": 0,
+    "часов": 0.28
+   }
+  },
+  "appear": {
+   "yt_dev": {
+    "найдено": 0,
+    "всего": 19,
+    "ложных": 1,
+    "часов": 0.28
+   }
+  },
+  "appear_handover": {
+   "yt_dev": {
+    "найдено": 0,
+    "всего": 19,
+    "ложных": 1,
+    "часов": 0.28
+   }
+  }
+ },
+ "события": {
+  "appear": {
+   "yt-VxrJ2HesnDk": [
+    {
+     "t": 11.5,
+     "cls": "phone",
+     "conf": 0.156,
+     "bbox": [
+      0.3076,
+      0.2464,
+      0.3533,
+      0.2982
+     ],
+     "who": [
+      0
+     ]
+    }
+   ]
+  },
+  "appear_handover": {
+   "yt-VxrJ2HesnDk": [
+    {
+     "t": 11.5,
+     "cls": "phone",
+     "conf": 0.156,
+     "bbox": [
+      0.3076,
+      0.2464,
+      0.3533,
+      0.2982
+     ],
+     "who": [
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "пауза": {
+  "old_0.3.0": {
+   "yt-fgL3ilVGkpU": [
+    92,
+    104
+   ],
+   "yt-VxrJ2HesnDk": [
+    6,
+    156
+   ],
+   "yt-m5Iz8Oro1gM": [
+    112,
+    128
+   ],
+   "yt-FzQJoRqOnoM": [
+    7,
+    92
+   ],
+   "yt-JUsKImV-0FI": [
+    74,
+    92
+   ],
+   "yt-pokRR5NOu5E": [
+    19,
+    74
+   ],
+   "yt-YBs97VEXTTI": [
+    79,
+    100
+   ],
+   "yt-bOHOabCNszo": [
+    5,
+    44
+   ],
+   "yt-Y8itLg1ERqU": [
+    8,
+    29
+   ]
+  },
+  "appear": {
+   "yt-fgL3ilVGkpU": [
+    92,
+    104
+   ],
+   "yt-VxrJ2HesnDk": [
+    6,
+    156
+   ],
+   "yt-m5Iz8Oro1gM": [
+    112,
+    128
+   ],
+   "yt-FzQJoRqOnoM": [
+    7,
+    92
+   ],
+   "yt-JUsKImV-0FI": [
+    74,
+    92
+   ],
+   "yt-pokRR5NOu5E": [
+    19,
+    74
+   ],
+   "yt-YBs97VEXTTI": [
+    79,
+    100
+   ],
+   "yt-bOHOabCNszo": [
+    5,
+    44
+   ],
+   "yt-Y8itLg1ERqU": [
+    8,
+    29
+   ]
+  },
+  "appear_handover": {
+   "yt-fgL3ilVGkpU": [
+    92,
+    104
+   ],
+   "yt-VxrJ2HesnDk": [
+    6,
+    156
+   ],
+   "yt-m5Iz8Oro1gM": [
+    112,
+    128
+   ],
+   "yt-FzQJoRqOnoM": [
+    7,
+    92
+   ],
+   "yt-JUsKImV-0FI": [
+    74,
+    92
+   ],
+   "yt-pokRR5NOu5E": [
+    19,
+    74
+   ],
+   "yt-YBs97VEXTTI": [
+    79,
+    100
+   ],
+   "yt-bOHOabCNszo": [
+    5,
+    44
+   ],
+   "yt-Y8itLg1ERqU": [
+    8,
+    29
+   ]
+  }
+ }
+}

@@ -1,0 +1,1039 @@
+{
+ "created": "2026-12-07 23:49",
+ "videos": 374,
+ "wall_s": 976.3,
+ "config": {
+  "task": "fall",
+  "split": "dev",
+  "fps": 8.0,
+  "hold_s": 5.0,
+  "before_s": 1.0,
+  "after_s": 2.0,
+  "rule_params": {
+   "fall": {
+    "fall_window_s": 2.5,
+    "drop_ratio": 0.15,
+    "torso_angle_deg": 60,
+    "aspect_ratio": 1.2,
+    "still_s": 3.0,
+    "still_motion": 0.05,
+    "get_up_s": 0.5,
+    "kpt_conf": 0.5,
+    "bbox_fallback": true,
+    "pose_memory_s": 2.0
+   }
+  },
+  "label": "all",
+  "limit_note": "все",
+  "model_version": "ml-0.1.0/yolo26n-det-1.0.0/bytetrack-1.0/yolo26n-pose-1.0.0/fall-rule-0.1.0"
+ },
+ "levels": {
+  "detection": {
+   "overall": {
+    "videos": 374,
+    "videos_positive": 202,
+    "intervals": 202,
+    "tp": 93,
+    "fn": 109,
+    "fp": 7,
+    "duplicates": 0,
+    "precision": 0.93,
+    "recall": 0.46,
+    "f1": 0.616,
+    "calm_hours": 3.573,
+    "fp_per_hour": 1.96,
+    "delay_p50_s": 5.1,
+    "delay_p95_s": 7.354,
+    "clips": {
+     "pos_pred": 93,
+     "pos_miss": 109,
+     "neg_pred": 7,
+     "neg_clean": 165
+    }
+   },
+   "by_tag": {
+    "adl": {
+     "videos": 140,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 6,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.604,
+     "fp_per_hour": 9.93,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 6,
+      "neg_clean": 134
+     }
+    },
+    "adl_lying": {
+     "videos": 26,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 6,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.102,
+     "fp_per_hour": 58.79,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 6,
+      "neg_clean": 20
+     }
+    },
+    "adl_sit": {
+     "videos": 74,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 2,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 0.339,
+     "fp_per_hour": 5.89,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 2,
+      "neg_clean": 72
+     }
+    },
+    "cctv": {
+     "videos": 32,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 1,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 2.712,
+     "fp_per_hour": 0.37,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 1,
+      "neg_clean": 31
+     }
+    },
+    "coffee_room_01": {
+     "videos": 48,
+     "videos_positive": 48,
+     "intervals": 48,
+     "tp": 31,
+     "fn": 17,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.646,
+     "f1": 0.785,
+     "calm_hours": 0.098,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 4.839,
+     "delay_p95_s": 5.815,
+     "clips": {
+      "pos_pred": 31,
+      "pos_miss": 17,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "coffee_room_02": {
+     "videos": 22,
+     "videos_positive": 14,
+     "intervals": 14,
+     "tp": 9,
+     "fn": 5,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.643,
+     "f1": 0.783,
+     "calm_hours": 0.137,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 4.867,
+     "delay_p95_s": 5.563,
+     "clips": {
+      "pos_pred": 9,
+      "pos_miss": 5,
+      "neg_pred": 0,
+      "neg_clean": 8
+     }
+    },
+    "corner_high": {
+     "videos": 125,
+     "videos_positive": 94,
+     "intervals": 94,
+     "tp": 51,
+     "fn": 43,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.543,
+     "f1": 0.703,
+     "calm_hours": 0.384,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 4.826,
+     "delay_p95_s": 6.065,
+     "clips": {
+      "pos_pred": 51,
+      "pos_miss": 43,
+      "neg_pred": 0,
+      "neg_clean": 31
+     }
+    },
+    "frontal_low": {
+     "videos": 160,
+     "videos_positive": 78,
+     "intervals": 78,
+     "tp": 33,
+     "fn": 45,
+     "fp": 5,
+     "duplicates": 0,
+     "precision": 0.868,
+     "recall": 0.423,
+     "f1": 0.569,
+     "calm_hours": 0.37,
+     "fp_per_hour": 13.5,
+     "delay_p50_s": 6.155,
+     "delay_p95_s": 7.7,
+     "clips": {
+      "pos_pred": 33,
+      "pos_miss": 45,
+      "neg_pred": 5,
+      "neg_clean": 77
+     }
+    },
+    "gmdcsa24": {
+     "videos": 160,
+     "videos_positive": 78,
+     "intervals": 78,
+     "tp": 33,
+     "fn": 45,
+     "fp": 5,
+     "duplicates": 0,
+     "precision": 0.868,
+     "recall": 0.423,
+     "f1": 0.569,
+     "calm_hours": 0.37,
+     "fp_per_hour": 13.5,
+     "delay_p50_s": 6.155,
+     "delay_p95_s": 7.7,
+     "clips": {
+      "pos_pred": 33,
+      "pos_miss": 45,
+      "neg_pred": 5,
+      "neg_clean": 77
+     }
+    },
+    "home_01": {
+     "videos": 25,
+     "videos_positive": 25,
+     "intervals": 25,
+     "tp": 9,
+     "fn": 16,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.36,
+     "f1": 0.529,
+     "calm_hours": 0.041,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 4.659,
+     "delay_p95_s": 6.28,
+     "clips": {
+      "pos_pred": 9,
+      "pos_miss": 16,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "home_02": {
+     "videos": 30,
+     "videos_positive": 7,
+     "intervals": 7,
+     "tp": 2,
+     "fn": 5,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.286,
+     "f1": 0.444,
+     "calm_hours": 0.108,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 5.159,
+     "delay_p95_s": 5.459,
+     "clips": {
+      "pos_pred": 2,
+      "pos_miss": 5,
+      "neg_pred": 0,
+      "neg_clean": 23
+     }
+    },
+    "indoor": {
+     "videos": 24,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 1,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 2.034,
+     "fp_per_hour": 0.49,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 1,
+      "neg_clean": 23
+     }
+    },
+    "le2i": {
+     "videos": 125,
+     "videos_positive": 94,
+     "intervals": 94,
+     "tp": 51,
+     "fn": 43,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": 1.0,
+     "recall": 0.543,
+     "f1": 0.703,
+     "calm_hours": 0.384,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": 4.826,
+     "delay_p95_s": 6.065,
+     "clips": {
+      "pos_pred": 51,
+      "pos_miss": 43,
+      "neg_pred": 0,
+      "neg_clean": 31
+     }
+    },
+    "meva": {
+     "videos": 32,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 1,
+     "duplicates": 0,
+     "precision": 0.0,
+     "recall": null,
+     "f1": 0.0,
+     "calm_hours": 2.712,
+     "fp_per_hour": 0.37,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 1,
+      "neg_clean": 31
+     }
+    },
+    "outdoor": {
+     "videos": 8,
+     "videos_positive": 0,
+     "intervals": 0,
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "calm_hours": 0.678,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 0,
+      "neg_pred": 0,
+      "neg_clean": 8
+     }
+    },
+    "overhead": {
+     "videos": 15,
+     "videos_positive": 15,
+     "intervals": 15,
+     "tp": 0,
+     "fn": 15,
+     "fp": 0,
+     "duplicates": 0,
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0,
+     "calm_hours": 0.007,
+     "fp_per_hour": 0.0,
+     "delay_p50_s": null,
+     "delay_p95_s": null,
+     "clips": {
+      "pos_pred": 0,
+      "pos_miss": 15,
+      "neg_pred": 0,
+      "neg_clean": 0
+     }
+    },
+    "side": {
+     "videos": 42,
+     "videos_positive": 15,
+     "intervals": 15,
+     "tp": 9,
+     "fn": 6,
+     "fp": 1,
+     "duplicates": 0,
+     "precision": 0.9,
+     "recall": 0.6,
+     "f1": 0.72,
+     "calm_hours": 0.101,
+     "fp_per_hour": 9.93,
+     "delay_p50_s": 5.1,
+     "delay_p95_s": 5.49,
+     "clips": {
+      "pos_pred": 9,
+      "pos_miss": 6,
+      "neg_pred": 1,
+      "neg_clean": 26
+     }
+    }
+   },
+   "errors": {
+    "missed": [
+     {
+      "video_id": "fall-01-cam1",
+      "file": "data/raw/urfall/fall-01-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-02-cam1",
+      "file": "data/raw/urfall/fall-02-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-03-cam1",
+      "file": "data/raw/urfall/fall-03-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-05-cam0",
+      "file": "data/raw/urfall/fall-05-cam0.mp4",
+      "tags": "side"
+     },
+     {
+      "video_id": "fall-05-cam1",
+      "file": "data/raw/urfall/fall-05-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-07-cam1",
+      "file": "data/raw/urfall/fall-07-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-09-cam1",
+      "file": "data/raw/urfall/fall-09-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-14-cam1",
+      "file": "data/raw/urfall/fall-14-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-15-cam1",
+      "file": "data/raw/urfall/fall-15-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-16-cam1",
+      "file": "data/raw/urfall/fall-16-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-19-cam0",
+      "file": "data/raw/urfall/fall-19-cam0.mp4",
+      "tags": "side"
+     },
+     {
+      "video_id": "fall-19-cam1",
+      "file": "data/raw/urfall/fall-19-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-21-cam0",
+      "file": "data/raw/urfall/fall-21-cam0.mp4",
+      "tags": "side"
+     },
+     {
+      "video_id": "fall-21-cam1",
+      "file": "data/raw/urfall/fall-21-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-24-cam1",
+      "file": "data/raw/urfall/fall-24-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-26-cam0",
+      "file": "data/raw/urfall/fall-26-cam0.mp4",
+      "tags": "side"
+     },
+     {
+      "video_id": "fall-26-cam1",
+      "file": "data/raw/urfall/fall-26-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-27-cam0",
+      "file": "data/raw/urfall/fall-27-cam0.mp4",
+      "tags": "side"
+     },
+     {
+      "video_id": "fall-27-cam1",
+      "file": "data/raw/urfall/fall-27-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "fall-28-cam0",
+      "file": "data/raw/urfall/fall-28-cam0.mp4",
+      "tags": "side"
+     },
+     {
+      "video_id": "fall-28-cam1",
+      "file": "data/raw/urfall/fall-28-cam1.mp4",
+      "tags": "overhead"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-14",
+      "file": "data/raw/le2i/Coffee_room_01/video_14.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-15",
+      "file": "data/raw/le2i/Coffee_room_01/video_15.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-20",
+      "file": "data/raw/le2i/Coffee_room_01/video_20.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-9",
+      "file": "data/raw/le2i/Coffee_room_01/video_9.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-12",
+      "file": "data/raw/le2i/Coffee_room_01/video_12.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-13",
+      "file": "data/raw/le2i/Coffee_room_01/video_13.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-home_01-16",
+      "file": "data/raw/le2i/Home_01/video_16.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-17",
+      "file": "data/raw/le2i/Home_01/video_17.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-19",
+      "file": "data/raw/le2i/Home_01/video_19.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-22",
+      "file": "data/raw/le2i/Home_01/video_22.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-23",
+      "file": "data/raw/le2i/Home_01/video_23.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-30",
+      "file": "data/raw/le2i/Home_01/video_30.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-5",
+      "file": "data/raw/le2i/Home_01/video_5.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-7",
+      "file": "data/raw/le2i/Home_01/video_7.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_02-31",
+      "file": "data/raw/le2i/Home_02/video_31.avi",
+      "tags": "le2i;corner_high;home_02"
+     },
+     {
+      "video_id": "le2i-home_02-36",
+      "file": "data/raw/le2i/Home_02/video_36.avi",
+      "tags": "le2i;corner_high;home_02"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-1",
+      "file": "data/raw/le2i/Coffee_room_01/video_1.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-home_01-12",
+      "file": "data/raw/le2i/Home_01/video_12.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_02-34",
+      "file": "data/raw/le2i/Home_02/video_34.avi",
+      "tags": "le2i;corner_high;home_02"
+     },
+     {
+      "video_id": "le2i-home_02-35",
+      "file": "data/raw/le2i/Home_02/video_35.avi",
+      "tags": "le2i;corner_high;home_02"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-25",
+      "file": "data/raw/le2i/Coffee_room_01/video_25.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-28",
+      "file": "data/raw/le2i/Coffee_room_01/video_28.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_02-57",
+      "file": "data/raw/le2i/Coffee_room_02/video_57.avi",
+      "tags": "le2i;corner_high;coffee_room_02"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-29",
+      "file": "data/raw/le2i/Coffee_room_01/video_29.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-30",
+      "file": "data/raw/le2i/Coffee_room_01/video_30.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-31",
+      "file": "data/raw/le2i/Coffee_room_01/video_31.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-home_02-33",
+      "file": "data/raw/le2i/Home_02/video_33.avi",
+      "tags": "le2i;corner_high;home_02"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-37",
+      "file": "data/raw/le2i/Coffee_room_01/video_37.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-38",
+      "file": "data/raw/le2i/Coffee_room_01/video_38.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_02-59",
+      "file": "data/raw/le2i/Coffee_room_02/video_59.avi",
+      "tags": "le2i;corner_high;coffee_room_02"
+     },
+     {
+      "video_id": "le2i-coffee_room_02-60",
+      "file": "data/raw/le2i/Coffee_room_02/video_60.avi",
+      "tags": "le2i;corner_high;coffee_room_02"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-44",
+      "file": "data/raw/le2i/Coffee_room_01/video_44.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-home_01-13",
+      "file": "data/raw/le2i/Home_01/video_13.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-24",
+      "file": "data/raw/le2i/Home_01/video_24.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-28",
+      "file": "data/raw/le2i/Home_01/video_28.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-4",
+      "file": "data/raw/le2i/Home_01/video_4.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-6",
+      "file": "data/raw/le2i/Coffee_room_01/video_6.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_01-8",
+      "file": "data/raw/le2i/Coffee_room_01/video_8.avi",
+      "tags": "le2i;corner_high;coffee_room_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_02-54",
+      "file": "data/raw/le2i/Coffee_room_02/video_54.avi",
+      "tags": "le2i;corner_high;coffee_room_02"
+     },
+     {
+      "video_id": "le2i-home_01-14",
+      "file": "data/raw/le2i/Home_01/video_14.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-15",
+      "file": "data/raw/le2i/Home_01/video_15.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-home_01-18",
+      "file": "data/raw/le2i/Home_01/video_18.avi",
+      "tags": "le2i;corner_high;home_01"
+     },
+     {
+      "video_id": "le2i-coffee_room_02-50",
+      "file": "data/raw/le2i/Coffee_room_02/video_50.avi",
+      "tags": "le2i;corner_high;coffee_room_02"
+     },
+     {
+      "video_id": "gmd-1-fall-01",
+      "file": "data/raw/gmdcsa24/Subject_1/Fall/01.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-1-fall-02",
+      "file": "data/raw/gmdcsa24/Subject_1/Fall/02.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-1-fall-06",
+      "file": "data/raw/gmdcsa24/Subject_1/Fall/06.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-1-fall-08",
+      "file": "data/raw/gmdcsa24/Subject_1/Fall/08.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-1-fall-09",
+      "file": "data/raw/gmdcsa24/Subject_1/Fall/09.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-1-fall-10",
+      "file": "data/raw/gmdcsa24/Subject_1/Fall/10.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-1-fall-05",
+      "file": "data/raw/gmdcsa24/Subject_1/Fall/05.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-02",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/02.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-06",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/06.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-07",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/07.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-08",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/08.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-09",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/09.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-10",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/10.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-11",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/11.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-14",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/14.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-21",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/21.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-12",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/12.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-13",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/13.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-2-fall-18",
+      "file": "data/raw/gmdcsa24/Subject_2/Fall/18.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-01",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/01.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-02",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/02.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-04",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/04.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-05",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/05.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-06",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/06.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-08",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/08.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-11",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/11.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-13",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/13.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-15",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/15.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-16",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/16.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-17",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/17.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-18",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/18.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-19",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/19.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-3-fall-10",
+      "file": "data/raw/gmdcsa24/Subject_3/Fall/10.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-02",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/02.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-03",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/03.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-05",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/05.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-07",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/07.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-08",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/08.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-09",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/09.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-11",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/11.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-12",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/12.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-17",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/17.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-04",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/04.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-13",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/13.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     },
+     {
+      "video_id": "gmd-4-fall-14",
+      "file": "data/raw/gmdcsa24/Subject_4/Fall/14.mp4",
+      "tags": "gmdcsa24;frontal_low"
+     }
+    ],
+    "false": [
+     {
+      "video_id": "adl-10-cam0",
+      "file": "data/raw/urfall/adl-10-cam0.mp4",
+      "tags": "side;adl;adl_lying",
+      "times_s": [
+       11.0
+      ]
+     },
+     {
+      "video_id": "gmd-1-adl-01",
+      "file": "data/raw/gmdcsa24/Subject_1/ADL/01.mp4",
+      "tags": "gmdcsa24;frontal_low;adl;adl_lying;adl_sit",
+      "times_s": [
+       6.518
+      ]
+     },
+     {
+      "video_id": "gmd-1-adl-06",
+      "file": "data/raw/gmdcsa24/Subject_1/ADL/06.mp4",
+      "tags": "gmdcsa24;frontal_low;adl;adl_lying;adl_sit",
+      "times_s": [
+       6.146
+      ]
+     },
+     {
+      "video_id": "gmd-2-adl-12",
+      "file": "data/raw/gmdcsa24/Subject_2/ADL/12.mp4",
+      "tags": "gmdcsa24;frontal_low;adl;adl_lying",
+      "times_s": [
+       10.25
+      ]
+     },
+     {
+      "video_id": "gmd-3-adl-08",
+      "file": "data/raw/gmdcsa24/Subject_3/ADL/08.mp4",
+      "tags": "gmdcsa24;frontal_low;adl;adl_lying",
+      "times_s": [
+       6.5
+      ]
+     },
+     {
+      "video_id": "gmd-4-adl-15",
+      "file": "data/raw/gmdcsa24/Subject_4/ADL/15.mp4",
+      "tags": "gmdcsa24;frontal_low;adl;adl_lying",
+      "times_s": [
+       5.5
+      ]
+     },
+     {
+      "video_id": "mevafall-2018-03-07.10-50-00.bus.g331",
+      "file": "data/raw/meva/dev/2018-03-07.10-50-00.bus.G331.mp4",
+      "tags": "cctv;meva;indoor",
+      "times_s": [
+       225.75
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

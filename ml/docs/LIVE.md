@@ -39,4 +39,4 @@
 
 ## Что осталось
 - Состояние выключателей хранит узел. Правильнее — BE: общий аудит и несколько узлов. Нужно согласовать с BE.
-- Старый dev-шлюз `frontend/nginx` путь `/live/` не знает; `npm run dev` и общий шлюз — знают.
+- `frontend/nginx` и `npm run dev` передают `/live/` узлу (`LIVE_UPSTREAM`, `VITE_LIVE_PROXY_TARGET`); на стенде — `STAND_ML_LIVE_URL`.

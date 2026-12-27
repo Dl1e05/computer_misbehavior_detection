@@ -58,8 +58,8 @@ node:                      # шаг 8: этот узел ML
   node_id: ml-node-1       # в топике heartbeat; при нескольких узлах — у каждого свой
 
 backend:                   # узел в составе системы: scripts/run_node.py (камеры из BE, видео с MediaMTX)
-  api_url: http://localhost:8080/api/v1   # API BE через шлюз корневого compose; env BACKEND_API_URL (в контейнере ml — http://api:8000/api/v1)
-  token_env: ML_SERVICE_TOKEN             # тот же токен, что у BE (корневой .env / ml/.env)
+  api_url: http://localhost:8000/api/v1   # API BE для разработки (backend/, uvicorn); env BACKEND_API_URL — стенд: https://<STAND_HOST>/api/v1
+  token_env: ML_SERVICE_TOKEN             # тот же токен, что у BE (backend/.env), у узла — ml/.env
   poll_s: 30                              # опрос GET /ml/cameras-zones, как договорено с BE
   media_url: rtsp://127.0.0.1:8554        # поток камеры = <media_url>/<camera_id>; env MEDIA_RTSP_URL (в контейнере — rtsp://mediamtx:8554)
   process_fps: 8
@@ -74,7 +74,7 @@ backend:                   # узел в составе системы: scripts/
 
 live:                      # рамки поверх видео и выключатели моделей в интерфейсе (docs/LIVE.md)
   enabled: true
-  host: 127.0.0.1          # env ML_LIVE_HOST (в контейнере — 0.0.0.0); наружу порт отдаёт только шлюз, путь /live/
+  host: 127.0.0.1          # env ML_LIVE_HOST; наружу порт отдаёт только шлюз стенда, путь /live/ (STAND_ML_LIVE_URL)
   port: 8090               # env ML_LIVE_PORT
   storage: data/live       # switches.json — что выключено, journal.jsonl — кто и когда переключал
   names:                   # ДЕМО: имя человека в эфире. Включать только с согласия руководителя и BE (scripts/live_names.py)

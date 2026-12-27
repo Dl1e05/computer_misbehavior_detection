@@ -1,8 +1,7 @@
 # Узел ML (scripts/run_node.py): камеры из BE, видео с MediaMTX, события в MQTT.
-# Собирается и запускается корневым compose.yaml (профиль ml или ml-cpu):
-#
-#   docker compose --profile ml up -d --build      # NVIDIA GPU (Docker Desktop + WSL2 или NVIDIA Container Toolkit)
-#   docker compose --profile ml-cpu up -d --build  # без видеокарты, медленно
+# Сервиса для образа в compose стенда (backend/compose.yaml) пока нет: он появится при интеграции ML
+# со стендом (README, «Что ещё не подключено»). Собрать вручную: docker build -t cmd-ml ml
+# NVIDIA GPU: Docker Desktop + WSL2 или NVIDIA Container Toolkit; без видеокарты ML_DEVICE=cpu, медленно.
 #
 # В образе только код, конфиги и библиотеки. Веса (weights/, не в git) монтируются
 # томом, настройки приходят из окружения, ml/.env в образ не попадает.

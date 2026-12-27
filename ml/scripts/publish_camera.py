@@ -11,8 +11,8 @@ IP Webcam: http://IP:8080/video; любое RTSP: rtsp://...). Телефон и
 Потом в интерфейсе (Администрирование -> Камеры) добавить камеру с тем же кодом (cam-laptop):
 её увидит оператор, и через poll_s (30 с) её подхватит узел ML со всеми правилами backend_rules.
 
-Нужно: ffmpeg в PATH, запущенный корневой compose (MediaMTX на rtsp://127.0.0.1:8554),
-в корневом .env — CAMERA_PUBLISH_USER и CAMERA_PUBLISH_PASSWORD. Пока скрипт работает, камера в эфире;
+Нужно: ffmpeg в PATH, MediaMTX на rtsp://127.0.0.1:8554 и в .env корня репозитория — CAMERA_PUBLISH_USER и
+CAMERA_PUBLISH_PASSWORD (публикация в MediaMTX стенда — при интеграции ML, README «Что ещё не подключено»). Пока скрипт работает, камера в эфире;
 ffmpeg упал или камера пропала — перезапуск через 3 с. Ctrl+C — остановить.
 """
 from __future__ import annotations

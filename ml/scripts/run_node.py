@@ -1,10 +1,9 @@
 """Узел ML в составе системы: камеры из BE -> видео с MediaMTX -> огонь, драка, падение, вход в зону -> MQTT -> BE -> фронт.
 
     python scripts/run_node.py                 # всё из app.yaml (backend, mqtt) и ml/.env
-    docker compose --profile ml up -d          # то же в контейнере (корневой compose.yaml, нужна NVIDIA)
     python scripts/run_node.py --no-faces      # без лиц участников
 
-Нужно: запущенные BE (API, обработчик событий), брокер MQTT и MediaMTX (корневой compose.yaml); в интерфейсе
+Нужно: запущенные BE (API, обработчик событий), брокер MQTT и MediaMTX (backend/, README «Что ещё не подключено»); в интерфейсе
 (Камеры) — камера с кодом, под которым MediaMTX отдаёт поток (cam-01 -> rtsp://.../cam-01).
 Секреты — в ml/.env (шаблон ml/.env.example). Отдельное окно с видео не открывается:
 видео и инциденты смотрим во фронте.

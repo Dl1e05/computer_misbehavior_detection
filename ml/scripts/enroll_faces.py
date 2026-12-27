@@ -51,7 +51,7 @@ def read_image(path: Path):
 
 def api_url() -> str:
     cfg = yaml.safe_load((ROOT / "configs/app.yaml").read_text(encoding="utf-8")).get("backend", {})
-    return os.getenv("BACKEND_API_URL") or cfg.get("api_url", "http://localhost:8080/api/v1")
+    return os.getenv("BACKEND_API_URL") or cfg.get("api_url", "http://localhost:8000/api/v1")
 
 
 def connect(url: str) -> FaceDbClient:

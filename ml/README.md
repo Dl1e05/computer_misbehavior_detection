@@ -11,16 +11,14 @@
 | Падение | правило по позе, 1.0 | в BE |
 | Огонь | YOLO26n, `fire-yolo26n-1.0.0` | в BE; не заменяет пожарную сигнализацию |
 | Вход в зону | геометрия, зоны рисует администратор | в BE |
-| Дым, саботаж камеры, лежит без движения, бег, оставленный предмет, предмет забрал другой | `backend_rules_next` в `configs/cameras.yaml` | только журнал `data/next_events.jsonl`, пока тип не принят BE |
+| Предмет забрал другой (`object_taken`, схема 1.1) | `objects-0.4.0`, правило только у `cam-theft` | в BE (`send_types` в `configs/app.yaml`); сигнал на проверку, не доказательство кражи |
+| Дым, саботаж камеры, лежит без движения, бег, оставленный предмет | `backend_rules_next` в `configs/cameras.yaml` | только журнал `data/next_events.jsonl`, пока тип не принят BE |
 | Лица участников подтверждённого события | InsightFace buffalo_l | вектор уходит в BE, ищет BE — [docs/faces_guide.md](docs/faces_guide.md) |
 
 ## Запуск
 
-```powershell
-docker compose --profile ml up -d --build      # из корня репозитория: вся система с узлом ML на NVIDIA
-```
-
-Без Docker (Python 3.13, из папки `ml`):
+Узел запускается на хосте (Python 3.13, из папки `ml`). Backend для разработки — `backend/` (API на `http://localhost:8000`,
+брокер MQTT — `backend/compose.dev.yaml`), адрес задаёт `BACKEND_API_URL`:
 
 ```powershell
 py -3.13 -m venv .venv; .venv\Scripts\activate
@@ -31,6 +29,20 @@ python -m pytest                               # тесты; GPU не нужен
 ```
 
 Веса (`weights/`) и данные (`data/`) в git не лежат.
+
+### Что ещё не подключено (интеграция ML со стендом, D1)
+
+Образ (`Dockerfile`) собирается, но сервиса узла в compose стенда (`backend/compose.yaml`) пока нет: прежний корневой
+`compose.yaml` был вторым стендом со шлюзом и в `dev` не вошёл. До интеграции:
+
+- видео: MediaMTX стенда не публикует RTSP наружу — узлу на другом хосте поток не прочитать;
+- MQTT стенда — только TLS на 8883 с собственным CA (`backend/stand/mqtt-certs.sh`), а `tls: true` проверяет сертификат
+  по системным CA — нужен параметр с файлом `ca.crt`;
+- эфир `/live/`: шлюз стенда передаёт его на `STAND_ML_LIVE_URL` (по умолчанию порт 8090 этого же хоста), а узел по
+  умолчанию слушает только `127.0.0.1` (`ML_LIVE_HOST`). Токен пользователя уходит на узел без шифрования;
+- обучение на решениях оператора читает ленту под учётной записью оператора (`ML_FEEDBACK_LOGIN`), пока у BE нет метода
+  для решений (docs/FEEDBACK.md);
+- телефоны как камеры (демо кражи) остались в ветке `feat/integration-ml-docker` (`mediamtx/phones`).
 
 ## Где что
 

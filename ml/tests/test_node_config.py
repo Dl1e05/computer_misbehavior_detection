@@ -1,4 +1,4 @@
-"""Узел в составе системы (scripts/run_node.py, корневой compose): конфиг и переключатель устройства."""
+"""Узел в составе системы (scripts/run_node.py): конфиг и переключатель устройства."""
 import importlib.util
 from pathlib import Path
 

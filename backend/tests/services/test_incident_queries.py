@@ -11,6 +11,7 @@ from app.db.models import Camera, Incident
 from app.domain.incident import IncidentStatus, IncidentType, severity_for
 from app.services.incident_queries import (
     FeedFilters,
+    FeedSort,
     feed,
 )
 from app.services.paging import InvalidCursor
@@ -58,8 +59,12 @@ def make(
 Make = Callable[..., Awaitable[Incident]]
 
 
-async def ids(session: AsyncSession, filters: FeedFilters = ALL) -> list[uuid.UUID]:
-    result = await feed(session, filters, limit=200)
+async def ids(
+    session: AsyncSession,
+    filters: FeedFilters = ALL,
+    sort: FeedSort = FeedSort.SEVERITY,
+) -> list[uuid.UUID]:
+    result = await feed(session, filters, limit=200, sort=sort)
     return [row.incident.id for row in result.rows]
 
 
@@ -73,6 +78,44 @@ async def test_critical_first_then_newest(db_session: AsyncSession, make: Make) 
     new_fight = await make(IncidentType.FIGHT, 3)
 
     assert await ids(db_session) == [new_fight.id, old_fire.id, fall.id, zone.id]
+
+
+async def test_newest_order_leaves_severity_out(
+    db_session: AsyncSession, make: Make
+) -> None:
+    old_fire = await make(IncidentType.FIRE, 1)
+    zone = await make(IncidentType.ZONE_INTRUSION, 9)
+    fall = await make(IncidentType.FALL, 5)
+    new_fight = await make(IncidentType.FIGHT, 3)
+
+    assert await ids(db_session, sort=FeedSort.NEWEST) == [
+        zone.id,
+        fall.id,
+        new_fight.id,
+        old_fire.id,
+    ]
+
+
+async def test_newest_order_goes_by_when_be_received_it(
+    db_session: AsyncSession, make: Make
+) -> None:
+    on_time = await make(IncidentType.FALL, 5)
+    late = await make(IncidentType.FIRE, -5, received_minutes=6)
+
+    assert await ids(db_session, sort=FeedSort.NEWEST) == [late.id, on_time.id]
+
+
+async def test_newest_order_has_a_fixed_order_at_one_moment(
+    db_session: AsyncSession, make: Make
+) -> None:
+    # Different severities at one moment: only the id decides, not the rank.
+    same = [
+        await make(incident_type, 1)
+        for incident_type in [IncidentType.FALL, IncidentType.FIRE] * 2
+    ]
+    expected = sorted((incident.id for incident in same), reverse=True)
+
+    assert await ids(db_session, sort=FeedSort.NEWEST) == expected
 
 
 async def test_newest_means_received_last_not_happened_last(
@@ -180,13 +223,17 @@ async def test_time_range_includes_its_start_not_its_end(
 
 
 async def walk(
-    session: AsyncSession, filters: FeedFilters = ALL, *, limit: int
+    session: AsyncSession,
+    filters: FeedFilters = ALL,
+    *,
+    limit: int,
+    sort: FeedSort = FeedSort.SEVERITY,
 ) -> list[list[uuid.UUID]]:
     """Every page, following the cursor to the end."""
     pages: list[list[uuid.UUID]] = []
     cursor = None
     while True:
-        result = await feed(session, filters, limit=limit, cursor=cursor)
+        result = await feed(session, filters, limit=limit, cursor=cursor, sort=sort)
         pages.append([row.incident.id for row in result.rows])
         if result.next_cursor is None:
             return pages
@@ -207,6 +254,26 @@ async def test_pages_together_are_the_whole_feed(
 
     assert [len(page) for page in pages] == [2, 2, 2, 2, 2]
     assert [i for page in pages for i in page] == await ids(db_session)
+
+
+async def test_newest_pages_together_are_the_whole_feed(
+    db_session: AsyncSession, make: Make
+) -> None:
+    # Severities mixed and a same-moment pair across a page boundary: the
+    # cursor must go on by time and id only.
+    for minutes, incident_type in enumerate(
+        [IncidentType.FIRE, IncidentType.ZONE_INTRUSION, IncidentType.FALL] * 3
+    ):
+        await make(incident_type, minutes)
+    # Newest first: 8, 7 | 7, 6 | ... The pair at 7 is split by the page.
+    await make(IncidentType.FIRE, 7)
+    newest = await ids(db_session, sort=FeedSort.NEWEST)
+
+    pages = await walk(db_session, limit=2, sort=FeedSort.NEWEST)
+
+    assert [len(page) for page in pages] == [2, 2, 2, 2, 2]
+    assert [i for page in pages for i in page] == newest
+    assert newest != await ids(db_session)
 
 
 async def test_page_boundary_inside_a_same_moment_group_skips_nothing(
@@ -250,14 +317,32 @@ async def test_new_alarm_while_scrolling_repeats_and_skips_nothing(
 
 
 async def walk_from(
-    session: AsyncSession, cursor: str | None, *, limit: int
+    session: AsyncSession,
+    cursor: str | None,
+    *,
+    limit: int,
+    sort: FeedSort = FeedSort.SEVERITY,
 ) -> list[uuid.UUID]:
     shown: list[uuid.UUID] = []
     while cursor is not None:
-        result = await feed(session, ALL, limit=limit, cursor=cursor)
+        result = await feed(session, ALL, limit=limit, cursor=cursor, sort=sort)
         shown += [row.incident.id for row in result.rows]
         cursor = result.next_cursor
     return shown
+
+
+async def test_new_alarm_while_scrolling_newest_first_skips_nothing(
+    db_session: AsyncSession, make: Make
+) -> None:
+    for minutes, incident_type in enumerate([IncidentType.FIRE, IncidentType.FALL] * 3):
+        await make(incident_type, minutes)
+    seen_before = await ids(db_session, sort=FeedSort.NEWEST)
+    first = await feed(db_session, ALL, limit=2, sort=FeedSort.NEWEST)
+
+    await make(IncidentType.FALL, 99)
+    rest = await walk_from(db_session, first.next_cursor, limit=2, sort=FeedSort.NEWEST)
+
+    assert [row.incident.id for row in first.rows] + rest == seen_before
 
 
 async def test_cursor_works_with_filters(db_session: AsyncSession, make: Make) -> None:
@@ -286,7 +371,12 @@ def encoded(value: object) -> str:
     return base64.urlsafe_b64encode(json.dumps(value).encode()).decode()
 
 
-GOOD = {"rank": 1, "received_at": T0.isoformat(), "id": str(uuid.uuid4())}
+GOOD = {
+    "sort": "severity",
+    "rank": 1,
+    "received_at": T0.isoformat(),
+    "id": str(uuid.uuid4()),
+}
 
 
 async def test_well_formed_cursor_is_accepted(db_session: AsyncSession) -> None:
@@ -294,6 +384,38 @@ async def test_well_formed_cursor_is_accepted(db_session: AsyncSession) -> None:
     # must pass, or they would all fail for the same wrong reason.
     result = await feed(db_session, ALL, limit=2, cursor=encoded(GOOD))
     assert result.rows == []
+    newest = encoded(GOOD | {"sort": "newest"})
+    result = await feed(db_session, ALL, limit=2, cursor=newest, sort=FeedSort.NEWEST)
+    assert result.rows == []
+
+
+@pytest.mark.parametrize("sort", list(FeedSort))
+async def test_cursor_remembers_its_order(
+    db_session: AsyncSession, make: Make, sort: FeedSort
+) -> None:
+    for minutes in range(3):
+        await make(IncidentType.FALL, minutes)
+    page = await feed(db_session, ALL, limit=1, sort=sort)
+    assert page.next_cursor is not None
+
+    # Going on in the other order would skip or repeat incidents.
+    (other,) = set(FeedSort) - {sort}
+    with pytest.raises(InvalidCursor, match="another order"):
+        await feed(db_session, ALL, limit=1, cursor=page.next_cursor, sort=other)
+    after = await feed(db_session, ALL, limit=1, cursor=page.next_cursor, sort=sort)
+    assert after.rows
+
+
+async def test_cursor_from_before_the_choice_is_for_the_severity_order(
+    db_session: AsyncSession,
+) -> None:
+    # Cursors made before sort existed have no "sort": a screen open across
+    # the update keeps paging the feed it was on.
+    old = {key: value for key, value in GOOD.items() if key != "sort"}
+    result = await feed(db_session, ALL, limit=2, cursor=encoded(old))
+    assert result.rows == []
+    with pytest.raises(InvalidCursor):
+        await feed(db_session, ALL, limit=2, cursor=encoded(old), sort=FeedSort.NEWEST)
 
 
 @pytest.mark.parametrize(
@@ -303,6 +425,8 @@ async def test_well_formed_cursor_is_accepted(db_session: AsyncSession) -> None:
         pytest.param(base64.urlsafe_b64encode(b"not json").decode(), id="not json"),
         pytest.param(encoded([1, 2]), id="not an object"),
         pytest.param(encoded({"rank": 1}), id="missing keys"),
+        pytest.param(encoded(GOOD | {"sort": "oldest"}), id="unknown order"),
+        pytest.param(encoded(GOOD | {"sort": None}), id="null order"),
         pytest.param(encoded(GOOD | {"rank": 7}), id="unknown severity"),
         pytest.param(encoded(GOOD | {"rank": True}), id="bool as rank"),
         pytest.param(encoded(GOOD | {"rank": "1"}), id="text as rank"),

@@ -177,9 +177,46 @@ async def test_feed_pages_through_the_api(
     assert shown == [str(incident.id) for incident in reversed(made)]
 
 
+async def test_feed_newest_first_pages_through_the_api(
+    client: AsyncClient, headers_for: Headers, make: Make
+) -> None:
+    fire = await make(IncidentType.FIRE, 1)
+    fall = await make(IncidentType.FALL, 3)
+    zone = await make(IncidentType.ZONE_INTRUSION, 2)
+    operator = await headers_for(Role.OPERATOR)
+
+    first = await client.get(
+        FEED, headers=operator, params={"sort": "newest", "limit": 2}
+    )
+    cursor = first.json()["next_cursor"]
+    rest = await client.get(
+        FEED, headers=operator, params={"sort": "newest", "cursor": cursor}
+    )
+    # The same cursor in the default order is refused, not followed.
+    mixed = await client.get(FEED, headers=operator, params={"cursor": cursor})
+
+    shown = [item["id"] for item in first.json()["items"] + rest.json()["items"]]
+    assert shown == [str(fall.id), str(zone.id), str(fire.id)]
+    assert mixed.status_code == 400
+    assert mixed.json()["error"]["details"] == {"fields": ["query.cursor"]}
+
+
+async def test_feed_is_severity_first_unless_asked(
+    client: AsyncClient, headers_for: Headers, make: Make
+) -> None:
+    fire = await make(IncidentType.FIRE, 1)
+    fall = await make(IncidentType.FALL, 3)
+    operator = await headers_for(Role.OPERATOR)
+
+    for params in ({}, {"sort": "severity"}):
+        body = (await client.get(FEED, headers=operator, params=params)).json()
+        assert [item["id"] for item in body["items"]] == [str(fire.id), str(fall.id)]
+
+
 @pytest.mark.parametrize(
     "params",
     [
+        pytest.param({"sort": "oldest"}, id="unknown order"),
         pytest.param({"limit": 0}, id="limit 0"),
         pytest.param({"limit": 201}, id="limit over 200"),
         pytest.param({"cursor": "made-up"}, id="bad cursor"),

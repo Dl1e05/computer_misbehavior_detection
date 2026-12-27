@@ -202,6 +202,15 @@ export function FireIcon(props: IconProps) {
   )
 }
 
+export function ObjectTakenIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 11h11v9H4zM7 11V9a2.5 2.5 0 0 1 5 0v2" />
+      <path d="M14 5h6v6M20 5l-5 5" />
+    </IconBase>
+  )
+}
+
 export function ZoneIntrusionIcon(props: IconProps) {
   return (
     <IconBase {...props}>
@@ -214,6 +223,16 @@ export function FallIcon(props: IconProps) {
   return (
     <IconBase {...props}>
       <path d="M15 5.2a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0M14.5 9 10 14.5M10 14.5l-4.5 2M10 14.5l3.5 5M13 10.8 8.5 8.8M3 21.5h18" />
+    </IconBase>
+  )
+}
+
+export function PersonFrameIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+      <circle cx="12" cy="10" r="2.5" />
+      <path d="M7.5 17c.6-2.4 2.3-3.6 4.5-3.6s3.9 1.2 4.5 3.6" />
     </IconBase>
   )
 }

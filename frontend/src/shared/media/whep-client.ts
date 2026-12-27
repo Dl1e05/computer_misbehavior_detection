@@ -34,7 +34,12 @@ function toStreamError(error: unknown, signal: AbortSignal) {
   return new StreamError('failed', { cause: error })
 }
 
-export function createWhepSource({ baseUrl, path, onLost }: WhepSourceOptions): StreamSource {
+export function createWhepSource({
+  baseUrl,
+  path,
+  onLost,
+  delayMs,
+}: WhepSourceOptions): StreamSource {
   const base = new URL(baseUrl, window.location.href)
   const basePath = base.pathname.replace(/\/+$/, '')
   const endpoint = `${base.origin}${basePath}/${encodeURIComponent(path)}/whep`
@@ -141,7 +146,10 @@ export function createWhepSource({ baseUrl, path, onLost }: WhepSourceOptions): 
     try {
       peer.addTransceiver('video', { direction: 'recvonly' })
       peer.addTransceiver('audio', { direction: 'recvonly' })
-      peer.ontrack = ({ track }) => {
+      peer.ontrack = ({ track, receiver }) => {
+        if (delayMs !== undefined && 'jitterBufferTarget' in receiver) {
+          receiver.jitterBufferTarget = delayMs
+        }
         media.addTrack(track)
         track.onended = onConnectionBroken
       }

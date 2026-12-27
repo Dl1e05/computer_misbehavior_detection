@@ -30,9 +30,11 @@ const COMPONENT_LABEL: Record<keyof components['schemas']['Components'], string>
   database: 'База данных',
   events_worker: 'Обработчик событий',
   timers_worker: 'Планировщик таймеров',
+  archive_worker: 'Архив видеофрагментов',
   broker: 'Брокер сообщений',
   analytics: 'ML-аналитика',
   media_server: 'Медиасервер',
+  clip_storage: 'Хранилище видеофрагментов',
   face_db: 'База лиц',
 }
 
@@ -44,7 +46,6 @@ const COMPONENT_STATUS_LABEL: Record<ComponentStatus, string> = {
   disconnected: 'Отключен',
   lost: 'Нет heartbeat',
   unknown: 'Нет данных',
-  not_configured: 'Не настроен',
 }
 
 const LOSS_REASON_LABEL = {
@@ -56,6 +57,7 @@ const LOSS_REASON_LABEL = {
 const WORKER_LABEL: Record<Worker['worker'], string> = {
   events: 'Обработчик событий',
   timers: 'Планировщик таймеров',
+  archive: 'Архив видеофрагментов',
 }
 
 function dateLabel(value: string | null): string {
@@ -86,7 +88,7 @@ function SectionTitle({ title, children }: { title: string; children?: ReactNode
 
 function ComponentStatusBadge({ status }: { status: ComponentStatus }) {
   const good = status === 'ok'
-  const neutral = status === 'unknown' || status === 'not_configured'
+  const neutral = status === 'unknown'
 
   return (
     <span

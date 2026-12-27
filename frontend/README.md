@@ -135,8 +135,9 @@ make media-down  # остановить
 | ------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
 | `VITE_MEDIA_PROXY_TARGET` | `http://localhost:8889` | Куда dev-сервер и `vite preview` проксируют `/media/*` (префикс `/media` срезается) |
 | `VITE_MEDIA_BASE_URL`     | `/media`                | Адрес WHEP-сервера, с которым работает браузер                                      |
+| `VITE_LIVE_PROXY_TARGET`  | `http://localhost:8090` | Куда dev-сервер и `vite preview` проксируют `/live/*`: эфир узла ML (рамки, модели) |
 
-Production-контейнер Nginx использует `API_UPSTREAM` и `MEDIA_UPSTREAM`: `/api` и `/api/v1/realtime` сохраняют путь до backend, `/media/` срезает префикс перед проксированием.
+Production-контейнер Nginx использует `API_UPSTREAM`, `MEDIA_UPSTREAM` и `LIVE_UPSTREAM`: `/api` и `/api/v1/realtime` сохраняют путь до backend, `/media/` срезает префикс перед проксированием, `/live/` сохраняет путь до узла ML (по умолчанию `http://host.docker.internal:8090`). Узел сам проверяет вход пользователя через backend (`/auth/me`), поэтому получает токен пользователя с каждым запросом, без шифрования: узел на другой машине - только в доверенной сети. Если узла нет, панель эфира пишет "Узел аналитики не отвечает".
 
 ### Docker Desktop и WebRTC
 

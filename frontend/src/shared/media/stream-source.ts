@@ -13,6 +13,8 @@ export class StreamError extends Error {
 export interface StreamSourceOptions {
   path: string
   onLost: (error: StreamError) => void
+  /** Hold the picture back by this much, where the browser can (WebRTC jitter buffer) */
+  delayMs?: number
 }
 
 // A source is single-use: start() resolves once the connection is up, onLost fires if it drops later

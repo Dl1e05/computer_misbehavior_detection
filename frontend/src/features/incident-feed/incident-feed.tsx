@@ -1,12 +1,14 @@
 import { Link } from '@tanstack/react-router'
 import type { components } from '@/shared/api/schema.gen'
+import { useSession } from '@/app/session'
 import {
+  defaultStatuses,
   hasActiveFilters,
   isRangeInverted,
   type FeedFilters,
 } from '@/entities/incident/feed-filters'
 import { formatIncidentTime } from '@/entities/incident/format'
-import { SEVERITY_LABEL, TYPE_LABEL } from '@/entities/incident/labels'
+import { SEVERITY_LABEL, typeLabel } from '@/entities/incident/labels'
 import { isResponseStatus, responseErrorMessage } from '@/shared/api/request-error'
 import { Button } from '@/shared/ui/button'
 import { EmptyState } from '@/shared/ui/empty-state'
@@ -35,7 +37,7 @@ function IncidentLink({ incident, filters }: { incident: IncidentSummary; filter
         <SeverityIcon type={incident.incident_type} severity={incident.severity} />
         <span className="flex min-w-0 flex-col gap-2">
           <span className="text-[15px] leading-[1.35] font-semibold">
-            {TYPE_LABEL[incident.incident_type]}
+            {typeLabel(incident.incident_type)}
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-secondary">
             <CameraIcon size={16} className="flex-none" />
@@ -175,13 +177,20 @@ interface IncidentFeedProps {
 export function IncidentFeed({ filters, onFiltersChange, onReset }: IncidentFeedProps) {
   const rangeInvalid = isRangeInverted(filters)
   const feed = useIncidentFeed(filters, !rangeInvalid)
+  const session = useSession()
+  const hidesUnconfirmed =
+    filters.status === undefined && defaultStatuses(session?.user) !== undefined
 
   return (
     <div className="flex w-full max-w-[1296px] flex-col gap-8">
       <PageHeader
         eyebrow="ЖУРНАЛ"
         title="Инциденты"
-        subtitle="Сначала более высокая важность, затем более новые события."
+        subtitle={
+          filters.sort === 'newest'
+            ? 'Сначала более новые события.'
+            : 'Сначала более высокая важность, затем более новые события.'
+        }
       />
 
       {isResponseStatus(feed.query.error, 403) ? (
@@ -194,6 +203,11 @@ export function IncidentFeed({ filters, onFiltersChange, onReset }: IncidentFeed
             onChange={onFiltersChange}
             onReset={onReset}
           />
+          {hidesUnconfirmed ? (
+            <p className="text-[13px] text-secondary">
+              Неподтвержденные подозрения скрыты. Чтобы увидеть их, выберите статус в фильтре.
+            </p>
+          ) : null}
           {rangeInvalid ? null : <FeedResults feed={feed} filters={filters} onReset={onReset} />}
         </>
       )}

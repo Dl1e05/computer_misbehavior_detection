@@ -1,4 +1,4 @@
-import { clearSession, getSession } from '@/app/session'
+import { getSession } from '@/app/session'
 import type { AnalyticsState, LiveMessage } from './model'
 
 export class LiveApiError extends Error {
@@ -19,7 +19,9 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   })
   if (response.ok) return response
 
-  if (response.status === 401 && token && getSession()?.token === token) clearSession()
+  // No logout on a 401 here: the node checks the token by asking the backend, so its 401 may be the
+  // node's own trouble (another backend, a broken link). The panel shows the message; if the token
+  // is really invalid, the next backend call ends the session.
   let message = 'Узел аналитики не отвечает'
   try {
     const body = (await response.json()) as { error?: { message?: unknown } }

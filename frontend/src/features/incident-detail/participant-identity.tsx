@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { identityKeys } from '@/entities/incident/identity-keys'
 import { apiClient } from '@/shared/api/client'
 import { ApiResponseError } from '@/shared/api/request-error'
 import type { components } from '@/shared/api/schema.gen'
@@ -31,7 +32,7 @@ export function ParticipantIdentity({
 }: ParticipantIdentityProps) {
   const named = status === 'candidate_presented' || status === 'confirmed'
   const query = useQuery({
-    queryKey: ['incidents', 'detail', incidentId, 'identity', participantId, status],
+    queryKey: identityKeys.shown(incidentId, participantId, status),
     enabled: named,
     staleTime: Infinity,
     queryFn: async ({ signal }) => {

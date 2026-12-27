@@ -1,4 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode, type RefObject } from 'react'
 import clsx from 'clsx'
 import type { Camera } from '@/entities/camera/model'
 import { useFullscreen } from '@/shared/lib/use-fullscreen'
@@ -14,8 +14,16 @@ import { useStreamStats, type StreamStats } from './use-stream-stats'
 
 interface CameraPlayerProps {
   camera: Pick<Camera, 'code' | 'enabled'>
+  /** For a caller that needs the picture itself */
+  videoRef?: RefObject<HTMLVideoElement | null>
   onStatsChange?: (stats: StreamStats | null) => void
   frameOverlay?: ReactNode
+  /** Drawn over the playing video, in fullscreen too */
+  liveLayer?: ReactNode
+  /** Buttons in the bottom right corner of the playing video */
+  liveControls?: ReactNode
+  /** Shows the video a little later, so an overlay computed from it keeps up */
+  delayMs?: number
   frameAspectRatio?: number | null
   onFrameAspectRatioChange?: (ratio: number | null) => void
 }
@@ -23,8 +31,13 @@ interface CameraPlayerProps {
 interface PlayerSessionProps {
   code: string
   enabled: boolean
+  /** For a caller that needs the picture itself */
+  videoRef?: RefObject<HTMLVideoElement | null>
   onStatsChange?: (stats: StreamStats | null) => void
   frameOverlay?: ReactNode
+  liveLayer?: ReactNode
+  liveControls?: ReactNode
+  delayMs?: number
   frameAspectRatio?: number | null
   onFrameAspectRatioChange?: (ratio: number | null) => void
 }
@@ -43,16 +56,21 @@ const STATUS_CHIP = {
 function PlayerSession({
   code,
   enabled,
+  videoRef: outerRef,
   onStatsChange,
   frameOverlay,
+  liveLayer,
+  liveControls,
+  delayMs,
   frameAspectRatio,
   onFrameAspectRatioChange,
 }: PlayerSessionProps) {
   const frameRef = useRef<HTMLDivElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
+  const ownRef = useRef<HTMLVideoElement>(null)
+  const videoRef = outerRef ?? ownRef
   const archiveId = useId()
   const archiveNoteId = useId()
-  const { state, retry, resume } = useCameraPlayback(code, enabled, videoRef)
+  const { state, retry, resume } = useCameraPlayback(code, enabled, videoRef, delayMs)
   const fullscreen = useFullscreen(frameRef)
 
   const updateFrameAspectRatio = () => {
@@ -97,6 +115,7 @@ function PlayerSession({
         {frameOverlay !== undefined && frameOverlay !== null ? (
           <div className="pointer-events-none absolute inset-0">{frameOverlay}</div>
         ) : null}
+        {hasFrames ? liveLayer : null}
         <PlayerOverlay state={state} onRetry={retry} onResume={resume} />
 
         <span className={clsx(CHIP_CLASS, 'top-3 left-3 tracking-[.04em] text-ink')}>{code}</span>
@@ -111,6 +130,9 @@ function PlayerSession({
         </span>
         {isPlaying ? (
           <LiveClock className={clsx(CHIP_CLASS, 'bottom-3 left-3 text-ink-soft tabular-nums')} />
+        ) : null}
+        {hasFrames && liveControls ? (
+          <div className="absolute right-3 bottom-3">{liveControls}</div>
         ) : null}
       </div>
 
@@ -160,8 +182,12 @@ function PlayerSession({
 
 export function CameraPlayer({
   camera,
+  videoRef,
   onStatsChange,
   frameOverlay,
+  liveLayer,
+  liveControls,
+  delayMs,
   frameAspectRatio,
   onFrameAspectRatioChange,
 }: CameraPlayerProps) {
@@ -171,8 +197,12 @@ export function CameraPlayer({
       key={`${camera.code}:${camera.enabled}`}
       code={camera.code}
       enabled={camera.enabled}
+      videoRef={videoRef}
       onStatsChange={onStatsChange}
       frameOverlay={frameOverlay}
+      liveLayer={liveLayer}
+      liveControls={liveControls}
+      delayMs={delayMs}
       frameAspectRatio={frameAspectRatio}
       onFrameAspectRatioChange={onFrameAspectRatioChange}
     />

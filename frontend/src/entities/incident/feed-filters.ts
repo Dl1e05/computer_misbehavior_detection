@@ -1,3 +1,4 @@
+import type { User } from '@/entities/user/model'
 import { INCIDENT_STATUSES, INCIDENT_TYPES, type IncidentStatus, type IncidentType } from './model'
 
 // Keys are the backend query params of GET /api/v1/incidents and the URL params of the journal
@@ -7,6 +8,8 @@ export type FeedFilters = {
   camera_id?: string
   from?: string
   to?: string
+  // Only the order that is not the default of the journal; without it the newest come first
+  sort?: 'severity'
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -38,11 +41,25 @@ export function parseFeedFilters(search: Record<string, unknown>): FeedFilters {
     camera_id: pickCamera(search.camera_id),
     from: pickInstant(search.from),
     to: pickInstant(search.to),
+    sort: search.sort === 'severity' ? 'severity' : undefined,
   }
 }
 
+// Fights the model suspected but did not confirm: they raise no alarm and would crowd out the rest
+const UNCONFIRMED: readonly IncidentStatus[] = ['SUSPECTED', 'NOT_CONFIRMED']
+const WITHOUT_UNCONFIRMED = INCIDENT_STATUSES.filter((status) => !UNCONFIRMED.includes(status))
+
+// What a list asks for while no status is chosen. Only the Operator's lists leave the unconfirmed
+// out, the Head of Security sees all; picking the status in the journal shows them to anyone
+export function defaultStatuses(
+  user: Pick<User, 'role'> | undefined,
+): IncidentStatus[] | undefined {
+  return user?.role === 'OPERATOR' ? WITHOUT_UNCONFIRMED : undefined
+}
+
+// The order hides nothing, so it is not a filter
 export function hasActiveFilters(filters: FeedFilters): boolean {
-  return Object.values(filters).some((value) => value !== undefined)
+  return Object.entries(filters).some(([key, value]) => key !== 'sort' && value !== undefined)
 }
 
 export function isRangeInverted({ from, to }: FeedFilters): boolean {

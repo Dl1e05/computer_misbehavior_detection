@@ -38,7 +38,17 @@ export interface AnalyticsStatusMessage {
   messageId: string
 }
 
-export type RealtimeMessage = IncidentMessage | CameraStatusMessage | AnalyticsStatusMessage
+// A signal without a name or a face: who it is comes over REST, where the backend checks and audits it
+export interface IdentificationMessage {
+  type: 'identification.updated'
+  messageId: string
+  incidentId: string
+  participantId: string
+  status: string | null
+}
+
+export type RealtimeMessage =
+  IncidentMessage | CameraStatusMessage | AnalyticsStatusMessage | IdentificationMessage
 
 export type ServerFrame =
   | { kind: 'ready' }
@@ -82,6 +92,13 @@ function parseMessage(type: string, payload: unknown): RealtimeMessage | null {
       cameraId: nonEmptyString(payload.camera_id),
       sound: payload.sound === true,
     }
+  }
+
+  if (type === 'identification.updated') {
+    const incidentId = nonEmptyString(payload.incident_id)
+    const participantId = nonEmptyString(payload.participant_id)
+    if (incidentId === null || participantId === null) return null
+    return { type, messageId, incidentId, participantId, status: nonEmptyString(payload.status) }
   }
 
   if (type === 'camera.status_changed') return { type, messageId }

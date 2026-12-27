@@ -4,9 +4,11 @@ import type { components } from '@/shared/api/schema.gen'
 import { useSession } from '@/app/session'
 import { useAnalyticsStatus } from '@/entities/analytics/use-analytics-status'
 import { useCameras } from '@/entities/camera/use-cameras'
+import { defaultStatuses } from '@/entities/incident/feed-filters'
 import { formatIncidentTime } from '@/entities/incident/format'
 import { SEVERITY_LABEL, TYPE_LABEL } from '@/entities/incident/labels'
 import { useActiveIncidentsCount } from '@/entities/incident/use-active-incidents-badge'
+import type { IncidentStatus } from '@/entities/incident/model'
 import { can } from '@/entities/user/permissions'
 import { apiClient } from '@/shared/api/client'
 import {
@@ -31,12 +33,21 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const RECENT_LIMIT = 50
 const REFRESH_INTERVAL_MS = 30_000
 
-async function fetchRecentIncidents(signal: AbortSignal): Promise<FeedPage> {
+async function fetchRecentIncidents(
+  status: IncidentStatus[] | undefined,
+  signal: AbortSignal,
+): Promise<FeedPage> {
   const to = new Date()
   const from = new Date(to.getTime() - DAY_MS)
   const result = await apiClient.GET('/api/v1/incidents', {
     params: {
-      query: { from: from.toISOString(), to: to.toISOString(), limit: RECENT_LIMIT },
+      query: {
+        from: from.toISOString(),
+        to: to.toISOString(),
+        limit: RECENT_LIMIT,
+        sort: 'newest',
+        status,
+      },
     },
     signal,
   })
@@ -46,13 +57,13 @@ async function fetchRecentIncidents(signal: AbortSignal): Promise<FeedPage> {
   return result.data
 }
 
-function useRecentIncidents(enabled: boolean) {
+function useRecentIncidents(enabled: boolean, status: IncidentStatus[] | undefined) {
   return useQuery({
-    queryKey: ['incidents', 'overview'],
+    queryKey: ['incidents', 'overview', status],
     enabled,
     refetchInterval: REFRESH_INTERVAL_MS,
     retry: retryServerErrors,
-    queryFn: ({ signal }) => fetchRecentIncidents(signal),
+    queryFn: ({ signal }) => fetchRecentIncidents(status, signal),
   })
 }
 
@@ -128,8 +139,7 @@ function RecentIncidents({ query }: { query: ReturnType<typeof useRecentIncident
     <>
       {refreshError}
       <p role="status" className="text-[13px] text-secondary">
-        Показано {items.length} записей за последние 24 часа. События на этой странице отсортированы
-        по времени; API сначала отдает более важные события.
+        Показано {items.length} записей за последние 24 часа. Сначала показаны новые события.
         {query.data.next_cursor ? ' Выборка ограничена; полный список есть в журнале.' : ''}
       </p>
       <ul aria-label="Недавние инциденты" className="flex flex-col gap-3">
@@ -147,7 +157,7 @@ export function Overview() {
   const session = useSession()
   const canViewIncidents = session !== null && can(session.user, 'incidents.view')
   const canViewCameras = session !== null && can(session.user, 'cameras.view')
-  const recent = useRecentIncidents(canViewIncidents)
+  const recent = useRecentIncidents(canViewIncidents, defaultStatuses(session?.user))
   const active = useActiveIncidentsCount(canViewIncidents)
   const cameras = useCameras(canViewCameras)
   const analytics = useAnalyticsStatus(canViewCameras)

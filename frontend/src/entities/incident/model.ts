@@ -9,7 +9,7 @@ export const INCIDENT_STATUSES = [
 ] as const
 export type IncidentStatus = (typeof INCIDENT_STATUSES)[number]
 
-export const INCIDENT_TYPES = ['zone_intrusion', 'fall', 'fight', 'fire'] as const
+export const INCIDENT_TYPES = ['zone_intrusion', 'fall', 'fight', 'fire', 'object_taken'] as const
 export type IncidentType = (typeof INCIDENT_TYPES)[number]
 
 export const SEVERITIES = ['MEDIUM', 'HIGH', 'CRITICAL'] as const

@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { components } from '@/shared/api/schema.gen'
+import { useSession } from '@/app/session'
 import {
+  defaultStatuses,
   hasActiveFilters,
   isRangeInverted,
   type FeedFilters,
@@ -175,13 +177,20 @@ interface IncidentFeedProps {
 export function IncidentFeed({ filters, onFiltersChange, onReset }: IncidentFeedProps) {
   const rangeInvalid = isRangeInverted(filters)
   const feed = useIncidentFeed(filters, !rangeInvalid)
+  const session = useSession()
+  const hidesUnconfirmed =
+    filters.status === undefined && defaultStatuses(session?.user) !== undefined
 
   return (
     <div className="flex w-full max-w-[1296px] flex-col gap-8">
       <PageHeader
         eyebrow="ЖУРНАЛ"
         title="Инциденты"
-        subtitle="Сначала более высокая важность, затем более новые события."
+        subtitle={
+          filters.sort === 'severity'
+            ? 'Сначала более высокая важность, затем более новые события.'
+            : 'Сначала более новые события.'
+        }
       />
 
       {isResponseStatus(feed.query.error, 403) ? (
@@ -194,6 +203,11 @@ export function IncidentFeed({ filters, onFiltersChange, onReset }: IncidentFeed
             onChange={onFiltersChange}
             onReset={onReset}
           />
+          {hidesUnconfirmed ? (
+            <p className="text-[13px] text-secondary">
+              Неподтвержденные подозрения скрыты. Чтобы увидеть их, выберите статус в фильтре.
+            </p>
+          ) : null}
           {rangeInvalid ? null : <FeedResults feed={feed} filters={filters} onReset={onReset} />}
         </>
       )}

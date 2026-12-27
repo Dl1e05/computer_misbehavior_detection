@@ -179,6 +179,31 @@ function CameraField({
   )
 }
 
+function SortField({
+  selected,
+  onChange,
+}: {
+  selected: FeedFilters['sort']
+  onChange: (sort: FeedFilters['sort']) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="feed-sort" className={LABEL_CLASS}>
+        Порядок
+      </label>
+      <select
+        id="feed-sort"
+        value={selected ?? 'newest'}
+        onChange={(event) => onChange(event.target.value === 'severity' ? 'severity' : undefined)}
+        className={clsx(FIELD_CLASS, 'border-field')}
+      >
+        <option value="newest">Сначала новые</option>
+        <option value="severity">Сначала критические</option>
+      </select>
+    </div>
+  )
+}
+
 interface IncidentFeedFiltersProps {
   filters: FeedFilters
   rangeInvalid: boolean
@@ -212,7 +237,7 @@ export function IncidentFeedFilters({
         />
       </div>
 
-      <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+      <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
         <CameraField
           selected={filters.camera_id}
           onChange={(camera_id) => onChange({ camera_id })}
@@ -231,6 +256,7 @@ export function IncidentFeedFilters({
           invalid={rangeInvalid}
           onCommit={(to) => onChange({ to })}
         />
+        <SortField selected={filters.sort} onChange={(sort) => onChange({ sort })} />
         <Button
           variant="secondary"
           className="justify-self-start"

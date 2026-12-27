@@ -343,6 +343,43 @@ async def test_each_table_is_batched(
     assert (result.deleted[table], result.more) == (1, True)
 
 
+# Plan settings that make Postgres check each row against the batch query
+# again (a nested-loop semi join), as it may choose by itself on some
+# statistics: CI did, once.
+RESCANNING_PLAN = (
+    "enable_hashjoin",
+    "enable_mergejoin",
+    "enable_material",
+    "enable_hashagg",
+    "enable_sort",
+    "enable_indexscan",
+    "enable_bitmapscan",
+    "enable_indexonlyscan",
+)
+
+
+@pytest.mark.parametrize("table", TABLES)
+async def test_the_batch_holds_whatever_plan_postgres_picks(
+    db_session: AsyncSession,
+    add_row: AddRow,
+    monkeypatch: pytest.MonkeyPatch,
+    table: str,
+) -> None:
+    # Rerun for each row, a locking subquery skipped the rows just deleted
+    # and handed over the next ones: three went in a batch of one.
+    monkeypatch.setattr(retention, "BATCH", 1)
+    for _ in range(3):
+        await add_row(table, NOW - timedelta(days=30))
+    for setting in RESCANNING_PLAN:
+        # Until the test's transaction ends; it is rolled back.
+        await db_session.execute(text(f"SET LOCAL {setting} = off"))
+
+    result = await delete_expired_rows(db_session, RULES, now=NOW)
+
+    assert (result.deleted[table], result.more) == (1, True)
+    assert await count(db_session, table) == 2
+
+
 def test_rules_come_from_the_settings(db_settings: Settings) -> None:
     settings = db_settings.model_copy(
         update={

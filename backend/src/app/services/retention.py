@@ -137,10 +137,19 @@ async def delete_expired_rows(
         due = select(key).where(sweep.expired).limit(BATCH)
         if sweep.changed:
             due = due.with_for_update(skip_locked=True)
-        rows = await session.execute(
-            delete(model).where(key.in_(due.scalar_subquery())).returning(key)
-        )
-        deleted[model.__tablename__] = len(rows.all())
+        # Two statements, not DELETE ... WHERE key IN (due): Postgres may run
+        # that subquery again for every row it checks, and SKIP LOCKED then
+        # skips the rows the DELETE has just removed and returns the next
+        # ones, so the LIMIT no longer holds. Chosen by the table's
+        # statistics, so it happened only now and then.
+        keys = list((await session.scalars(due)).all())
+        if keys:
+            rows = await session.execute(
+                delete(model).where(key.in_(keys)).returning(key)
+            )
+            deleted[model.__tablename__] = len(rows.all())
+        else:
+            deleted[model.__tablename__] = 0
     deleted[ParticipantEmbedding.__tablename__] = await _delete_embeddings(
         session, rules.participant_embeddings, now=now
     )

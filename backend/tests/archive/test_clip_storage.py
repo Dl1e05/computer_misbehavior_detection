@@ -1,7 +1,9 @@
 """The clip storage against the real MinIO, set up as in dev (minio/):
 the app's login works in the clips bucket only, nobody reads anonymously."""
 
+import asyncio
 import io
+import logging
 from collections.abc import Callable
 
 import httpx
@@ -9,7 +11,13 @@ import pytest
 from minio import Minio
 from minio.error import S3Error
 
-from app.archive.storage import BUCKET, ClipStorage, NoSuchObject, StorageError
+from app.archive.storage import (
+    BUCKET,
+    POOL_SIZE,
+    ClipStorage,
+    NoSuchObject,
+    StorageError,
+)
 
 PUBLIC_POLICY = (
     '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*",'
@@ -211,3 +219,50 @@ async def test_listing_with_a_wrong_login_is_a_storage_error(
 ) -> None:
     with pytest.raises(StorageError, match="clip storage failed"):
         await storage_with_secret("wrong-secret").list_sizes()
+
+
+# Connections
+
+
+async def test_parallel_calls_keep_their_connections(
+    storage: ClipStorage, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Every call runs in a thread of its own, so calls do overlap: the
+    # worker cuts clips while it sweeps, the API streams several clips at
+    # once. A pool of one connection would open a new one for each extra
+    # call and throw it away ("Connection pool is full").
+    data = b"clip"
+    await storage.put(
+        "incidents/p/clip.mp4", io.BytesIO(data), len(data), content_type="video/mp4"
+    )
+    caplog.set_level(logging.WARNING, logger="urllib3.connectionpool")
+
+    for _ in range(3):
+        sizes = await asyncio.gather(
+            *(storage.size_of("incidents/p/clip.mp4") for _ in range(POOL_SIZE))
+        )
+        assert sizes == [len(data)] * POOL_SIZE
+
+    assert "Connection pool is full" not in caplog.text
+
+
+async def test_waves_of_calls_reuse_the_connections(
+    storage: ClipStorage, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The pool grows to what the calls need and then keeps it: over many
+    # waves, never more connections than it holds. With a pool of one,
+    # each wave opened its extra connections anew.
+    data = b"clip"
+    await storage.put(
+        "incidents/r/clip.mp4", io.BytesIO(data), len(data), content_type="video/mp4"
+    )
+    caplog.set_level(logging.DEBUG, logger="urllib3.connectionpool")
+    caplog.clear()
+
+    for _ in range(6):
+        await asyncio.gather(
+            *(storage.size_of("incidents/r/clip.mp4") for _ in range(POOL_SIZE))
+        )
+
+    opened = caplog.text.count("Starting new HTTP connection")
+    assert 1 <= opened <= POOL_SIZE

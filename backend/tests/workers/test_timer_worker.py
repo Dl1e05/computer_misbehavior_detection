@@ -41,6 +41,7 @@ from app.domain.incident import (
     Role,
     Severity,
     TimerKind,
+    TimerState,
 )
 from app.domain.worker import WorkerName
 from app.mqtt.heartbeat import parse_heartbeat
@@ -180,6 +181,38 @@ async def test_worker_fires_due_timers(
     await run_until_escalated(migrated_db, sessions)
 
     assert await escalations(sessions) == 1
+
+
+async def test_worker_repeats_the_escalation_when_turned_on(
+    migrated_db: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # BE-FR-35: the worker reads the repeat settings; 1 s apart, 2 levels.
+    monkeypatch.setattr(worker, "TICK", 0.05)
+    settings = migrated_db.model_copy(
+        update={"escalation_repeat_seconds": 1, "escalation_max_level": 2}
+    )
+    await add_due_escalation(sessions)
+
+    task = asyncio.create_task(worker.run(settings))
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while await escalations(sessions) < 2:  # noqa: ASYNC110
+                await asyncio.sleep(0.05)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    async with sessions() as session:
+        levels = sorted((await session.scalars(select(Escalation.level))).all())
+        left = await session.scalar(
+            select(func.count())
+            .select_from(Timer)
+            .where(Timer.state == TimerState.PENDING)
+        )
+    assert levels == [1, 2]
+    assert left == 0  # the last level is not repeated
 
 
 async def test_worker_keeps_going_while_the_database_is_down(

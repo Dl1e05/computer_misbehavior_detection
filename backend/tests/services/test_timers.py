@@ -271,7 +271,9 @@ async def test_timer_cancelled_after_the_list_was_read_does_not_fire(
     timer.state = TimerState.CANCELLED
     await db_session.flush()
 
-    assert not await timers._fire_one(sessions, timer.id, incident.id, DUE)
+    assert not await timers._fire_one(
+        sessions, timer.id, incident.id, DUE, timers.NO_REPEAT
+    )
     assert await stored(db_session, Escalation) == []
 
 
@@ -290,11 +292,12 @@ def fail_for(
         timer_id: uuid.UUID,
         incident_id: uuid.UUID,
         now: datetime,
+        repeat: timers.EscalationRepeat,
     ) -> bool:
         tries.append(timer_id)
         if timer_id in broken_ids:
             raise error
-        return await real_fire_one(session_factory, timer_id, incident_id, now)
+        return await real_fire_one(session_factory, timer_id, incident_id, now, repeat)
 
     monkeypatch.setattr(timers, "_fire_one", fake)
     return tries

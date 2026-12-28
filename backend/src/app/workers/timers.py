@@ -42,7 +42,7 @@ from app.services.identification_search import (
     search_due_identifications,
 )
 from app.services.retention import RetentionRules, delete_expired_rows
-from app.services.timers import fire_due_timers
+from app.services.timers import EscalationRepeat, fire_due_timers
 from app.services.worker_status import REPORT_EVERY, save_worker_status
 
 logger = logging.getLogger(__name__)
@@ -221,6 +221,7 @@ async def run(settings: Settings) -> None:
                 searches,
                 face_db,
                 RetentionRules.from_settings(settings),
+                EscalationRepeat.from_settings(settings),
             )
         finally:
             searches.cancel()
@@ -236,6 +237,7 @@ async def _run_timers(
     searches: "asyncio.Task[None]",
     face_db: FaceDbHealth,
     retention: RetentionRules,
+    repeat: EscalationRepeat,
 ) -> None:
     # Timers that failed in this process; tried again after a restart.
     broken: set[uuid.UUID] = set()
@@ -250,7 +252,9 @@ async def _run_timers(
             searches.result()
             raise RuntimeError("identification searches stopped")
         try:
-            fired = await fire_due_timers(sessions, datetime.now(UTC), broken=broken)
+            fired = await fire_due_timers(
+                sessions, datetime.now(UTC), broken=broken, repeat=repeat
+            )
             await check_heartbeats(sessions, heartbeat_timeout)
             await drop_face_holds(sessions)
             if time.monotonic() >= next_sweep:

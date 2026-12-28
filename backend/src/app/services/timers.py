@@ -1,13 +1,17 @@
-"""Firing due timers: T4 and the 30 s escalation (SRS §6.5, BE-FR-24..28)."""
+"""Firing due timers: T4 and the 30 s escalation (SRS §6.5, BE-FR-24..28),
+and its repeats when they are on (BE-FR-35)."""
 
 import logging
 import uuid
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Self
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import StatementError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.config import Settings
 from app.db.errors import describe, is_database_unavailable
 from app.db.models import AuditEntry, Escalation, Incident, Timer
 from app.domain.audit import AuditObjectType, AuditResult
@@ -26,11 +30,35 @@ _EXPECTED = {
 }
 
 
+@dataclass(frozen=True)
+class EscalationRepeat:
+    """BE-FR-35: raise the next level `every` after the last one, up to
+    `max_level` levels in all. every=None: off, one escalation (OQ-09).
+
+    Each level stops the same way the first one does: the incident leaves
+    NEW (taken into work), or a Head of Security acknowledges it."""
+
+    every: timedelta | None
+    max_level: int
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> Self:
+        seconds = settings.escalation_repeat_seconds
+        return cls(
+            every=timedelta(seconds=seconds) if seconds else None,
+            max_level=settings.escalation_max_level,
+        )
+
+
+NO_REPEAT = EscalationRepeat(every=None, max_level=1)
+
+
 async def fire_due_timers(
     session_factory: async_sessionmaker[AsyncSession],
     now: datetime,
     *,
     broken: set[uuid.UUID] | None = None,
+    repeat: EscalationRepeat = NO_REPEAT,
 ) -> int:
     """Fires the due timers, one transaction each; returns how many fired.
 
@@ -53,7 +81,7 @@ async def fire_due_timers(
     fired = 0
     for timer_id, incident_id in due:
         try:
-            if await _fire_one(session_factory, timer_id, incident_id, now):
+            if await _fire_one(session_factory, timer_id, incident_id, now, repeat):
                 fired += 1
         except Exception as error:
             if is_database_unavailable(error):
@@ -76,6 +104,7 @@ async def _fire_one(
     timer_id: uuid.UUID,
     incident_id: uuid.UUID,
     now: datetime,
+    repeat: EscalationRepeat,
 ) -> bool:
     async with session_factory() as session:
         incident = await session.scalar(
@@ -119,8 +148,15 @@ async def _fire_one(
                 )
             )
         else:
-            # Escalation: no status change, the incident stays NEW (SRS §5.3)
-            session.add(Escalation(incident_id=incident.id, level=1, raised_at=now))
+            # Escalation: no status change, the incident stays NEW (SRS §5.3).
+            # The next level after the highest one: 1 the first time.
+            highest = await session.scalar(
+                select(func.max(Escalation.level)).where(
+                    Escalation.incident_id == incident.id
+                )
+            )
+            level = (highest or 0) + 1
+            session.add(Escalation(incident_id=incident.id, level=level, raised_at=now))
             await announce(session, MessageType.ESCALATION_RAISED, incident)
             session.add(
                 _timer_entry(
@@ -128,13 +164,32 @@ async def _fire_one(
                     timer,
                     action="incident.escalated",
                     context={
-                        "level": 1,
+                        "level": level,
                         "severity": incident.severity.value,
                     },
                 )
             )
         timer.state = TimerState.FIRED
         timer.fired_at = now
+        if (
+            timer.kind is TimerKind.ESCALATION
+            and repeat.every is not None
+            and level < repeat.max_level
+        ):
+            # Only one PENDING timer per incident and kind: this one is
+            # FIRED in the database before the next is added. SQLAlchemy's
+            # flush happens to send updates before inserts anyway; the
+            # explicit flush does not rely on that. Counted from
+            # now, not from the deadline: a worker that was down raises one
+            # level when it is back, not all the missed ones at once.
+            await session.flush()
+            session.add(
+                Timer(
+                    incident_id=incident.id,
+                    kind=TimerKind.ESCALATION,
+                    deadline_at=now + repeat.every,
+                )
+            )
         await session.commit()
         return True
 

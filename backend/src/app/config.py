@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     # Timers, in seconds
     timer_suspicion_seconds: PositiveInt = 10
     timer_escalation_seconds: PositiveInt = 30
+    # BE-FR-35 (OQ-09): escalate again while the incident is still NEW and
+    # no Head of Security acknowledged it. 0 = off, the spec's default: one
+    # escalation per incident.
+    escalation_repeat_seconds: int = Field(default=0, ge=0)
+    # Levels in all, the first one included; the last one is not repeated.
+    escalation_max_level: int = Field(default=3, ge=1, le=10)
     repeat_window_seconds: PositiveInt = 60
     clip_pre_roll_seconds: int = Field(default=5, ge=0)
     clip_post_roll_seconds: int = Field(default=5, ge=0)

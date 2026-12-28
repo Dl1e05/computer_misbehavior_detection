@@ -1,5 +1,6 @@
 """What the ML module reads (SRS §8.3, BE-FR-63): enabled cameras and their
-active zones. For the ML service only (SVC-ML), never a user.
+active zones, and the operators' decisions on its alarms (its feedback).
+For the ML service only (SVC-ML), never a user.
 
 The field names are the ML team's own (their configs/zones.json), so their
 code reads this as it reads that file: `camera_id` is the camera's code, the
@@ -8,13 +9,18 @@ media server, and an address can hold a password (BE-FR-58).
 """
 
 import uuid
+from datetime import datetime
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Query
+from pydantic import AwareDatetime, BaseModel
 from sqlalchemy import and_, select
 
 from app.api.deps import SessionDep, require_ml_service
+from app.api.errors import validation_error
 from app.db.models import Camera, Zone
+from app.services import ml_decisions
+from app.services.paging import DEFAULT_LIMIT, MAX_LIMIT, InvalidCursor
 
 router = APIRouter(prefix="/ml", tags=["ml"])
 
@@ -75,3 +81,48 @@ async def cameras_zones(session: SessionDep) -> MlCamerasZones:
                 )
             )
     return MlCamerasZones(cameras=cameras, zones=zones)
+
+
+class MlDecisionOut(BaseModel):
+    # ML's own id of the event; one item per event of the incident.
+    event_id: uuid.UUID
+    incident_id: uuid.UUID
+    status: Literal["CONFIRMED", "FALSE_ALARM", "CLOSED"]
+    decided_at: datetime
+    occurred_at: datetime
+
+
+class MlDecisionsPage(BaseModel):
+    items: list[MlDecisionOut]
+    next_cursor: str | None
+
+
+@router.get("/decisions", dependencies=MlService)
+async def decisions(
+    session: SessionDep,
+    since: AwareDatetime,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+) -> MlDecisionsPage:
+    """People's decisions made at `since` or later, by event_id, oldest
+    decision first. Not audited: no personal data, the same as
+    cameras-zones."""
+    try:
+        page = await ml_decisions.decisions(
+            session, since=since, limit=limit, cursor=cursor
+        )
+    except InvalidCursor:
+        raise validation_error(["query.cursor"]) from None
+    return MlDecisionsPage(
+        items=[
+            MlDecisionOut(
+                event_id=item.event_id,
+                incident_id=item.incident_id,
+                status=item.status.value,
+                decided_at=item.decided_at,
+                occurred_at=item.occurred_at,
+            )
+            for item in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )

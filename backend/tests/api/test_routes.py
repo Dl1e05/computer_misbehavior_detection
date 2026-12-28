@@ -48,6 +48,7 @@ ANY_USER = {
 # The ML service, never a user (SVC-ML, SRS §8.3).
 SERVICE = {
     ("GET", "/api/v1/ml/cameras-zones"),
+    ("GET", "/api/v1/ml/decisions"),
 }
 # A signed link instead of a login: a video element sends no header (§13.6).
 SIGNED_LINK = {

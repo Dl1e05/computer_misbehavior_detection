@@ -1,6 +1,8 @@
-"""The ML service's read endpoint (SRS §8.3, BE-FR-63)."""
+"""The ML service's read endpoints (SRS §8.3, BE-FR-63; decisions: §20)."""
 
+import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -8,8 +10,8 @@ from httpx import AsyncClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Camera, Zone
-from app.domain.incident import Role
+from app.db.models import Camera, Incident, ProcessedEvent, Zone
+from app.domain.incident import IncidentStatus, IncidentType, Role, severity_for
 
 # The same shapes as the fixtures (tests import nothing from conftest).
 Headers = Callable[[Role], Awaitable[dict[str, str]]]
@@ -201,3 +203,124 @@ async def test_camera_without_active_zones_is_listed(
         "cameras": [{"camera_id": "cam-01", "name": "Camera cam-01"}],
         "zones": [],
     }
+
+
+# Operators' decisions (the ML node's feedback)
+
+DECISIONS = "/api/v1/ml/decisions"
+SINCE = {"since": "2026-12-01T00:00:00Z"}
+
+
+async def add_decided(
+    session: AsyncSession, camera: Camera, *, events: int = 1
+) -> tuple[Incident, list[uuid.UUID]]:
+    at = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    incident = Incident(
+        incident_type=IncidentType.FALL,
+        severity=severity_for(IncidentType.FALL),
+        status=IncidentStatus.CONFIRMED,
+        camera_id=camera.id,
+        occurred_at=at,
+        created_received_at=at,
+        confirmed_at=at + timedelta(minutes=3),
+        model_version="test-model-1",
+    )
+    session.add(incident)
+    await session.flush()
+    ids = sorted(uuid.uuid4() for _ in range(events))
+    for event_id in ids:
+        session.add(
+            ProcessedEvent(
+                event_id=event_id,
+                payload_hash="0" * 64,
+                result={"outcome": "accepted", "incident_id": str(incident.id)},
+            )
+        )
+    await session.flush()
+    return incident, ids
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param({}, id="no token"),
+        pytest.param({"Authorization": "Bearer wrong-token"}, id="wrong token"),
+    ],
+)
+async def test_decisions_need_the_service_token(
+    client: AsyncClient, headers: dict[str, str]
+) -> None:
+    response = await client.get(DECISIONS, params=SINCE, headers=headers)
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize("role", list(Role))
+async def test_decisions_are_not_for_users(
+    client: AsyncClient, headers_for: Headers, role: Role
+) -> None:
+    # An operator sees the feed, but this list is the service's.
+    headers = await headers_for(role)
+    response = await client.get(DECISIONS, params=SINCE, headers=headers)
+    assert response.status_code == 401
+
+
+async def test_decisions_by_event_id(
+    client: AsyncClient, make_camera: MakeCamera, db_session: AsyncSession
+) -> None:
+    incident, (event_id,) = await add_decided(db_session, await make_camera("cam-01"))
+
+    response = await client.get(DECISIONS, params=SINCE, headers=ML)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [
+            {
+                "event_id": str(event_id),
+                "incident_id": str(incident.id),
+                "status": "CONFIRMED",
+                "decided_at": "2026-12-01T09:03:00Z",
+                "occurred_at": "2026-12-01T09:00:00Z",
+            }
+        ],
+        "next_cursor": None,
+    }
+
+
+async def test_decisions_come_in_pages(
+    client: AsyncClient, make_camera: MakeCamera, db_session: AsyncSession
+) -> None:
+    _, ids = await add_decided(db_session, await make_camera("cam-01"), events=3)
+
+    first = (
+        await client.get(DECISIONS, params=SINCE | {"limit": 2}, headers=ML)
+    ).json()
+    second = (
+        await client.get(
+            DECISIONS,
+            params=SINCE | {"limit": 2, "cursor": first["next_cursor"]},
+            headers=ML,
+        )
+    ).json()
+
+    got = [item["event_id"] for item in first["items"] + second["items"]]
+    assert got == [str(event_id) for event_id in ids]
+    assert second["next_cursor"] is None
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        pytest.param({}, id="no since"),
+        pytest.param({"since": "2026-12-01T00:00:00"}, id="since without timezone"),
+        pytest.param(SINCE | {"limit": 0}, id="limit 0"),
+        pytest.param(SINCE | {"limit": 201}, id="limit over 200"),
+        pytest.param(SINCE | {"cursor": "not-ours"}, id="foreign cursor"),
+    ],
+)
+async def test_bad_decision_queries_are_400(
+    client: AsyncClient, params: dict[str, Any]
+) -> None:
+    response = await client.get(DECISIONS, params=params, headers=ML)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

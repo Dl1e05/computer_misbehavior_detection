@@ -77,6 +77,9 @@ INCIDENT_MESSAGE_TYPES = frozenset(
 )
 
 
+# Messages the screens ring for (sound: true).
+_RINGING = frozenset({MessageType.INCIDENT_CREATED, MessageType.ESCALATION_RAISED})
+
 _KIND = {
     MessageType.SUSPICION_CREATED: NotificationKind.SUSPICION,
     MessageType.SUSPICION_RESOLVED: NotificationKind.SUSPICION,
@@ -148,9 +151,9 @@ async def announce(
             # §9.3: the card shows how many took part (a repeat event can
             # add some). A count only, never who.
             "participant_count": participants or 0,
-            # BE-FR-32: only a new incident rings; a suspicion never does
-            # (BE-FR-25).
-            "sound": message_type is MessageType.INCIDENT_CREATED,
+            # BE-FR-32: a new incident rings, and so does each escalation
+            # level (§9.3); a suspicion never does (BE-FR-25).
+            "sound": message_type in _RINGING,
         },
     )
 

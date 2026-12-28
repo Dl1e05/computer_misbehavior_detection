@@ -175,8 +175,9 @@ def _check_move(
 
 
 async def _stop_escalation(session: AsyncSession, incident_id: uuid.UUID) -> None:
-    # T5: the operator took it, so no escalation (BE-FR-26). The timer
-    # worker skips a timer that is no longer PENDING.
+    # T5: the operator took it, so no escalation (BE-FR-26); or a Head of
+    # Security acknowledged it, so no repeat (BE-FR-35). The timer worker
+    # skips a timer that is no longer PENDING.
     await session.execute(
         update(Timer)
         .where(
@@ -269,6 +270,9 @@ async def acknowledge_escalations(
             access_context=audit_context(request_id, levels=sorted(acknowledged)),
         )
     )
+    # Seen, so no more levels (BE-FR-35): a repeat waiting is cancelled. The
+    # incident is locked, so the timer worker cannot raise one in between.
+    await _stop_escalation(session, incident_id)
     if acknowledged:
         await announce(session, MessageType.ESCALATION_ACKNOWLEDGED, incident)
     return escalations

@@ -156,6 +156,17 @@ async def _fire_one(
                 )
             )
             level = (highest or 0) + 1
+            if highest is not None and (
+                repeat.every is None or level > repeat.max_level
+            ):
+                # A repeat scheduled under other settings (review #47): the
+                # worker was restarted with repeats off or a lower maximum.
+                # The settings now in force win, so it is dropped unraised.
+                # The first escalation is never dropped: it is the spec's
+                # 30 s escalation, not a repeat.
+                timer.state = TimerState.CANCELLED
+                await session.commit()
+                return False
             session.add(Escalation(incident_id=incident.id, level=level, raised_at=now))
             await announce(session, MessageType.ESCALATION_RAISED, incident)
             session.add(

@@ -10,7 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
-from app.db.models import AuditEntry, Escalation, Incident, Timer, User
+from app.db.models import (
+    AuditEntry,
+    Escalation,
+    Incident,
+    Notification,
+    Timer,
+    User,
+)
 from app.domain.incident import (
     IncidentStatus,
     IncidentType,
@@ -292,3 +299,76 @@ async def test_a_suspicion_timer_is_never_repeated(
     assert stored_fight.status is IncidentStatus.NOT_CONFIRMED
     assert await pending(db_session) == []
     assert await levels(db_session) == []
+
+
+# Settings changed while a repeat waits (review #47)
+
+
+async def raised_messages(session: AsyncSession) -> int:
+    return sum(
+        n.payload_ref == "escalation.raised"
+        for n in await stored(session, Notification)
+    )
+
+
+async def escalated_entries(session: AsyncSession) -> int:
+    return sum(
+        e.action == "incident.escalated" for e in await stored(session, AuditEntry)
+    )
+
+
+async def test_a_waiting_repeat_is_dropped_once_repeats_are_off(
+    db_session: AsyncSession,
+    sessions: async_sessionmaker[AsyncSession],
+    incident: Incident,
+) -> None:
+    await fire_due_timers(sessions, DUE, repeat=ON)
+    assert await pending(db_session) == [DUE + EVERY]
+    messages, entries = (
+        await raised_messages(db_session),
+        await escalated_entries(db_session),
+    )
+
+    # The worker came back with repeats off: what it builds from settings
+    # with ESCALATION_REPEAT_SECONDS=0, the maximum left as it was.
+    off = EscalationRepeat(every=None, max_level=ON.max_level)
+    assert await fire_due_timers(sessions, DUE + EVERY, repeat=off) == 0
+
+    assert await levels(db_session) == [1]
+    assert await pending(db_session) == []
+    states = sorted(t.state for t in await stored(db_session, Timer))
+    assert states == [TimerState.CANCELLED, TimerState.FIRED]
+    # Nothing rang and nothing was audited for it.
+    assert await raised_messages(db_session) == messages
+    assert await escalated_entries(db_session) == entries
+
+
+async def test_a_waiting_repeat_above_a_lowered_maximum_is_dropped(
+    db_session: AsyncSession,
+    sessions: async_sessionmaker[AsyncSession],
+    incident: Incident,
+) -> None:
+    await fire_due_timers(sessions, DUE, repeat=ON)
+    await fire_due_timers(sessions, DUE + EVERY, repeat=ON)
+    assert await levels(db_session) == [1, 2]
+    lowered = EscalationRepeat(every=EVERY, max_level=2)
+
+    assert await fire_due_timers(sessions, DUE + 2 * EVERY, repeat=lowered) == 0
+
+    assert await levels(db_session) == [1, 2]
+    assert await pending(db_session) == []
+
+
+async def test_a_waiting_repeat_within_the_new_maximum_still_comes(
+    db_session: AsyncSession,
+    sessions: async_sessionmaker[AsyncSession],
+    incident: Incident,
+) -> None:
+    # Only what the settings no longer allow is dropped.
+    await fire_due_timers(sessions, DUE, repeat=ON)
+    raised = EscalationRepeat(every=EVERY, max_level=5)
+
+    assert await fire_due_timers(sessions, DUE + EVERY, repeat=raised) == 1
+
+    assert await levels(db_session) == [1, 2]
+    assert await pending(db_session) == [DUE + 2 * EVERY]

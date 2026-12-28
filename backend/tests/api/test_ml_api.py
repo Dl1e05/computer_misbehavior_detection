@@ -324,3 +324,19 @@ async def test_bad_decision_queries_are_400(
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+async def test_since_as_the_ml_node_writes_it(
+    client: AsyncClient, make_camera: MakeCamera, db_session: AsyncSession
+) -> None:
+    # ML's client sends Python's isoformat: +00:00, not Z (feedback/labels.py).
+    _, (event_id,) = await add_decided(db_session, await make_camera("cam-01"))
+
+    response = await client.get(
+        DECISIONS,
+        params={"since": "2026-12-01T09:00:00+00:00", "limit": 200},
+        headers=ML,
+    )
+
+    assert response.status_code == 200
+    assert [item["event_id"] for item in response.json()["items"]] == [str(event_id)]

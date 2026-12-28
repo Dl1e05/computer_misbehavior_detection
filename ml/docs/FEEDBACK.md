@@ -51,15 +51,21 @@
 - Чего в датасете нет: пропущенных случаев (тревоги не было) и обычных сцен без тревоги. Их снимать отдельно.
 - Из Docker забрать: `docker compose cp ml:/ml/data/feedback/clips ./clips`.
 
-## Что нужно от BE
-Сейчас ML не может прочитать решения своим токеном. Просьба — один метод, только чтение, токен ML:
+## Откуда решения (BE)
+Узел читает решения своим токеном (`ML_SERVICE_TOKEN`), только чтение:
 
-    GET /api/v1/ml/decisions?since=<UTC, occurred_at инцидента>
-    {"items": [{"event_id": "<uuid события ML>", "status": "CONFIRMED|CLOSED|FALSE_ALARM"}]}
+    GET /api/v1/ml/decisions?since=<UTC, occurred_at инцидента>&limit=200&cursor=<next_cursor>
+    {"items": [{"event_id": "<uuid события ML>", "incident_id": "...", "status": "CONFIRMED|CLOSED|FALSE_ALARM",
+                "decided_at": "...", "occurred_at": "..."}], "next_cursor": null}
 
-`event_id` → инцидент BE уже хранит в `processed_events.result.incident_id`. Одному инциденту могут соответствовать несколько событий — нужны все.
-Пока метода нет, узел читает ленту `GET /incidents` под учётной записью оператора: `ML_FEEDBACK_LOGIN`, `ML_FEEDBACK_PASSWORD` в `ml/.env`
-(в Docker их надо ещё передать в `compose.yaml`). Это временно: у такой записи прав больше, чем нужно. Нет ни того, ни другого —
+- По одной строке на каждое событие инцидента (первое и повторы). `NOT_CONFIRMED` (таймер, не человек) BE не отдаёт.
+- Страницы: узел идёт по `next_cursor`, пока он не `null`.
+- `since` — по времени инцидента; узел спрашивает с самой старой тревоги без решения, так что позднее решение не теряется.
+- Событие видно, пока BE хранит его запись (`RETENTION_PROCESSED_EVENTS_DAYS`, по умолчанию 7 дней). Тревога без решения
+  старше этого так и остаётся без метки.
+
+Старый BE без этого метода (404): узел читает ленту `GET /incidents` под учётной записью оператора (`ML_FEEDBACK_LOGIN`,
+`ML_FEEDBACK_PASSWORD` в `ml/.env`) и ищет тревогу по камере, типу и времени. С BE из `dev` это не нужно. Нет ни того, ни другого —
 узел копит тревоги без решений.
 
 ## Дальше

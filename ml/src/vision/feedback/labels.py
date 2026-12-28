@@ -1,7 +1,7 @@
 """Откуда берутся решения оператора.
 
-1. GET /ml/decisions?since=<UTC> — предложение для BE (docs/FEEDBACK.md): токен ML, решения сразу по event_id.
-2. Пока его нет (404) — лента GET /incidents под учётной записью оператора (ML_FEEDBACK_LOGIN / ML_FEEDBACK_PASSWORD в .env):
+1. GET /ml/decisions?since=<UTC> — метод BE (docs/FEEDBACK.md): токен ML, решения сразу по event_id, по страницам (next_cursor).
+2. Если BE его не знает (404, старый BE) — лента GET /incidents под учётной записью оператора (ML_FEEDBACK_LOGIN / ML_FEEDBACK_PASSWORD в .env):
    event_id там нет, поэтому ищем по камере, типу и времени. Только чтение.
 «Не подтверждено» (таймер) — не решение человека, не берём.
 """
@@ -48,9 +48,7 @@ class BackendDecisions:
         start = datetime.fromtimestamp(since, timezone.utc).isoformat()
         if self._endpoint and self.token:
             try:
-                data = self._get("/ml/decisions?" + urlencode({"since": start}), self.token)
-                return [Decision(REAL[i["status"]], str(i["event_id"]))
-                        for i in data["items"] if i["status"] in REAL]
+                return self._decisions(start)
             except urllib.error.HTTPError as e:
                 if e.code != 404:
                     raise SourceError(f"/ml/decisions: HTTP {e.code}") from e
@@ -61,6 +59,19 @@ class BackendDecisions:
             log.warning("решений оператора нет: BE не отдаёт /ml/decisions, а ML_FEEDBACK_LOGIN не задан — только копим тревоги")
             self._told = True
         return []
+
+    def _decisions(self, start: str) -> list[Decision]:
+        """Все страницы /ml/decisions: BE отдаёт не больше limit за раз."""
+        out, cursor = [], None
+        for _ in range(PAGES):
+            query = {"since": start, "limit": "200"} | ({"cursor": cursor} if cursor else {})
+            data = self._get("/ml/decisions?" + urlencode(query), self.token)
+            out += [Decision(REAL[i["status"]], str(i["event_id"]))
+                    for i in data["items"] if i["status"] in REAL]
+            cursor = data.get("next_cursor")
+            if not cursor:
+                break
+        return out
 
     def _feed(self, start: str) -> list[Decision]:
         out, cursor = [], None

@@ -88,7 +88,7 @@ class MlDecisionOut(BaseModel):
     event_id: uuid.UUID
     incident_id: uuid.UUID
     status: Literal["CONFIRMED", "FALSE_ALARM", "CLOSED"]
-    decided_at: datetime | None
+    decided_at: datetime
     occurred_at: datetime
 
 
@@ -104,9 +104,9 @@ async def decisions(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
 ) -> MlDecisionsPage:
-    """People's decisions on incidents that happened at `since` or later,
-    by event_id, oldest incident first. Not audited: no personal data, the
-    same as cameras-zones."""
+    """People's decisions made at `since` or later, by event_id, oldest
+    decision first. Not audited: no personal data, the same as
+    cameras-zones."""
     try:
         page = await ml_decisions.decisions(
             session, since=since, limit=limit, cursor=cursor

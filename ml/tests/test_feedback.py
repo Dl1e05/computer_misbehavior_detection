@@ -167,6 +167,23 @@ def test_decisions_endpoint_pages(backend):
     assert [c[0] for c in backend.calls] == ["/ml/decisions", "/ml/decisions"]
 
 
+def test_decisions_carry_on_next_poll_after_the_page_cap(backend, monkeypatch, caplog):
+    import vision.feedback.labels as labels
+    monkeypatch.setattr(labels, "PAGES", 2)
+    nxt = {None: "c1", "c1": "c2", "c2": "c3", "c3": None}
+
+    def answer(b, q):
+        cursor = q.get("cursor", [None])[0]
+        return 200, {"items": [{"event_id": f"after-{cursor}", "status": "CONFIRMED"}], "next_cursor": nxt[cursor]}
+    backend.routes["/ml/decisions"] = answer
+    src = BackendDecisions(backend.url, "ml-token")
+    assert [d.event_id for d in src.fetch(0)] == ["after-None", "after-c1"]
+    assert "дочитаем" in caplog.text
+    # Продолжает с c2, а не с начала; дочитал — снова с начала.
+    assert [d.event_id for d in src.fetch(0)] == ["after-c2", "after-c3"]
+    assert [d.event_id for d in src.fetch(0)] == ["after-None", "after-c1"]
+
+
 def test_feed_until_be_has_the_endpoint(backend):
     row = lambda s: {"status": s, "camera": {"code": "cam-1"}, "incident_type": "fall", "occurred_at": "2026-12-23T09:00:00Z"}  # noqa: E731
     backend.routes["/auth/login"] = lambda b, q: (200, {"token": "t"}) if json.loads(b)["password"] == "p" else (401, {})

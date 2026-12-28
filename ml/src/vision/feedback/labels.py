@@ -42,9 +42,10 @@ class BackendDecisions:
     def __init__(self, api_url: str, token: str, login: str = "", password: str = "", timeout_s: float = 5.0):
         self.api, self.token, self.login, self.password, self.timeout_s = api_url.rstrip("/"), token, login, password, timeout_s
         self._endpoint, self._session, self._told = True, None, False
+        self._resume: str | None = None        # где остановились, если страниц было больше PAGES
 
     def fetch(self, since: float) -> list[Decision]:
-        """Решения по инцидентам, случившимся не раньше since."""
+        """Решения, принятые не раньше since (/ml/decisions); в ленте старого BE — инциденты не раньше since."""
         start = datetime.fromtimestamp(since, timezone.utc).isoformat()
         if self._endpoint and self.token:
             try:
@@ -61,8 +62,12 @@ class BackendDecisions:
         return []
 
     def _decisions(self, start: str) -> list[Decision]:
-        """Все страницы /ml/decisions: BE отдаёт не больше limit за раз."""
-        out, cursor = [], None
+        """Страницы /ml/decisions (BE отдаёт не больше limit за раз), не больше PAGES за опрос.
+
+        Не дочитали — следующий опрос продолжит с того же места, а не начнёт сначала: BE отдаёт решения по времени,
+        новые всегда в конце, так что иначе при большом списке до них не дойти никогда."""
+        out, cursor = [], self._resume
+        self._resume = None                    # ошибка ниже — следующий опрос начнёт сначала
         for _ in range(PAGES):
             query = {"since": start, "limit": "200"} | ({"cursor": cursor} if cursor else {})
             data = self._get("/ml/decisions?" + urlencode(query), self.token)
@@ -70,7 +75,9 @@ class BackendDecisions:
                     for i in data["items"] if i["status"] in REAL]
             cursor = data.get("next_cursor")
             if not cursor:
-                break
+                return out
+        self._resume = cursor
+        log.warning("решений оператора больше %d страниц: дочитаем в следующий опрос", PAGES)
         return out
 
     def _feed(self, start: str) -> list[Decision]:

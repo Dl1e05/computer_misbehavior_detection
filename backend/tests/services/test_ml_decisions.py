@@ -27,7 +27,9 @@ DECIDED_AT = T0 + timedelta(hours=1)
 
 @pytest.fixture
 def make(db_session: AsyncSession, camera_id: uuid.UUID) -> Any:
-    """An incident `minutes` after T0 in this status, with its events."""
+    """An incident `minutes` after T0 in this status, with its events,
+    decided `decided` minutes after T0 (an hour after it happened unless
+    given)."""
 
     async def create(
         status: IncidentStatus,
@@ -35,8 +37,13 @@ def make(db_session: AsyncSession, camera_id: uuid.UUID) -> Any:
         *,
         events: int = 1,
         incident_type: IncidentType = IncidentType.FALL,
+        decided: float | None = None,
+        incident_id: uuid.UUID | None = None,
+        event_ids: list[uuid.UUID] | None = None,
     ) -> tuple[Incident, list[uuid.UUID]]:
+        at = T0 + timedelta(minutes=minutes + 60 if decided is None else decided)
         incident = Incident(
+            id=incident_id or uuid.uuid4(),
             incident_type=incident_type,
             severity=severity_for(incident_type),
             status=status,
@@ -45,15 +52,15 @@ def make(db_session: AsyncSession, camera_id: uuid.UUID) -> Any:
             created_received_at=T0 + timedelta(minutes=minutes),
             model_version="test-model-1",
             # Each status's own time, as the status actions set them.
-            confirmed_at=DECIDED_AT,
-            rejected_at=DECIDED_AT + timedelta(minutes=1),
-            closed_at=DECIDED_AT + timedelta(minutes=2),
+            confirmed_at=at,
+            rejected_at=at + timedelta(minutes=1),
+            closed_at=at + timedelta(minutes=2),
             # A closed incident needs its measures (database CHECK).
             measures="Guard sent" if status is IncidentStatus.CLOSED else None,
         )
         db_session.add(incident)
         await db_session.flush()
-        ids = [uuid.uuid4() for _ in range(events)]
+        ids = event_ids or [uuid.uuid4() for _ in range(events)]
         for event_id in ids:
             db_session.add(
                 ProcessedEvent(
@@ -149,17 +156,59 @@ async def test_events_of_other_incidents_are_not_mixed_in(
     ]
 
 
-async def test_since_is_on_when_the_incident_happened(
+async def test_since_is_on_the_decision_time(
     db_session: AsyncSession, make: Any
 ) -> None:
-    await make(IncidentStatus.CONFIRMED, 4)
-    at_since, _ = await make(IncidentStatus.CONFIRMED, 5)
-    later, _ = await make(IncidentStatus.CONFIRMED, 6)
+    # All happened before `since`; what counts is when a person decided.
+    await make(IncidentStatus.CONFIRMED, 1, decided=4)
+    at_since, _ = await make(IncidentStatus.CONFIRMED, 2, decided=5)
+    later, _ = await make(IncidentStatus.CONFIRMED, 3, decided=6)
 
     items = await all_items(db_session, since=T0 + timedelta(minutes=5))
 
     # `since` itself is included.
     assert [item.incident_id for item in items] == [at_since.id, later.id]
+
+
+async def test_a_late_event_of_an_early_incident_is_found(
+    db_session: AsyncSession, make: Any
+) -> None:
+    # Review #45: ML's outbox replays a fight, the suspicion at T0 and the
+    # confirmation 90 s later; both join one incident that happened at T0.
+    # ML keeps the alarm at the confirmation's time and asks from 60 s
+    # before it, which is after the incident began.
+    incident, _ = await make(
+        IncidentStatus.CONFIRMED,
+        0,
+        events=2,
+        incident_type=IncidentType.FIGHT,
+        decided=5,
+    )
+    ml_since = T0 + timedelta(seconds=90) - timedelta(seconds=60)
+
+    items = await all_items(db_session, since=ml_since)
+
+    assert {item.incident_id for item in items} == {incident.id}
+    assert len(items) == 2
+
+
+async def test_decision_order_not_incident_order(
+    db_session: AsyncSession, make: Any
+) -> None:
+    early, _ = await make(IncidentStatus.CONFIRMED, 1, decided=10)
+    late, _ = await make(IncidentStatus.CONFIRMED, 2, decided=5)
+
+    assert [i.incident_id for i in await all_items(db_session)] == [late.id, early.id]
+
+
+async def test_a_decided_incident_without_its_time_is_left_out(
+    db_session: AsyncSession, make: Any
+) -> None:
+    incident, _ = await make(IncidentStatus.CONFIRMED)
+    incident.confirmed_at = None
+    await db_session.flush()
+
+    assert await all_items(db_session) == []
 
 
 async def test_an_event_past_retention_is_no_longer_offered(
@@ -217,8 +266,54 @@ async def test_pages_follow_one_another_without_gaps_or_repeats(
 
     assert len(seen) == len(expected)
     assert sorted(item.event_id for item in seen) == sorted(expected)
-    order = [(i.occurred_at, i.incident_id, i.event_id) for i in seen]
+    order = [(i.decided_at, i.incident_id, i.event_id) for i in seen]
     assert order == sorted(order)
+
+
+async def test_one_decision_time_goes_by_incident_then_event(
+    db_session: AsyncSession, make: Any
+) -> None:
+    # Fixed ids: by event alone, the second incident's events would come
+    # first, and the cursor (time, incident, event) would then skip some.
+    first, second = uuid.UUID(int=1), uuid.UUID(int=2)
+    a, b = uuid.UUID(int=20), uuid.UUID(int=21)
+    c, d = uuid.UUID(int=10), uuid.UUID(int=11)
+    await make(IncidentStatus.CONFIRMED, decided=5, incident_id=first, event_ids=[a, b])
+    await make(
+        IncidentStatus.CONFIRMED, decided=5, incident_id=second, event_ids=[c, d]
+    )
+
+    seen: list[uuid.UUID] = []
+    cursor = None
+    for _ in range(5):
+        page = await decisions(db_session, since=T0, limit=1, cursor=cursor)
+        seen += [item.event_id for item in page.items]
+        cursor = page.next_cursor
+        if cursor is None:
+            break
+
+    assert seen == [a, b, c, d]
+
+
+async def test_an_incident_closed_while_paging_is_not_skipped(
+    db_session: AsyncSession, make: Any
+) -> None:
+    # Moving on (CONFIRMED to CLOSED) only moves an incident later.
+    first, _ = await make(IncidentStatus.CONFIRMED, decided=1)
+    second, _ = await make(IncidentStatus.CONFIRMED, decided=2)
+
+    page = await decisions(db_session, since=T0, limit=1)
+    assert [i.incident_id for i in page.items] == [first.id]
+    first.status = IncidentStatus.CLOSED
+    first.measures = "Guard sent"
+    first.closed_at = T0 + timedelta(minutes=3)
+    await db_session.flush()
+    rest = await decisions(db_session, since=T0, limit=10, cursor=page.next_cursor)
+
+    assert [(i.incident_id, i.status) for i in rest.items] == [
+        (second.id, IncidentStatus.CONFIRMED),
+        (first.id, IncidentStatus.CLOSED),
+    ]
 
 
 async def test_a_full_last_page_has_no_next_cursor(

@@ -24,6 +24,13 @@ _TIMEOUT = urllib3.Timeout(connect=3.0, read=30.0)
 _RETRIES = urllib3.Retry(
     total=2, backoff_factor=0.2, status_forcelist=(500, 502, 503, 504)
 )
+# Connections kept for reuse. Every call runs in a thread of its own, so
+# calls overlap (the archive worker cuts clips while it sweeps and checks
+# health; the API streams several clips at once). The default, one, made
+# each extra call open a connection and throw it away ("Connection pool is
+# full"). Calls never wait for a slot (block=False): past this many, a
+# connection is still opened, only not kept.
+POOL_SIZE = 10
 
 
 # Read at a time while streaming a clip out.
@@ -77,7 +84,9 @@ class ClipStorage:
         secret_key: str,
         secure: bool = False,
     ) -> None:
-        self._http = urllib3.PoolManager(timeout=_TIMEOUT, retries=_RETRIES)
+        self._http = urllib3.PoolManager(
+            timeout=_TIMEOUT, retries=_RETRIES, maxsize=POOL_SIZE, block=False
+        )
         self._client = Minio(
             f"{host}:{port}",
             access_key=access_key,

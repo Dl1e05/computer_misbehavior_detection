@@ -199,6 +199,29 @@ def test_identification_settings_are_checked(field: str, value: float) -> None:
         make_settings(**overrides)
 
 
+def test_repeat_escalation_is_off_by_default() -> None:
+    # OQ-09: one escalation per incident unless the stand turns repeats on.
+    settings = make_settings()
+    assert (settings.escalation_repeat_seconds, settings.escalation_max_level) == (
+        0,
+        3,
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("escalation_repeat_seconds", -1),
+        ("escalation_max_level", 0),
+        ("escalation_max_level", 11),
+    ],
+)
+def test_repeat_escalation_settings_are_checked(field: str, value: int) -> None:
+    with pytest.raises(ValidationError, match=field):
+        overrides: dict[str, Any] = {field: value}
+        make_settings(**overrides)
+
+
 def test_app_must_not_use_the_storage_root_login() -> None:
     # The root login could make the clips bucket public (SRS §13.6).
     with pytest.raises(ValidationError, match="root login"):

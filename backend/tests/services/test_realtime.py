@@ -470,3 +470,30 @@ async def test_identification_update_is_a_signal_only(
         Role.OPERATOR,
     ]
     assert {row.kind for row in rows} == {NotificationKind.IDENTIFICATION_UPDATE}
+
+
+@pytest.mark.parametrize(
+    ("message_type", "rings"),
+    [
+        (MessageType.INCIDENT_CREATED, True),
+        # §9.3: each escalation level rings for the Head of Security too.
+        (MessageType.ESCALATION_RAISED, True),
+        (MessageType.INCIDENT_UPDATED, False),
+        (MessageType.ESCALATION_ACKNOWLEDGED, False),
+        (MessageType.SUSPICION_CREATED, False),
+    ],
+)
+async def test_which_messages_ring(
+    sessions: Sessions,
+    heard: list[dict[str, Any]],
+    message_type: MessageType,
+    rings: bool,
+) -> None:
+    async with sessions() as session:
+        incident = await new_incident(session)
+        await announce(session, message_type, incident)
+        await session.commit()
+    await settle()
+
+    (message,) = about(heard, incident)
+    assert message["sound"] is rings

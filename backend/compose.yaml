@@ -52,6 +52,8 @@ x-backend: &backend
     # tests/test_stand_compose.py keeps this list in step with app.config.
     TIMER_SUSPICION_SECONDS:
     TIMER_ESCALATION_SECONDS:
+    ESCALATION_REPEAT_SECONDS:
+    ESCALATION_MAX_LEVEL:
     REPEAT_WINDOW_SECONDS:
     CLIP_PRE_ROLL_SECONDS:
     CLIP_POST_ROLL_SECONDS:

@@ -22,7 +22,7 @@ function realtimeUrl(): string {
   return url.toString()
 }
 
-// The backend flags only incident.created, the other checks guard against a wrong flag
+// The backend flags incident.created and escalation.raised, the other checks guard against a wrong flag
 function rings(message: IncidentMessage): boolean {
   return message.sound && message.status !== 'SUSPECTED' && !message.type.startsWith('suspicion.')
 }

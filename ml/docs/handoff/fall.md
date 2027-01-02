@@ -45,7 +45,7 @@
 ## Что нельзя
 - Потрачены, для выбора не брать: SAFER (домашняя часть), `fall_test_v2`, `fall_test_v3`, `fall_v6_meva_check.csv`, `fall_v6_meva_check2.csv`.
 - Третьей попытки менять правило на этих данных нет. EDF (`fall_v6_edf.csv`) — только справка, моделей на нём не запускали; OCCU не подходит.
-- Не удалять без «да» пользователя: `frames_v5` (22 ГБ), архивы EDF/OCCU. `v5_a.pt` не перезаписывать.
+- 28.12 с согласия пользователя удалены `frames_v5`, архивы EDF/OCCU (Zenodo 15494102, md5 — `data/raw/edf_occu/md5.txt`) и `processed/fall/safer/lab` (создаёт заново `safer_prep.py proxy --part lab`). `safer/home` и `safer/train` нужны спискам, не удалять. `v5_a.pt` не перезаписывать.
 
 ## Что дальше и чего ждём
 1. **SAFER, домашняя часть:** прогон сделан 24.12, набор потрачен, только справка (3 годных падения): v5_a нашла 8/18, ложных 120 за 3.18 ч,
@@ -68,7 +68,7 @@
 - Параметры: `reports/eval/fall_v5_candidate.json`; А и Б — `fall_v6a_candidate.json`, `fall_v6b_candidate.json`.
 - Веса (не в git): `weights/fall/v5_a.pt` (md5 59f0a775…), `weights/yolo26s-pose.pt` для поиска лежащего.
 - Код: `src/vision/rules/fall_model.py`, `fall_track.py`, старое `fall.py`; части А и Б выключены по умолчанию. Скрипты — `training/fall/`.
-- Данные (не в git): `data/raw/hare/videos`, `data/raw/edf_occu`, записи треков `data/processed/fall/trace_v5`. Роли роликов — `data/splits/fall_v5_videos.csv`.
+- Данные (не в git): `data/raw/hare/videos`, записи треков `data/processed/fall/trace_v5`. Роли роликов — `data/splits/fall_v5_videos.csv`.
 
 Команды из `ml/`, Python — `.venv/Scripts/python`. Перед работой на видеокарте проверить `data/GPU_BUSY.txt`.
 ```

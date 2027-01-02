@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const MAX_PREVIEW_SESSIONS = 4
+const MAX_PREVIEW_SESSIONS = 10
 
 interface PreviewRequest {
   onGrant: (release: () => void) => void
